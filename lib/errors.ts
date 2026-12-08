@@ -1,0 +1,48 @@
+// Friendly copy for error codes raised by the Postgres functions and server actions.
+
+const MESSAGES: Record<string, string> = {
+  empty_order: "Your order is empty.",
+  item_unavailable: "Sorry, one of those items just sold out. Please check your order.",
+  option_unavailable: "One of your drink choices just ran out. Please pick another.",
+  blocked_combination: "Those two don't mix. Please change your drink.",
+  custom_drink_needs_one_base: "Pick one base for your drink.",
+  tab_not_open: "This tab is closed. Please scan the table code again.",
+  guest_not_on_tab: "Please join the table tab first.",
+  not_on_tab: "Please join the table tab first.",
+  line_already_started: "The bar or kitchen has already started this. Ask your waiter to remove it.",
+  line_not_yours: "You can only remove items you ordered.",
+  order_awaiting_confirmation: "Your waiter is confirming your first order. You can pay once it's confirmed.",
+  nothing_to_pay: "There's nothing to pay yet.",
+  private_tab_no_split: "A private tab is paid by its owner.",
+  staff_not_allowed: "You don't have permission to do that.",
+  not_signed_in: "Please sign in again.",
+  wrong_pin: "That PIN didn't match. Try again.",
+  wrong_station: "That item belongs to the other station.",
+  amount_exceeds_balance: "That's more than the balance on this tab.",
+  amount_must_equal_order_total: "Enter the full order amount.",
+  pos_reference_required: "Enter the POS reference from the receipt.",
+  table_has_balance: "This table still has an unpaid balance.",
+  void_already_requested: "A void is already waiting for the manager.",
+  void_not_pending: "That void was already decided.",
+  order_not_awaiting_confirmation: "That order was already handled.",
+  order_not_awaiting_payment: "This order can no longer be paid here.",
+  payment_unavailable: "Card and transfer payments aren't available right now.",
+  invalid_input: "Please check the details and try again.",
+};
+
+export function friendlyError(code: string | undefined): string {
+  return (code && MESSAGES[code]) || "Something went wrong. Please try again.";
+}
+
+export type ActionResult<T = undefined> = { ok: true; data: T } | { ok: false; code: string; message: string };
+
+/** Wraps a server action body so errors come back as data the screen can show, never as a crash. */
+export async function attempt<T>(run: () => Promise<T>): Promise<ActionResult<T>> {
+  try {
+    return { ok: true, data: await run() };
+  } catch (err) {
+    const code = (err as { code?: string }).code ?? "unknown_error";
+    if (code === "unknown_error") console.error(err);
+    return { ok: false, code, message: friendlyError(code) };
+  }
+}

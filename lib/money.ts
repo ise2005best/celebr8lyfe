@@ -1,0 +1,49 @@
+// Money is integer kobo everywhere. Format naira only at the edge.
+
+const nairaFormat = new Intl.NumberFormat("en-NG", { maximumFractionDigits: 0 });
+
+/** 1_250_000 kobo → "₦12,500". Kobo shows only when present. */
+export function formatNaira(kobo: number): string {
+  const sign = kobo < 0 ? "−" : "";
+  const abs = Math.abs(Math.round(kobo));
+  const naira = Math.floor(abs / 100);
+  const rest = abs % 100;
+  return `${sign}₦${nairaFormat.format(naira)}${rest ? "." + String(rest).padStart(2, "0") : ""}`;
+}
+
+// Paystack Nigeria local transactions: 1.5% + ₦100, the ₦100 waived under ₦2,500, the fee capped at ₦2,000.
+const PERCENT_BPS = 150; // 1.5% in basis points
+const FLAT_KOBO = 10_000;
+const FLAT_WAIVED_BELOW_KOBO = 250_000;
+const FEE_CAP_KOBO = 200_000;
+
+/** The fee Paystack deducts from a transaction of `totalKobo` (rounded up to be safe). */
+export function paystackFee(totalKobo: number): number {
+  const percent = Math.ceil((totalKobo * PERCENT_BPS) / 10_000);
+  const flat = totalKobo >= FLAT_WAIVED_BELOW_KOBO ? FLAT_KOBO : 0;
+  return Math.min(percent + flat, FEE_CAP_KOBO);
+}
+
+/**
+ * Service charge for a kiosk payment: the smallest whole-naira amount that, added to the order, leaves the lounge
+ * the full order amount after Paystack's fee. Pay-at-the-bar and table payments have no service charge.
+ */
+export function kioskServiceCharge(orderKobo: number): number {
+  if (!Number.isInteger(orderKobo) || orderKobo <= 0) throw new Error("Order amount must be a positive whole number of kobo");
+  const covers = (charge: number) => orderKobo + charge - paystackFee(orderKobo + charge) >= orderKobo;
+  // Closed-form estimate, rounded up to whole naira, then corrected in ₦1 steps (the ₦100 flat fee
+  // starts at ₦2,500, so a step can cross the threshold).
+  const flat = orderKobo + FLAT_KOBO >= FLAT_WAIVED_BELOW_KOBO ? FLAT_KOBO : 0;
+  const estimate = Math.min(Math.ceil(((orderKobo + flat) * 10_000) / (10_000 - PERCENT_BPS)) - orderKobo, FEE_CAP_KOBO);
+  let charge = Math.ceil(Math.max(estimate, 0) / 100) * 100;
+  while (!covers(charge)) charge += 100;
+  while (charge >= 100 && covers(charge - 100)) charge -= 100;
+  return charge;
+}
+
+/** Equal split in kobo: each payer pays the floor share; the last payer also takes the remainder. */
+export function splitEqually(balanceKobo: number, payers: number): number[] {
+  if (!Number.isInteger(payers) || payers < 1) throw new Error("Payers must be at least 1");
+  const share = Math.floor(balanceKobo / payers);
+  return Array.from({ length: payers }, (_, i) => (i === payers - 1 ? balanceKobo - share * (payers - 1) : share));
+}
