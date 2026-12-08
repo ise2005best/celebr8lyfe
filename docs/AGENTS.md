@@ -1,0 +1,208 @@
+# AGENTS.md — The Experience Hub (Celebr8Lyfe)
+
+Guidance for coding agents working in this repo. The full product spec is the PRD (`docs/PRD.md`); this file is the short version an agent needs before writing code. When this file and the PRD disagree, the PRD wins. Ask before changing anything listed under "Invariants".
+
+## What we're building
+
+One ordering and service system for Celebr8Lyfe, a lounge in Lagos. A single Next.js PWA serves five screens:
+
+| Screen | Route | Who | Milestone |
+| --- | --- | --- | --- |
+| Kiosk (express ordering at the entrance) | `/kiosk` | Guests | M1 |
+| Table QR (guest's own phone) | `/t/[token]` | Guests | M1 |
+| Waiter tablet | `/waiter` | Waiters, manager | M1 |
+| Bar and kitchen screens | `/station/[bar or kitchen]` | Bar and kitchen staff | M1 |
+| Manager dashboard | `/dashboard` | Manager (also admin) | M2 |
+
+## Timeline and current focus
+
+| Milestone | Dates | Scope |
+| --- | --- | --- |
+| M1 · MVP | 7 – 13 Dec 2026, stakeholder demo Mon 14 Dec | Kiosk, table QR, waiter, stations. Runs on dummy data; Paystack in test mode |
+| Restaurant launch | Thu 31 Dec 2026 | M1 screens with real content, Paystack live |
+| M2 · Manager dashboard | 15 Dec – 14 Jan 2027 | Menu, Cocktail of the Month, Create Your Drink options, floor view, voids, staff, reports, QR stats |
+| M3 · Experience, loyalty, printing | 18 Jan – 4 Feb 2027 | Real membership points, WhatsApp opt-in and follow-up, bookings, Store Services, printing |
+
+**Build M1 first.** Don't start M2 or M3 features unless asked. M1 must be demo-ready on dummy data by 14 Dec. If something won't make it, flag it; it moves to M2 and the date stays.
+
+## Stack
+
+| Layer | Choice |
+| --- | --- |
+| App | Next.js (App Router), TypeScript in strict mode, one codebase |
+| PWA | Serwist service worker: installable, offline cache, queued actions, web push for waiter alerts |
+| Server logic | Server actions and route handlers. There is no separate backend service |
+| Hosting | Vercel Pro |
+| Database | Supabase Postgres with row-level security on every table |
+| Live updates | Supabase Realtime (not WebSockets in Next.js) on orders, order lines, payments, alerts and tabs |
+| Auth | Supabase Auth: staff PIN on shared tablets, email login with a second factor for managers |
+| Payments | Paystack (kiosk only): hosted checkout link shown as a QR, plus Pay with Transfer one-time accounts, confirmed by webhook |
+| Images | Cloudinary; store the `public_id`, build sized URLs per screen |
+| Delayed jobs (M3) | Upstash QStash |
+| Printing (M3) | PrintNode with 80 mm ESC/POS thermal printers |
+| Monitoring | Sentry |
+
+## Suggested layout
+
+Adjust if the repo differs; keep the boundaries.
+
+```
+app/
+  kiosk/                    # M1
+  t/[token]/                # M1, table QR
+  waiter/                   # M1
+  station/[station]/        # M1
+  dashboard/                # M2
+  api/
+    paystack/webhook/       # signed webhook, idempotent
+    qstash/whatsapp/        # M3
+lib/
+  supabase/                 # server and browser clients; service role is server only
+  paystack/                 # create transaction, Pay with Transfer charge, verify, fee calc
+  money.ts                  # kobo helpers and formatting
+  realtime/                 # subscription hooks with re-subscribe on reconnect
+supabase/
+  migrations/               # schema source of truth
+  seed.sql                  # dummy data, every row is_sample = true
+docs/PRD.md
+```
+
+## Invariants (don't break these)
+
+### Money
+
+- Store all money as **integer kobo** (`*_kobo`). Never use floats. Format ₦ only at the edge.
+- Order lines and payments **copy names and prices at ordering time**. Later menu edits never change past bills.
+
+### Ordering
+
+- **Kiosk orders: paid first, then made.** A kiosk order reaches stations only when its payment is `paid`, except a pay-at-the-bar order (`pay_at_bar = true`), which goes to the bar marked Unpaid.
+- **Table orders: made first, paid later.** A table's **first** order waits for waiter confirmation (`awaiting_confirmation`). Later orders on that table go straight to stations.
+- Lines route by station: drinks to the bar, food to the kitchen. The station comes from `menu_sections.default_station` unless `menu_items.station` overrides it. An order with both kinds is split by line.
+- A guest can remove a line until its station marks it `preparing`. After that, only a void approved by a manager removes it.
+- Create Your Drink blocked pairs (`drink_option_rules`) are enforced both ways, and **re-checked on the server when the order is sent**.
+
+### Tabs
+
+- One open **shared** tab per table (partial unique index), plus any number of private tabs.
+- Guests see only their own tab. Waiters and the manager see all tabs.
+- Every order line records the guest who placed it (`placed_by_guest_id`).
+- A table closes, and returns to `free`, only when every tab on it has a zero balance.
+
+### Payments
+
+- **Kiosk:** one Paystack payment per kiosk order. The QR (hosted checkout) and the one-time transfer account belong to the same payment, and whichever completes first marks it paid.
+- Kiosk payments add a **service charge** (`service_charge_kobo`) that covers Paystack's fee, calculated with Paystack's fee formula so the lounge receives the full order amount. Show it before payment and on the receipt. Pay-at-the-bar and table payments have no service charge.
+- **Webhook:** verify `x-paystack-signature`, an HMAC-SHA512 of the raw body signed with the secret key. Log each event to `payment_events` with a unique `provider_event_key`, and process it **at most once**. If a webhook is missed, recover by verifying the transaction by reference.
+- **Table bills and pay-at-the-bar orders:** there is no POS integration. Staff key the amount into the lounge's POS, then tap Paid and enter the POS reference (`channel = 'pos'`, `confirmed_by_staff_id` set).
+- **Card details never touch our system.** No cash in the system.
+- Membership points (M3) go to the payer, on payment, on the amount paid excluding the service charge.
+
+### Voids
+
+- A waiter requests a void with a reason. The item stays on the bill until a manager approves it, by manager PIN on the tablet in M1 or from the dashboard in M2. Every void is written to `audit_log`.
+
+### Guests and privacy
+
+- A guest enters a **name (free text, not unique) and a phone number** (E.164, unique). The phone number is the guest's identity. If a returning phone number gives a new name, the latest name replaces the old one.
+- Collect nothing else. WhatsApp messages (M3) go only to a guest who has opted in themselves by sending the pre-filled message. A phone number alone is not consent.
+- Receipts appear on screen (and are printed from M3). **Never send receipts on WhatsApp.**
+
+### Table QR
+
+- QR codes link to `/t/{qr_token}`, a random unique token. **Never put the table number in the link.** A token can be reissued, which kills the old sticker.
+- Every QR page open writes a row to `qr_scans`, with an anonymous `device_id` stored in the browser. These rows feed the table stats (M2, D-09).
+
+### Content and dummy data
+
+- Seed data sets `is_sample = true` on every row. All sample rows are deleted before the 31 Dec launch.
+- After launch, an item with missing content is hidden, never shown as a sample.
+- Membership shows dummy data at the demo, then a "Coming soon" preview with no points from launch until M3.
+
+## Data model
+
+Source of truth: `supabase/migrations`. Full column lists and notes are in the PRD. Conventions:
+- `id uuid primary key default gen_random_uuid()`;
+- `timestamptz` for timestamps, with `created_at default now()`;
+- RLS on every table.
+
+Tables:
+- **M1:** `staff`, `tables`, `qr_scans`, `guests`, `tabs`, `tab_guests`, `menu_sections`, `menu_items`, `drink_options`, `drink_option_rules`, `featured_drinks`, `orders`, `order_lines`, `order_line_options`, `voids`, `payments`, `payment_events`, `alerts`, `audit_log`, `members` (dummy until M3).
+- **M3:** `points_ledger`, `bookings`, `reviews`, `whatsapp_messages`, `print_jobs`. Store Services has no table yet.
+
+Key constraints:
+- `payments`: exactly one of `tab_id` or `order_id` (check constraint); `reference` is unique.
+- `order_line_options`: primary key is (`order_line_id`, `drink_option_id`), so each option appears once per drink.
+- `voids.order_line_id` is unique.
+- `whatsapp_messages.payment_id` is unique: one follow-up per payer per visit.
+- A Create Your Drink line has `menu_item_id = null`. Its choices are in `order_line_options`.
+
+Enums:
+
+| Enum | Values |
+| --- | --- |
+| `staff_role` | waiter, bar, kitchen, manager |
+| `table_status` | free, open, bill_requested |
+| `tab_type` / `tab_status` | shared, private / open, closed |
+| `station` | bar, kitchen |
+| `order_channel` | kiosk, table, waiter |
+| `order_status` | awaiting_payment, awaiting_confirmation, sent, completed, rejected, cancelled |
+| `line_status` | sent, preparing, ready, served, collected, removed, voided |
+| `payment_channel` / `payment_method` / `payment_status` | paystack, pos / card, transfer, ussd / awaiting, paid, failed, cancelled |
+| `void_status` | pending, approved, declined |
+| `alert_type` | confirm_order, ready, help, bill_request, unpaid_kiosk, void_request |
+| `drink_option_type` | base, flavour, add_on |
+
+## Security
+
+- The Supabase **service role key and the Paystack secret key are server only.** Never import them into client components or `NEXT_PUBLIC_*` variables.
+- Check the staff role in every server action, and rely on RLS as well (defence in depth).
+- Validate every server action input (use zod or a similar library).
+- Guests act only on their own tab and table, resolved from the QR token and their session, never from IDs sent by the client.
+
+Expected environment variables (names indicative):
+- `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`
+- `PAYSTACK_SECRET_KEY`, `NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY`
+- `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`
+- `SENTRY_DSN`
+- M3: `QSTASH_TOKEN`, `WHATSAPP_TOKEN`, `PRINTNODE_API_KEY`
+
+## Realtime and PWA behaviour
+
+- Live updates must reach other screens within **2 s**. Menu changes must show within **5 s**.
+- Each subscription re-subscribes and refetches after a reconnect. Never trust stale local state over the server.
+- The service worker caches the app shell, the menu and images. Actions taken offline (orders, Ready taps, payment confirmations) queue for at least 60 s and resend on reconnect. Screens show a clear reconnecting state, never a blank screen.
+- Kiosk: the home screen resets after 60 s idle, but the payment screen holds for 5 min, then asks "Still paying?". A Paystack transfer account expires after 30 min.
+- Waiter alerts use sound, vibration and web push, and stay until acknowledged.
+
+## UI rules
+
+- Black and gold, high contrast, readable in low light. Tap targets at least 44 px.
+- Kiosk home: no attract screen; a Cocktail of the Month card plus four buttons (Order Now, Create Your Drink, Book an Experience, Store Services).
+- Table QR: a floating live-bill button at the bottom right of every page.
+- Station screens show items, notes and Create Your Drink selections. **No recipes.**
+- Display times in Africa/Lagos. `order_number` is a daily sequence shown to guests (for example #24).
+
+## Out of scope (don't build)
+
+- Cash handling.
+- POS integration.
+- Card entry inside our app.
+- Receipts on WhatsApp.
+- A native or app-store app.
+- The "Discover Your Drink" quiz.
+- Recipes on station screens.
+- A guest spend check.
+
+## Working agreements
+
+- Reference requirement IDs from the PRD in commits and PR titles (K-05, T-07, W-06, B-03, D-09 and so on).
+- Every schema change goes in a new migration. Never edit an applied migration.
+- Add tests for:
+  - payment status transitions;
+  - the service charge calculation;
+  - equal splits (kobo rounding: remainders go to the last payer);
+  - Create Your Drink rules;
+  - webhook idempotency.
+- Keep seed data realistic but clearly fake, with every row set to `is_sample = true`.
+- When unsure about a business rule, check the PRD's Business rules section, then ask. Don't guess on money, payments or privacy.
