@@ -72,7 +72,9 @@ export function useLive(topics: string[], { onChange, pollMs = 20_000, enabled =
   const router = useRouter();
   const [online, setOnline] = useState(true);
   const handler = useRef<() => void>(() => router.refresh());
-  handler.current = onChange ?? (() => router.refresh());
+  useEffect(() => {
+    handler.current = onChange ?? (() => router.refresh());
+  }, [onChange, router]);
   const key = topics.join("|");
 
   useEffect(() => {

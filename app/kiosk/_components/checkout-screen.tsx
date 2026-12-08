@@ -20,25 +20,23 @@ type Props = {
 export function CheckoutScreen({ cart, tables, onPlaced }: Props) {
   const [digits, setDigits] = useState("");
   const [name, setName] = useState("");
-  const [welcomeBack, setWelcomeBack] = useState<string | null>(null);
+  const [known, setKnown] = useState<{ phone: string; name: string } | null>(null);
   const [seat, setSeat] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const nameRef = useRef<HTMLInputElement>(null);
 
   const phone = toE164(digits);
+  const welcomeBack = known && known.phone === phone ? known.name : null;
   const ready = Boolean(phone && name.trim() && seat);
 
   // Recognise a returning guest as soon as the number is complete.
   useEffect(() => {
-    if (!phone) {
-      setWelcomeBack(null);
-      return;
-    }
+    if (!phone) return;
     let live = true;
     lookupGuestName(phone).then((res) => {
       if (!live || !res.ok || !res.data) return;
-      setWelcomeBack(res.data);
+      setKnown({ phone, name: res.data });
       setName((current) => current || res.data!);
     });
     return () => {

@@ -10,11 +10,12 @@ export function useIdle({ timeoutMs, warnMs, enabled, onIdle }: { timeoutMs: num
   const last = useRef(0);
   const [secondsLeft, setSecondsLeft] = useState<number | null>(null);
   const idleRef = useRef(onIdle);
-  idleRef.current = onIdle;
+  useEffect(() => {
+    idleRef.current = onIdle;
+  }, [onIdle]);
 
   useEffect(() => {
     last.current = Date.now();
-    setSecondsLeft(null);
     if (!enabled) return;
     const bump = () => {
       last.current = Date.now();
@@ -35,8 +36,9 @@ export function useIdle({ timeoutMs, warnMs, enabled, onIdle }: { timeoutMs: num
     return () => {
       clearInterval(tick);
       events.forEach((e) => window.removeEventListener(e, bump));
+      setSecondsLeft(null);
     };
   }, [enabled, timeoutMs, warnMs]);
 
-  return secondsLeft;
+  return enabled ? secondsLeft : null;
 }
