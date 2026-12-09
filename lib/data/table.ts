@@ -1,0 +1,161 @@
+import "server-only";
+import { db } from "@/lib/supabase/server";
+import type { LineStatus, OrderStatus, Station, TableStatus } from "@/lib/types";
+
+export type TableInfo = { id: string; number: number; section: string; status: TableStatus };
+
+/** The table behind a QR token. The token is random and never contains the table number. */
+export async function getTableByToken(token: string): Promise<TableInfo | null> {
+  if (!/^[A-Za-z0-9_-]{6,64}$/.test(token)) return null;
+  const { data, error } = await db().from("tables").select("id, number, section, status").eq("qr_token", token).maybeSingle();
+  if (error) throw new Error(error.message);
+  return data ? { id: data.id, number: data.number, section: data.section, status: data.status } : null;
+}
+
+export type TabLine = {
+  id: string;
+  name: string;
+  options: string[];
+  quantity: number;
+  unitPriceKobo: number;
+  status: LineStatus;
+  notes: string | null;
+  station: Station;
+  placedBy: string | null;
+  mine: boolean;
+  /** The guest can still take it off: they placed it and no station has started it. */
+  removable: boolean;
+  voidPending: boolean;
+};
+
+export type TabOrder = { id: string; number: number; status: OrderStatus; rejectedReason: string | null; createdAt: string; lines: TabLine[] };
+
+export type TabPayment = { id: string; amountKobo: number; method: string | null; reference: string; paidAt: string | null; payer: string | null };
+
+export type TabView = {
+  tabId: string;
+  type: "shared" | "private";
+  status: "open" | "closed";
+  splitCount: number | null;
+  me: { guestId: string; name: string };
+  others: string[];
+  orders: TabOrder[];
+  payments: TabPayment[];
+  totalKobo: number;
+  paidKobo: number;
+  balanceKobo: number;
+  billRequested: boolean;
+  helpPending: boolean;
+  awaitingConfirmation: boolean;
+};
+
+type LineRow = {
+  id: string;
+  item_name: string;
+  quantity: number;
+  unit_price_kobo: number;
+  status: LineStatus;
+  notes: string | null;
+  station: Station;
+  placed_by_guest_id: string | null;
+  order_line_options: { option_name: string; option_type: string }[];
+  voids: { status: string }[] | { status: string } | null;
+};
+
+const OPTION_ORDER: Record<string, number> = { base: 0, flavour: 1, add_on: 2 };
+
+/**
+ * The guest's own tab at this table: the one they joined most recently today. Guests only ever see their own tab
+ * (a shared tab shows everyone's items on it, labelled by name). A closed tab is still returned for its receipt.
+ */
+export async function getGuestTab(table: TableInfo, guestId: string): Promise<TabView | null> {
+  const supabase = db();
+  const since = new Date(Date.now() - 16 * 60 * 60 * 1000).toISOString();
+
+  const { data: membership, error: mErr } = await supabase
+    .from("tab_guests")
+    .select("tab_id, joined_at, tabs!inner(id, table_id, type, status, split_count, closed_at)")
+    .eq("guest_id", guestId)
+    .eq("tabs.table_id", table.id)
+    .gte("joined_at", since)
+    .order("joined_at", { ascending: false });
+  if (mErr) throw new Error(mErr.message);
+
+  type Tab = { id: string; type: "shared" | "private"; status: "open" | "closed"; split_count: number | null };
+  const tabs = (membership ?? []).map((m) => m.tabs as unknown as Tab);
+  // Prefer an open tab; fall back to the latest closed one so the guest can see their receipt.
+  const tab = tabs.find((t) => t.status === "open") ?? tabs[0];
+  if (!tab) return null;
+
+  const [guestsRes, ordersRes, paymentsRes, alertsRes] = await Promise.all([
+    supabase.from("tab_guests").select("guest_id, joined_at, guests(name)").eq("tab_id", tab.id).order("joined_at"),
+    supabase
+      .from("orders")
+      .select(
+        "id, order_number, status, rejected_reason, created_at, order_lines(id, item_name, quantity, unit_price_kobo, status, notes, station, placed_by_guest_id, created_at, order_line_options(option_name, option_type), voids(status))",
+      )
+      .eq("tab_id", tab.id)
+      .order("created_at", { ascending: true }),
+    supabase.from("payments").select("id, amount_kobo, method, reference, paid_at, status, guests(name)").eq("tab_id", tab.id).eq("status", "paid").order("paid_at"),
+    supabase.from("alerts").select("type").eq("tab_id", tab.id).is("acknowledged_at", null).in("type", ["help", "bill_request"]),
+  ]);
+  for (const r of [guestsRes, ordersRes, paymentsRes, alertsRes]) if (r.error) throw new Error(r.error.message);
+
+  const names = new Map<string, string>();
+  for (const g of guestsRes.data ?? []) names.set(g.guest_id, (g.guests as unknown as { name: string } | null)?.name ?? "Guest");
+  const meName = names.get(guestId) ?? "You";
+
+  let totalKobo = 0;
+  const orders: TabOrder[] = (ordersRes.data ?? []).map((o) => {
+    const counts = o.status !== "rejected" && o.status !== "cancelled";
+    const lines = ((o.order_lines ?? []) as LineRow[])
+      .map((l): TabLine => {
+        const v = Array.isArray(l.voids) ? l.voids[0] : l.voids;
+        const mine = l.placed_by_guest_id === guestId;
+        if (counts && l.status !== "removed" && l.status !== "voided") totalKobo += l.unit_price_kobo * l.quantity;
+        return {
+          id: l.id,
+          name: l.item_name,
+          options: [...l.order_line_options].sort((a, b) => (OPTION_ORDER[a.option_type] ?? 9) - (OPTION_ORDER[b.option_type] ?? 9)).map((x) => x.option_name),
+          quantity: l.quantity,
+          unitPriceKobo: l.unit_price_kobo,
+          status: l.status,
+          notes: l.notes,
+          station: l.station,
+          placedBy: l.placed_by_guest_id ? (names.get(l.placed_by_guest_id) ?? "Guest") : "Your waiter",
+          mine,
+          removable: mine && l.status === "sent" && counts && tab.status === "open",
+          voidPending: v?.status === "pending",
+        };
+      });
+    return { id: o.id, number: o.order_number, status: o.status, rejectedReason: o.rejected_reason, createdAt: o.created_at, lines };
+  });
+
+  const payments: TabPayment[] = (paymentsRes.data ?? []).map((p) => ({
+    id: p.id,
+    amountKobo: p.amount_kobo,
+    method: p.method,
+    reference: p.reference,
+    paidAt: p.paid_at,
+    payer: (p.guests as unknown as { name: string } | null)?.name ?? null,
+  }));
+  const paidKobo = payments.reduce((s, p) => s + p.amountKobo, 0);
+  const alertTypes = new Set((alertsRes.data ?? []).map((a) => a.type));
+
+  return {
+    tabId: tab.id,
+    type: tab.type,
+    status: tab.status,
+    splitCount: tab.split_count,
+    me: { guestId, name: meName },
+    others: [...names.entries()].filter(([id]) => id !== guestId).map(([, n]) => n),
+    orders,
+    payments,
+    totalKobo,
+    paidKobo,
+    balanceKobo: totalKobo - paidKobo,
+    billRequested: tab.status === "open" && (alertTypes.has("bill_request") || (table.status === "bill_requested" && tab.split_count !== null)),
+    helpPending: alertTypes.has("help"),
+    awaitingConfirmation: orders.some((o) => o.status === "awaiting_confirmation"),
+  };
+}
