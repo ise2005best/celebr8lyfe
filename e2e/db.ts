@@ -42,6 +42,7 @@ export async function resetTable(number: number) {
   for (const tab of tabs) {
     const waiting = must(await db().from("orders").select("id").eq("tab_id", tab.id).eq("status", "awaiting_confirmation"), "orders");
     for (const o of waiting) must(await db().rpc("confirm_first_order", { p_staff_id: STAFF.chioma, p_order_id: o.id, p_accept: false, p_reason: "Test reset" }), "reject");
+    await waiterServesAll(tab.id); // a bill is paid only once everything on it is served
     const balance = Number(must(await db().rpc("tab_balance", { p_tab_id: tab.id }), "balance"));
     if (balance > 0) {
       must(
@@ -72,6 +73,16 @@ export async function waiterConfirms(tabId: string, accept = true) {
 export async function barStartsPreparing(tabId: string) {
   const lines = must(await db().from("order_lines").select("id, orders!inner(tab_id)").eq("orders.tab_id", tabId).eq("station", "bar").eq("status", "sent"), "lines");
   if (lines.length) must(await db().rpc("set_line_status", { p_staff_id: STAFF.femi, p_line_ids: lines.map((l) => l.id), p_status: "preparing" }), "preparing");
+  return lines.length;
+}
+
+/** The waiter serves everything on a tab that hasn't reached the guest yet (sent, preparing or ready). */
+export async function waiterServesAll(tabId: string) {
+  const lines = must(
+    await db().from("order_lines").select("id, orders!inner(tab_id)").eq("orders.tab_id", tabId).in("status", ["sent", "preparing", "ready"]),
+    "lines",
+  );
+  if (lines.length) must(await db().rpc("set_line_status", { p_staff_id: STAFF.chioma, p_line_ids: lines.map((l) => l.id), p_status: "served" }), "served");
   return lines.length;
 }
 

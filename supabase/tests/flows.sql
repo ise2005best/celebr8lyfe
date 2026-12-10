@@ -81,6 +81,11 @@ begin
   select array_agg(id order by id) into line_ids from order_lines where order_id = (r3 ->> 'order_id')::uuid;
   perform guest_remove_line(tunde, line_ids[1]);
   perform pg_temp.expect((select status from order_lines where id = line_ids[1]) = 'removed', 'guest can remove while the waiter has not confirmed');
+  -- While it waits, nobody at the table can send another order, on the same tab or their own
+  perform pg_temp.expect_error(format('select place_order(%L)', jsonb_build_object('channel','table','tab_id',t2_tab,'guest_id',tunde,'lines',jsonb_build_array(jsonb_build_object('menu_item_id', guinness, 'quantity', 1)))),
+                       '%first_order_pending%', 'no second order on the tab while the first waits for the waiter');
+  perform pg_temp.expect_error(format('select place_order(%L)', jsonb_build_object('channel','table','tab_id',join_tab(t2, ada, 'private'),'guest_id',ada,'lines',jsonb_build_array(jsonb_build_object('menu_item_id', guinness, 'quantity', 1)))),
+                       '%first_order_pending%', 'no order on a private tab either while the table''s first order waits');
   perform confirm_first_order(waiter, (r3 ->> 'order_id')::uuid, true);
   perform pg_temp.expect_error(format('select guest_remove_line(%L, %L)', tunde, line_ids[2]), '%line_already_sent%', 'guest cannot remove once the order is sent');
   perform pg_temp.expect_error(format('select staff_remove_line(%L, %L)', waiter, line_ids[2]), '%line_needs_void%', 'staff cannot remove a sent item, even before the bar starts it');
@@ -158,6 +163,11 @@ begin
   perform pg_temp.expect(bal = (select total_kobo from tab_charges(shared_tab)) - tab_paid(shared_tab), 'balance includes the charges');
   perform pg_temp.expect(tab_subtotal(shared_tab) = 2 * 1600000 + 500000, 'subtotal excludes voided lines');
   perform pg_temp.expect(bal = 4255000, 'balance is 3,700,000 + 10% fee + 5% tax');
+  -- Paying waits until everything on the tab has been served
+  perform pg_temp.expect_error(format('select guest_request_bill(%L, %L, 3)', ada, shared_tab), '%items_not_served%', 'no bill request while items are still being made');
+  perform pg_temp.expect_error(format('select confirm_pos_payment(%L, %L, null, %s, %L, %L)', waiter, shared_tab, 100, 'POS-0', 'card'), '%items_not_served%', 'no POS payment while items are still being made');
+  perform set_line_status(waiter, array(select l.id from order_lines l join orders o on o.id = l.order_id
+                                        where o.tab_id in (shared_tab, private_tab) and l.status in ('sent', 'preparing', 'ready')), 'served');
   amounts := guest_request_bill(ada, shared_tab, 3);
   perform pg_temp.expect(amounts[1] + amounts[2] + amounts[3] = bal, 'split amounts add up to the balance');
   perform pg_temp.expect((select status from tables where id = t1) = 'bill_requested', 'table shows bill requested');

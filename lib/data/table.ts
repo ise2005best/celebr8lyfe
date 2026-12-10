@@ -56,7 +56,10 @@ export type TabView = {
   splitAmounts: number[] | null;
   billRequested: boolean;
   helpPending: boolean;
+  /** The table's first order is waiting for the waiter (on any tab at the table): no more orders or paying yet. */
   awaitingConfirmation: boolean;
+  /** Everything on this tab has reached the guest, so it can be paid. */
+  allServed: boolean;
 };
 
 type LineRow = {
@@ -98,7 +101,7 @@ export async function getGuestTab(table: TableInfo, guestId: string): Promise<Ta
   const tab = tabs.find((t) => t.status === "open") ?? tabs[0];
   if (!tab) return null;
 
-  const [guestsRes, ordersRes, paymentsRes, alertsRes] = await Promise.all([
+  const [guestsRes, ordersRes, paymentsRes, alertsRes, waitingRes] = await Promise.all([
     supabase.from("tab_guests").select("guest_id, joined_at, guests(name)").eq("tab_id", tab.id).order("joined_at"),
     supabase
       .from("orders")
@@ -109,8 +112,16 @@ export async function getGuestTab(table: TableInfo, guestId: string): Promise<Ta
       .order("created_at", { ascending: true }),
     supabase.from("payments").select("id, amount_kobo, method, reference, paid_at, status, guests(name)").eq("tab_id", tab.id).eq("status", "paid").order("paid_at"),
     supabase.from("alerts").select("type").eq("tab_id", tab.id).is("acknowledged_at", null).in("type", ["help", "bill_request"]),
+    // The first order may be on another guest's tab at this table: it holds up everyone (agreed 10 Dec).
+    supabase
+      .from("orders")
+      .select("id, tabs!inner(table_id, status)")
+      .eq("status", "awaiting_confirmation")
+      .eq("tabs.table_id", table.id)
+      .eq("tabs.status", "open")
+      .limit(1),
   ]);
-  for (const r of [guestsRes, ordersRes, paymentsRes, alertsRes]) if (r.error) throw new Error(r.error.message);
+  for (const r of [guestsRes, ordersRes, paymentsRes, alertsRes, waitingRes]) if (r.error) throw new Error(r.error.message);
 
   const names = new Map<string, string>();
   for (const g of guestsRes.data ?? []) names.set(g.guest_id, (g.guests as unknown as { name: string } | null)?.name ?? "Guest");
@@ -156,6 +167,7 @@ export async function getGuestTab(table: TableInfo, guestId: string): Promise<Ta
   const consumptionTaxBps = tab.consumption_tax_bps ?? TABLE_CONSUMPTION_TAX_BPS;
   const charges = tableCharges(subtotalKobo, serviceFeeBps, consumptionTaxBps);
   const alertTypes = new Set((alertsRes.data ?? []).map((a) => a.type));
+  const liveLines = orders.flatMap((o) => o.lines).filter((l) => l.status !== "removed" && l.status !== "voided");
 
   return {
     tabId: tab.id,
@@ -177,6 +189,7 @@ export async function getGuestTab(table: TableInfo, guestId: string): Promise<Ta
     splitAmounts: remainingShares(charges.totalKobo - paidKobo, tab.split_count, payments.length),
     billRequested: tab.status === "open" && (alertTypes.has("bill_request") || (table.status === "bill_requested" && tab.split_count !== null)),
     helpPending: alertTypes.has("help"),
-    awaitingConfirmation: orders.some((o) => o.status === "awaiting_confirmation"),
+    awaitingConfirmation: (waitingRes.data ?? []).length > 0,
+    allServed: liveLines.length > 0 && liveLines.every((l) => l.status === "served" || l.status === "collected"),
   };
 }

@@ -226,8 +226,10 @@ function TabCard({ tab, busy, onConfirm, onReject, onServe, onVoid, onPay }: Car
           <div className="text-sm text-muted">{tab.paidKobo > 0 ? "Left to pay" : "Balance"}</div>
           <div className="tnum text-2xl font-semibold">{formatNaira(Math.max(0, tab.balanceKobo))}</div>
           {tab.splitAmounts && <div className="tnum text-xs text-muted">Split: {tab.splitAmounts.map(formatNaira).join(" · ")}</div>}
+          {tab.balanceKobo > 0 && !allServed && <div className="text-xs text-muted">Serve everything on this bill before taking payment.</div>}
         </div>
-        <Button size="lg" variant={allServed || tab.billRequested ? "primary" : "tint"} disabled={tab.balanceKobo <= 0 || waiting.length > 0} onClick={onPay}>
+        {/* A bill is paid only once everything on it is served (agreed 10 Dec); the database enforces it too. */}
+        <Button size="lg" variant={allServed ? "primary" : "tint"} disabled={tab.balanceKobo <= 0 || waiting.length > 0 || !allServed} onClick={onPay}>
           Take payment
         </Button>
       </div>

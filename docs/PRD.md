@@ -121,7 +121,7 @@ Requirements are grouped by screen. Each has an ID for tracking, an acceptance t
 | T-04 | Live bill: floating button at bottom right on every page, running total; tap for items and each item's status | Labelled “Table's bill” on a shared tab and “Your bill” on a private one. The bill lists Subtotal, Service fee, Consumption tax and Total. Updates within 2 s of any change | 1 |
 | T-05 | Remove your own item while the table's first order waits for the waiter | Once an order has gone to the bar or kitchen, Remove is hidden and the server refuses it; only staff can take the item off, by a void | 1 |
 | T-06 | Call table waiter button alerts the table's waiter | Alert reaches the waiter tablet within 2 s | 1 |
-| T-07 | Ready to pay. Shared tab: one person pays all, or split equally across a chosen number of payers. Private tab: pays own bill | Waiter is alerted with each amount. Splits include the service fee and tax; the remainder goes to the last payer. After each payment, the guest and the waiter both see what's left shared among the payers still to pay | 1 |
+| T-07 | Ready to pay. Shared tab: one person pays all, or split equally across a chosen number of payers. Private tab: pays own bill | Only once everything on the tab has been served, and the table's first order is confirmed. Waiter is alerted with each amount. Splits include the service fee and tax; the remainder goes to the last payer. After each payment, the guest and the waiter both see what's left shared among the payers still to pay | 1 |
 | T-08 | Receipt shown on the tab after payment; printed from M3 | “All paid” with the receipt and POS references, still there after a reload. “Start a new order” opens a fresh tab. No receipt sent on WhatsApp | 1, 3 |
 | T-09 | Create Your Drink, membership and rewards, as K-09 and K-10 | As K-09 and K-10 | 1, 3 |
 | T-11 | “Start my own tab instead” from the table's bill | A confirmation explains first: new orders go on the guest's own bill, and what's already ordered stays on the table's tab | 1 |
@@ -137,7 +137,7 @@ Requirements are grouped by screen. Each has an ID for tracking, an acceptance t
 | W-03 | Ready alerts: “Table 5 drinks ready”, “Kiosk #24, Table 7, food ready” | Sound, vibration and push notification; alert stays until acknowledged and chimes again every 30 s while unhandled | 1 |
 | W-04 | Help and bill-request alerts | As W-03 | 1 |
 | W-05 | Order on behalf of a guest | Order is tagged to the table and tab chosen | 1 |
-| W-06 | Take table payment: amount shown large; staff key it into the POS, then tap Paid and enter the POS reference; split payments taken one by one | Table closes only at zero balance | 1 |
+| W-06 | Take table payment: amount shown large; staff key it into the POS, then tap Paid and enter the POS reference; split payments taken one by one | Only once everything on the tab has been served. Table closes only at zero balance | 1 |
 | W-07 | Unpaid kiosk orders (pay-at-the-bar fallback): list with amount and order number; staff take payment on the POS and tap Paid | Marked Paid with the POS reference before or at collection, from the waiter tablet or the bar screen (the bar ticket shows Unpaid with the amount) | 1 |
 | W-08 | Request a void with a reason; manager approves on the tablet with a manager PIN (M1) or in the dashboard (M2) | Item leaves the bill only after approval. Applies to every item once its order has gone to the bar or kitchen, even before the station starts it; there is no plain Remove for staff. A waiter's PIN is refused; a signed-in manager approves without a PIN | 1 |
 
@@ -865,5 +865,6 @@ Decisions made after the PRD was first agreed. Where they differ from earlier te
 | 10 Dec | Unhandled waiter alerts chime again every 30 seconds | W-03, W-04 |
 | 10 Dec | A guest's later order at a confirmed table alerts the waiter (New order) | W-02a |
 | 10 Dec | The waiter marks food and drinks Served from the alert or from the table panel; both clear the ready alert, per station | W-03 |
+| 10 Dec | A table bill is paid only once everything on it has been served; the first-order wait applies to the whole table, every tab | T-07, W-06, Business rules: Ordering |
 | 10 Dec | After a payer pays, a split shows what's left shared among the payers still to pay, the same on the guest's phone and the waiter tablet | T-07, W-06 |
 | 10 Dec | Each staff screen keeps its own sign-in, so signing in on one screen never signs out another on the same device | Users and roles |

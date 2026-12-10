@@ -226,6 +226,13 @@ test("W-06 the waiter takes payment on the POS with its reference; the table fre
   const balance = await tabBalance(tab);
   expect(balance).toBe(tableCharges(9_500_00 + 4_000_00 + 14_000_00).totalKobo);
 
+  // Nothing is paid until everything is served: the guest's Heineken is still at the bar, the Lagos Waters is ready.
+  await expect(panel.getByRole("button", { name: "Take payment" })).toBeDisabled();
+  await expect(panel.getByText("Serve everything on this bill before taking payment.")).toBeVisible();
+  await ticket(bar, "Heineken").getByRole("button", { name: "Ready" }).click();
+  await panel.getByRole("button", { name: /Served · all ready \(2\)/ }).click({ timeout: 20_000 });
+  await expect(panel.getByRole("button", { name: "Take payment" })).toBeEnabled({ timeout: 20_000 });
+
   await panel.getByRole("button", { name: "Take payment" }).click();
   const pay = waiter.getByRole("dialog", { name: `Take payment · Table ${TABLE}` });
   await expect(pay.getByText(formatNaira(balance)).first()).toBeVisible();

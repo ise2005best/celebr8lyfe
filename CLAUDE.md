@@ -18,7 +18,8 @@ These were agreed on 8 Dec 2026. Where they differ from `docs/PRD.md` or `docs/A
 
 ## Table ordering rules (agreed 10 Dec)
 
-- Until the waiter confirms a table's first order, guests can't send more orders or pay (enforced in the server action, not just the screen).
+- Until the waiter confirms a table's first order, nobody at the table can send more orders or pay, whichever tab they are on. Enforced in `place_order` and `guest_request_bill` with the table row locked, not just on screen (migration `20261210000600`).
+- A table bill is paid only once everything on it has been served: the guest's Ready to pay and the waiter's Take payment stay locked until then, and the database refuses a bill request or POS payment while any item is sent, preparing or ready (`items_not_served`).
 - A split bill shows the same shares on the guest's phone and the waiter tablet: what's left, shared among the payers who haven't paid yet (`remainingShares` in `lib/money.ts`).
 - A shared tab is labelled "Table's bill"; a private tab is "Your bill".
 - "Start my own tab instead" asks for confirmation first: new orders go on the guest's own bill, and what's already ordered stays on the table's tab.

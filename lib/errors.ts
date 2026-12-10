@@ -9,6 +9,7 @@ const MESSAGES: Record<string, string> = {
   tab_not_open: "This tab is closed. Please scan the table code again.",
   guest_not_on_tab: "Please join the table tab first.",
   not_on_tab: "Please join the table tab first.",
+  items_not_served: "Everything on the bill needs to be served before it can be paid.",
   line_needs_void: "This item has gone to the bar or kitchen. Request a void: a manager approves it.",
   line_already_started: "The bar or kitchen has already started this. Ask your waiter to remove it.",
   line_already_sent: "This has gone to the bar or kitchen. Ask your waiter to remove it.",

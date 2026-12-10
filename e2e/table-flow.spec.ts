@@ -1,6 +1,6 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { formatNaira, remainingShares, splitEqually, tableCharges } from "../lib/money";
-import { barStartsPreparing, markTestGuestsSample, openAlerts, openSharedTab, payOnPos, qrScanCount, resetTable, tabBalance, waiterConfirms } from "./db";
+import { barStartsPreparing, markTestGuestsSample, openAlerts, openSharedTab, payOnPos, qrScanCount, resetTable, tabBalance, waiterConfirms, waiterServesAll } from "./db";
 
 // Table QR (T-01…T-09) as one evening at table 11: two guests share the table's tab, the waiter and bar act
 // through the database (their screens aren't built yet), and the table pays with an equal split.
@@ -183,8 +183,15 @@ test("T-02 rescanning on the same phone returns to the same tab", async () => {
   await expect(billButton(one)).toContainText("Table's bill");
 });
 
-test("T-07 Ready to pay: equal split across 3, waiter alerted with each amount", async () => {
+test("T-07 Ready to pay stays locked until everything on the bill has been served", async () => {
   await billButton(one).click();
+  await expect(one.getByRole("button", { name: "Ready to pay" })).toBeDisabled();
+  await expect(one.getByText("You can pay once everything you've ordered has been served.")).toBeVisible();
+  expect(await waiterServesAll(tabId)).toBeGreaterThan(0);
+  await expect(one.getByRole("button", { name: "Ready to pay" })).toBeEnabled({ timeout: 20_000 });
+});
+
+test("T-07 Ready to pay: equal split across 3, waiter alerted with each amount", async () => {
   await one.getByRole("button", { name: "Ready to pay" }).click();
   await one.getByRole("button", { name: "Split equally" }).click();
   await bill(one).getByRole("button", { name: "More", exact: true }).click();

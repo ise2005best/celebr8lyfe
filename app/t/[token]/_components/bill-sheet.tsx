@@ -52,6 +52,7 @@ export function BillSheet({ token, tableNumber, tab, onHelp, onChanged, onOrderM
   // The same shares the waiter's tablet shows: what's left, among the payers who haven't paid yet.
   const requestedAmounts = tab.splitAmounts ?? [];
   const firstPayer = (tab.splitCount ?? 1) - requestedAmounts.length + 1;
+  const canPay = tab.balanceKobo > 0 && !tab.awaitingConfirmation && tab.allServed;
 
   const run = (fn: () => Promise<{ ok: boolean; message?: string }>, after?: () => void) => {
     setError(null);
@@ -224,12 +225,17 @@ export function BillSheet({ token, tableNumber, tab, onHelp, onChanged, onOrderM
             <Button
               size="lg"
               block
-              disabled={tab.balanceKobo <= 0 || tab.awaitingConfirmation}
+              disabled={!canPay}
               onClick={() => setPaying(true)}
             >
               {tab.billRequested ? "Change how we pay" : "Ready to pay"}
             </Button>
-            {tab.awaitingConfirmation && <p className="-mt-1 text-center text-xs text-subtle">You can order more and pay once your waiter confirms your first order.</p>}
+            {tab.awaitingConfirmation ? (
+              <p className="-mt-1 text-center text-xs text-subtle">You can order more and pay once your waiter confirms your first order.</p>
+            ) : (
+              tab.balanceKobo > 0 &&
+              !tab.allServed && <p className="-mt-1 text-center text-xs text-subtle">You can pay once everything you&apos;ve ordered has been served.</p>
+            )}
             <div className="grid grid-cols-2 gap-2.5">
               <Button variant="secondary" size="md" onClick={onHelp} disabled={tab.helpPending}>
                 {tab.helpPending ? "Waiter is on the way" : "Call table waiter"}

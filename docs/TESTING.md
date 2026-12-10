@@ -124,6 +124,7 @@ Use your own phone. Scan a printed sample QR, or open `/t/sample-table-11` (any 
 ### Paying
 
 - [ ] **T-07** Ready to pay offers "One person pays" or "Split equally". A split across 3 shows each amount, and the amounts add up to the balance. ✅ Automated, passed 10 Dec
+- [ ] **T-07** Ready to pay stays locked, with "You can pay once everything you've ordered has been served.", until every item is served. ✅ Automated, passed 10 Dec
 - [ ] **T-07** After the first of 3 payers pays, the guest sees Payer 2 and Payer 3 with what's left shared between them, the same as the waiter tablet. ✅ Automated, passed 10 Dec
 - [ ] **T-07** Call waiter to pay raises a bill request alert that includes "3 payers". ✅ Automated, passed 10 Dec
 - [ ] **T-08** After the POS payments, the guest sees "All paid" and a receipt with the POS references. ✅ Automated, passed 10 Dec
@@ -191,6 +192,7 @@ The automated test plays one evening at table 12: a guest's phone, the waiter ta
 ### Payments (waiter and bar)
 
 - [ ] **W-06** Take payment shows the amount large, offers the full balance or one share of a split, and needs the POS reference before Paid. The table turns Free at zero, and the guest sees All paid with the reference. ✅ Automated, passed 10 Dec (full balance)
+- [ ] **W-06** Take payment stays locked, with "Serve everything on this bill before taking payment.", until every item on the tab is served. ✅ Automated, passed 10 Dec
 - [ ] **W-06** Take payment turns gold once every item on the tab is served (or the guest has asked for the bill); before that it's the soft gold tint. ✅ Checked by Claude on screen 10 Dec (table 4, everything served: gold); not in the automated tests
 - [ ] **W-06** A split paid one share at a time, each with its own POS reference. ⬜ Not tested yet on the tablet (passes in the table QR test through the database)
 - [ ] **W-07** A pay-at-the-bar kiosk order shows "Pay at the bar" in the tray and "Unpaid · ₦14,000" on its bar ticket. Paid on POS (from the bar, or Mark paid on the tablet) clears both. ✅ Automated, passed 10 Dec (from the bar)
