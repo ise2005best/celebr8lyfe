@@ -26,6 +26,9 @@ These were agreed on 8 Dec 2026. Where they differ from `docs/PRD.md` or `docs/A
 - A guest can remove their own item only while the table's first order is waiting for the waiter. Once an order has gone to the bar or kitchen, Remove is hidden and only staff can take an item off (a void). This replaces "until the station marks it preparing" (`guest_remove_line`, migration `20261210000200`).
 - Staff follow the same line: once an order has gone to the bar or kitchen, taking any item off is a manager-approved void, even if the station hasn't started it. The waiter tablet has no plain Remove (`staff_remove_line`, migration `20261210000300`).
 - Waiter alerts chime when they arrive and again every 30 seconds while any are unhandled.
+- When the bar or kitchen taps Start on a table's ticket, the table's waiter gets a "Being prepared" alert naming what was started. It chimes once, without the 30-second reminder, and clears itself at Ready (or Served), or with Got it. Kiosk orders raise none (migration `20261210000700`).
+- New tickets on the bar and kitchen screens chime (three rising notes) and are marked **New** with a gold outline until someone taps Start or Ready.
+- Browsers block sound until the screen is tapped. Staff screens that open already signed in show a gold "Sound is off" bar until someone taps it.
 - Each staff screen (waiter, bar, kitchen) keeps its own sign-in cookie, so signing in or out on one never affects another in the same browser.
 
 ## Devices and layouts

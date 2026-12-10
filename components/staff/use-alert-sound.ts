@@ -1,25 +1,45 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 // A short chime (and a buzz where the device supports it) when something new arrives. Browsers only allow sound
-// after a tap, so the sign-in keypad and every tap on the screen unlock it.
+// after a tap, so the sign-in keypad and every tap on the screen unlock it. A screen that stays signed in (the bar
+// and kitchen keep their sign-in for 30 days) opens without that tap, so <SoundBanner> asks for one.
 
 let ctx: AudioContext | null = null;
+const listeners = new Set<() => void>();
+const notify = () => listeners.forEach((l) => l());
 
 export function unlockSound() {
   if (typeof window === "undefined") return;
   try {
-    ctx ??= new AudioContext();
-    if (ctx.state === "suspended") void ctx.resume();
+    if (!ctx) {
+      ctx = new AudioContext();
+      ctx.addEventListener("statechange", notify);
+    }
+    if (ctx.state !== "running") void ctx.resume().then(notify, notify);
+    notify();
   } catch {
     // No audio on this device; alerts still show on screen.
   }
 }
 
+/** Whether chimes can play right now. True on the server and in the first render, so the banner never flashes. */
+export function useSoundOn() {
+  return useSyncExternalStore(
+    (cb) => {
+      listeners.add(cb);
+      return () => listeners.delete(cb);
+    },
+    () => ctx?.state === "running",
+    () => true,
+  );
+}
+
+/** "alert": two high notes, for things a waiter must act on. "ticket": three rising notes, for a new ticket or update. */
 export function chime(kind: "alert" | "ticket" = "alert") {
   if (!ctx || ctx.state !== "running") return;
-  const notes = kind === "alert" ? [880, 1175] : [660, 880];
+  const notes = kind === "alert" ? [880, 1175] : [660, 880, 1320];
   const now = ctx.currentTime;
   notes.forEach((freq, i) => {
     const osc = ctx!.createOscillator();
@@ -46,6 +66,7 @@ export function useChimeOnNew(ids: string[], kind: "alert" | "ticket", repeatMs?
   const key = ids.join(",");
 
   useEffect(() => {
+    unlockSound(); // some browsers allow sound straight away on a site the device already uses
     const onTap = () => unlockSound();
     window.addEventListener("pointerdown", onTap, { passive: true });
     return () => window.removeEventListener("pointerdown", onTap);

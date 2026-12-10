@@ -118,12 +118,18 @@ begin
   -- Lines the bar has started stay out of a guest's reach too
   select array_agg(id) into line_ids from order_lines where order_id = (r ->> 'order_id')::uuid;
   perform set_line_status(bar, line_ids, 'preparing');
+  perform pg_temp.expect((select count(*) from alerts where order_id = (r ->> 'order_id')::uuid and type = 'preparing' and station = 'bar'
+                          and acknowledged_at is null and message like 'Bar started 1 × %') = 1, 'Start tells the table''s waiter what the bar started');
+  perform set_line_status(bar, line_ids, 'preparing');
+  perform pg_temp.expect((select count(*) from alerts where order_id = (r ->> 'order_id')::uuid and type = 'preparing') = 1, 'a second Start raises no second alert');
   perform pg_temp.expect_error(format('select guest_remove_line(%L, %L)', ada, line_ids[1]), '%line_already_sent%', 'guest cannot remove after preparing');
   perform pg_temp.expect_error(format('select set_line_status(%L, %L, %L)', kitchen, line_ids, 'ready'), '%wrong_station%', 'kitchen cannot touch bar lines');
 
   -- Ready alerts the waiter; served completes
   perform pg_temp.expect(set_line_status(bar, line_ids, 'ready') = 1, 'bar marks ready');
   perform pg_temp.expect((select count(*) from alerts where order_id = (r ->> 'order_id')::uuid and type = 'ready' and message like 'Table 1 drinks ready') = 1, 'ready alert names table and station');
+  perform pg_temp.expect((select count(*) from alerts where order_id = (r ->> 'order_id')::uuid and type = 'preparing' and acknowledged_at is null) = 0,
+                         'Ready clears the being-prepared alert');
   perform set_line_status(waiter, line_ids, 'served');
   perform pg_temp.expect((select status from orders where id = (r ->> 'order_id')::uuid) = 'completed', 'order completes when every line is served');
   perform pg_temp.expect((select count(*) from alerts where order_id = (r ->> 'order_id')::uuid and type = 'ready' and acknowledged_at is null) = 0,
@@ -195,8 +201,9 @@ begin
   perform pg_temp.expect(confirm_paystack_payment('C8-TEST-1', 'evt-3', 'verify', '{}', 1626500, 'card') = 'already_paid', 'second confirmation path is a no-op');
   perform pg_temp.expect((select status from orders where id = (k ->> 'order_id')::uuid) = 'sent', 'paid kiosk order reaches the stations');
   select array_agg(id) into line_ids from order_lines where order_id = (k ->> 'order_id')::uuid;
+  perform set_line_status(bar, line_ids, 'preparing');
   perform set_line_status(bar, line_ids, 'ready');
-  perform pg_temp.expect((select count(*) from alerts where order_id = (k ->> 'order_id')::uuid and type = 'ready') = 0, 'kiosk bar pickup does not alert waiters');
+  perform pg_temp.expect((select count(*) from alerts where order_id = (k ->> 'order_id')::uuid and type in ('ready', 'preparing')) = 0, 'kiosk bar pickup does not alert waiters');
   perform set_line_status(bar, line_ids, 'collected');
   perform pg_temp.expect((select status from orders where id = (k ->> 'order_id')::uuid) = 'completed', 'collected completes the kiosk order');
 

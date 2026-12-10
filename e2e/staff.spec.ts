@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import { formatNaira, tableCharges } from "../lib/money";
-import { finishTestKioskOrders, markTestGuestsSample, openSharedTab, resetTable, tabBalance } from "./db";
+import { finishTestKioskOrders, hasAlertType, markTestGuestsSample, openSharedTab, resetTable, tabBalance } from "./db";
 
 // Waiter tablet (W-01…W-08) and bar and kitchen screens (B-01…B-03), driven together with a guest's phone at
 // table 12 (Chioma's table). Tablets are iPad Pro 11" landscape (1194 × 834).
@@ -115,14 +115,24 @@ test("B-01/B-02 drinks go to the bar and food to the kitchen, each with only its
   await expect(ticket(kitchen, "Beef Suya")).not.toContainText("Guinness Martini");
 });
 
-test("B-03 Start shows Preparing to the guest; Ready alerts the waiter, who serves it", async () => {
+test("B-03 Start shows Preparing to the guest and tells the waiter; Ready alerts the waiter, who serves it", async () => {
   const t = ticket(bar, "Guinness Martini");
+  await expect(t.getByText("New", { exact: true })).toBeVisible(); // marked New until someone starts it
   await t.getByRole("button", { name: "Start" }).click();
   await expect(t.getByText("Preparing")).toBeVisible({ timeout: 20_000 });
+  await expect(t.getByText("New", { exact: true })).toHaveCount(0);
   await expect(guest.locator("li", { hasText: "Guinness Martini" }).getByText("Preparing")).toBeVisible({ timeout: 20_000 });
+
+  const preparing = alertCard(waiter, new RegExp(`Being prepared · Table ${TABLE}`));
+  const prepAlerts = await hasAlertType("preparing"); // migration 20261210000700
+  if (prepAlerts) {
+    await expect(preparing).toBeVisible({ timeout: 20_000 });
+    await expect(preparing).toContainText("Bar started 1 × Guinness Martini");
+  }
 
   await t.getByRole("button", { name: "Ready" }).click();
   await expect(t).toHaveCount(0, { timeout: 20_000 }); // the ticket leaves the bar
+  if (prepAlerts) await expect(preparing).toHaveCount(0, { timeout: 20_000 }); // Ready to serve takes over
 
   const ready = alertCard(waiter, new RegExp(`Ready to serve · Table ${TABLE}`));
   await expect(ready).toBeVisible({ timeout: 20_000 });

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { ConnectionBanner } from "@/components/ui/connection-banner";
+import { SoundBanner } from "@/components/staff/sound-banner";
 import { useChimeOnNew } from "@/components/staff/use-alert-sound";
 import { staffSignOut } from "@/app/staff-actions";
 import type { FloorTable, WaiterView } from "@/lib/data/staff";
@@ -36,7 +37,9 @@ export function WaiterApp({ me, view, menu }: { me: Me; view: WaiterView; menu: 
       !(a.type === "void_request" && a.targetStaffId === null) &&
       (!showMine || a.targetStaffId === me.id || (a.targetStaffId === null && (!a.tableId || myTableIds.has(a.tableId)))),
   );
-  useChimeOnNew([...alerts.map((a) => a.id), ...view.voids.map((v) => v.id)], "alert", 30_000);
+  // Alerts that need the waiter chime again every 30 s until handled. "Being prepared" is news only: one chime.
+  useChimeOnNew([...alerts.filter((a) => a.type !== "preparing").map((a) => a.id), ...view.voids.map((v) => v.id)], "alert", 30_000);
+  useChimeOnNew(alerts.filter((a) => a.type === "preparing").map((a) => a.id), "ticket");
 
   const selected = panel ? view.tables.find((t) => t.id === panel.tableId) ?? null : null;
   const kioskOrder = kioskPay ? view.unpaidKiosk.find((o) => o.orderId === kioskPay) ?? null : null;
@@ -45,6 +48,7 @@ export function WaiterApp({ me, view, menu }: { me: Me; view: WaiterView; menu: 
   return (
     <div className="flex h-dvh flex-col">
       <ConnectionBanner online={online} />
+      <SoundBanner what="alerts" />
       <header className="flex items-center gap-4 border-b border-line px-5 py-3">
         <div className="text-lg font-semibold tracking-tight">
           Celebr8<span className="text-gold">Lyfe</span>

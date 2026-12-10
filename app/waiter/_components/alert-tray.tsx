@@ -13,6 +13,7 @@ import type { Me } from "./waiter-app";
 const KIND: Record<StaffAlert["type"], { title: string; accent: string }> = {
   confirm_order: { title: "Confirm first order", accent: "bg-warn" },
   new_order: { title: "New order", accent: "bg-gold" },
+  preparing: { title: "Being prepared", accent: "bg-warn" },
   help: { title: "Help needed", accent: "bg-bad" },
   bill_request: { title: "Bill requested", accent: "bg-warn" },
   ready: { title: "Ready to serve", accent: "bg-ok" },
@@ -90,7 +91,7 @@ export function AlertTray({ me, alerts, voids, onOpenTable, onKioskPay, onDecide
                     Served
                   </Button>
                 )}
-                {a.type === "new_order" && (
+                {(a.type === "new_order" || a.type === "preparing") && (
                   <Button size="sm" block disabled={pending} onClick={() => run(() => acknowledgeAlert({ alertId: a.id }))}>
                     Got it
                   </Button>

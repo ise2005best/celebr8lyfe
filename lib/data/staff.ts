@@ -91,7 +91,7 @@ export type FloorTable = {
 
 export type StaffAlert = {
   id: string;
-  type: "confirm_order" | "new_order" | "ready" | "help" | "bill_request" | "unpaid_kiosk" | "void_request";
+  type: "confirm_order" | "new_order" | "preparing" | "ready" | "help" | "bill_request" | "unpaid_kiosk" | "void_request";
   message: string;
   createdAt: string;
   tableId: string | null;
@@ -258,10 +258,10 @@ export async function getWaiterView(): Promise<WaiterView> {
   }));
   // Guest alerts about a tab that has since closed (paid, or the table was reset) no longer need anyone.
   const openTabIds = new Set(((tabsRes.data ?? []) as { id: string }[]).map((t) => t.id));
-  // A new-order alert no longer matters once that order is finished (served, voided or cancelled).
+  // A new-order or being-prepared alert no longer matters once that order is finished (served, voided or cancelled).
   const staleNewOrders = new Set(
     (alertsRes.data ?? [])
-      .filter((a) => a.type === "new_order" && one(a.orders as { status: string } | { status: string }[] | null)?.status !== "sent")
+      .filter((a) => (a.type === "new_order" || a.type === "preparing") && one(a.orders as { status: string } | { status: string }[] | null)?.status !== "sent")
       .map((a) => a.id),
   );
   const live = alerts.filter((a) => !staleNewOrders.has(a.id) && (!a.tabId || openTabIds.has(a.tabId) || a.type === "void_request"));

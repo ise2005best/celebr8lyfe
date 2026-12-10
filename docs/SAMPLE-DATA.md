@@ -181,7 +181,8 @@ Alerts appear in the tray on the left of the waiter tablet. They chime when they
 
 **Before you start:**
 - Alerts go to the table's own waiter: Tobi for tables 1–6, Chioma for 7–12. Signed in as the other waiter, tap **All tables** to see them.
-- The chime only plays after someone has touched the screen once (signing in counts). That's a browser rule.
+- The chime only plays after someone has touched the screen once (signing in counts). That's a browser rule. A staff screen that opens already signed in shows a gold **Sound is off** bar at the top: tap it once.
+- The bar and kitchen screens chime too, when a new ticket arrives. New tickets are marked **New** with a gold outline until someone taps Start or Ready.
 
 The easiest setup is two windows side by side: a phone-sized one on `/t/sample-table-05` (or any table) and the waiter tablet on `/waiter`.
 
@@ -190,6 +191,7 @@ The easiest setup is two windows side by side: a phone-sized one on `/t/sample-t
 | **Confirm first order** | On a free table's QR page, add items and send the first order. | **Review order**, then Confirm and send (or Reject with a reason) |
 | **New order** | Once a table's first order is confirmed, add more items from the guest's phone and send them. They go straight to the bar and kitchen, and the alert says who added what ("Table 5: Kelechi added 1 × Heineken"). | **Got it**, or it goes by itself once that order is served |
 | **Ready to serve** | Once a table order is confirmed, tap **Ready** on its ticket on `/station/bar` or `/station/kitchen`. Kiosk orders for a table also raise it; kiosk drinks collected at the bar don't. Drinks and food get separate alerts. | **Served** on the alert, or **Served** on the item in the table panel. Either marks the items served for the guest and clears the alert |
+| **Being prepared** | Once a table order is confirmed, tap **Start** on its ticket on `/station/bar` or `/station/kitchen`. The alert says what was started ("Bar started 1 × Guinness Martini"). It chimes once, with no 30-second reminder. Kiosk orders don't raise it. | **Got it**, or it goes by itself at **Ready** (the Ready to serve alert takes over) |
 | **Help needed** | On the table QR, tap **Call table waiter** (home screen or bill). The guest's button then reads "Waiter is on the way" until the alert is cleared. | **On my way** |
 | **Bill requested** | On the table QR, open the bill, tap **Ready to pay**, pick one payer or a split, then **Call waiter to pay**. The guest can't do this until the first order is confirmed. | **Take payment**, then record each POS payment. It clears once the tab is paid in full. |
 | **Pay at the bar** | On `/kiosk`, place an order and choose **Pay at the bar instead** on the payment screen. | **Mark paid**, here or with Paid on POS on the bar screen |

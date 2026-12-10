@@ -142,3 +142,9 @@ export async function finishTestKioskOrders(phones: string[]) {
   await db().from("alerts").update({ acknowledged_at: new Date().toISOString() }).in("order_id", orders.map((o: { id: string }) => o.id)).is("acknowledged_at", null);
   return orders.length;
 }
+
+/** Whether the live database knows an alert type yet (a migration may not be applied there). */
+export async function hasAlertType(type: string): Promise<boolean> {
+  const { error } = await db().from("alerts").select("id").eq("type", type).limit(1);
+  return !error;
+}

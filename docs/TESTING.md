@@ -11,9 +11,9 @@ Automated runs used a dev server on a Mac, system Chrome, and the sample Supabas
 
 | What | Command | Result on 10 Dec |
 | --- | --- | --- |
-| Money and Create Your Drink rules (unit) | `yarn test` | 17 passed |
-| Database rules (SQL, on a scratch local Postgres built from the migrations and seed; never touches Supabase) | `yarn db:check` | 78 passed |
-| Kiosk, table QR, waiter tablet and stations in a browser (Playwright) | `yarn e2e` | 50 passed in 2.6 min |
+| Money and Create Your Drink rules (unit) | `yarn test` | 21 passed |
+| Database rules (SQL, on a scratch local Postgres built from the migrations and seed; never touches Supabase) | `yarn db:check` | 85 passed |
+| Kiosk, table QR, waiter tablet and stations in a browser (Playwright) | `yarn e2e` | 52 passed in 3.0 min |
 | Report of the last browser run, with screenshots and traces of any failure | `yarn e2e:report` | |
 
 Before you run them:
@@ -204,8 +204,10 @@ The automated test plays one evening at table 12: a guest's phone, the waiter ta
 - [ ] **B-02** Tickets show the order number, table or kiosk seat, guest name, items, Create Your Drink choices and notes. No recipes. ✅ Automated, passed 10 Dec for the items; options and notes seen on screen only
 - [ ] Tickets are in order of arrival, with a timer that turns amber at 8 minutes and red at 15. ⬜ Not tested yet (checked by eye only)
 - [ ] **B-03** Start shows "Preparing" to the guest; Ready removes the ticket and alerts the waiter. ✅ Automated, passed 10 Dec
+- [ ] **B-03** A new ticket is marked New (gold outline) until Start; the chime plays when it arrives. ✅ Automated for the New mark, passed 10 Dec; the chime needs a listen on a real iPad
+- [ ] **W-03a** Start on a table ticket shows "Being prepared · Table N" on the waiter tablet ("Bar started 1 × …"), and Ready clears it. ⬜ Browser check runs once migration `20261210000700` is on Supabase (skipped until then); ✅ SQL checks passed 10 Dec
+- [ ] Staff screens opened already signed in show "Sound is off" until tapped once; the bar then goes away. ✅ Checked on screen 10 Dec
 - [ ] **B-03** Kiosk orders collected at the bar move to "Ready for pickup", and Collected clears them. ✅ Automated, passed 10 Dec
-- [ ] A new ticket chimes. ⬜ Not tested yet
 
 ### On the iPads
 
@@ -270,7 +272,9 @@ All ✅ Automated, passed 10 Dec. These run the real database functions on a scr
   - each option is recorded.
 - [ ] **Stations:**
   - the kitchen can't change bar lines;
-  - Ready raises an alert with the table and station;
+  - Start tells the table's waiter what was started, once (a second Start adds no alert);
+  - Ready raises an alert with the table and station, and clears the being-prepared alert;
+  - kiosk orders raise neither when collected at the bar;
   - an order completes when every line is served.
 - [ ] **Voids:**
   - a waiter can't approve one;

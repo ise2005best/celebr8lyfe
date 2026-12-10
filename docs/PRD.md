@@ -135,6 +135,7 @@ Requirements are grouped by screen. Each has an ID for tracking, an acceptance t
 | W-02 | Confirm or reject a table's first order | Rejected order returns to the guest with a message | 1 |
 | W-02a | New-order alert when a guest adds to a confirmed table | Later orders still go straight to the bar and kitchen; the table's waiter gets “Table 5: Kelechi added 1 × Heineken”, which stays until Got it or until that order is served | 1 |
 | W-03 | Ready alerts: “Table 5 drinks ready”, “Kiosk #24, Table 7, food ready” | Sound, vibration and push notification; alert stays until acknowledged and chimes again every 30 s while unhandled | 1 |
+| W-03a | Being prepared: when the bar or kitchen taps Start on a table's ticket, the table's waiter is told what was started (“Bar started 2 × Guinness Martini”) | One chime, no 30 s reminder; clears itself at Ready or Served, or with Got it. Kiosk orders raise none | 1 |
 | W-04 | Help and bill-request alerts | As W-03 | 1 |
 | W-05 | Order on behalf of a guest | Order is tagged to the table and tab chosen | 1 |
 | W-06 | Take table payment: amount shown large; staff key it into the POS, then tap Paid and enter the POS reference; split payments taken one by one | Only once everything on the tab has been served. Table closes only at zero balance | 1 |
@@ -147,7 +148,7 @@ Requirements are grouped by screen. Each has an ID for tracking, an acceptance t
 | --- | --- | --- | --- |
 | B-01 | Orders split by station: drinks to bar, food to kitchen; each sees only its own | An order with both appears on both, each with its own items | 1 |
 | B-02 | Order cards show table or order number, items, notes and Create Your Drink selections | No recipes shown | 1 |
-| B-03 | Ready (alerts waiter) and Collected (kiosk guest picks up at the bar) | Status updates everywhere within 2 s. An optional Start tap shows the item as Preparing to the guest and waiter. Tickets are in order of arrival, with a timer that turns amber at 8 minutes and red at 15 | 1 |
+| B-03 | Ready (alerts waiter) and Collected (kiosk guest picks up at the bar) | Status updates everywhere within 2 s. An optional Start tap shows the item as Preparing to the guest and waiter, and alerts the waiter (W-03a). Tickets are in order of arrival, with a timer that turns amber at 8 minutes and red at 15. A new ticket chimes and is marked New until it is started. If the browser has sound blocked, the screen asks for one tap to turn it on | 1 |
 | B-04 | Printed ticket per order as backup | Prints even if a screen is off | 3 |
 
 ### Manager dashboard (M2)
@@ -868,3 +869,4 @@ Decisions made after the PRD was first agreed. Where they differ from earlier te
 | 10 Dec | A table bill is paid only once everything on it has been served; the first-order wait applies to the whole table, every tab | T-07, W-06, Business rules: Ordering |
 | 10 Dec | After a payer pays, a split shows what's left shared among the payers still to pay, the same on the guest's phone and the waiter tablet | T-07, W-06 |
 | 10 Dec | Each staff screen keeps its own sign-in, so signing in on one screen never signs out another on the same device | Users and roles |
+| 10 Dec | Start on a station ticket alerts the table's waiter (“Being prepared”); new station tickets chime and show New until started; staff screens ask for a tap when sound is blocked | W-03a, B-03 |

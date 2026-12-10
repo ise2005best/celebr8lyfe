@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { ConnectionBanner } from "@/components/ui/connection-banner";
 import { IconCheck } from "@/components/ui/icons";
 import { timer } from "@/components/staff/format";
+import { SoundBanner } from "@/components/staff/sound-banner";
 import { useChimeOnNew, useNow } from "@/components/staff/use-alert-sound";
 import { useRun } from "@/components/staff/use-run";
 import { staffSignOut } from "@/app/staff-actions";
@@ -29,15 +30,18 @@ export function StationApp({ station, name, staffName, view }: { station: Statio
   const [paying, setPaying] = useState<Ticket | null>(null);
   useChimeOnNew(view.tickets.map((t) => t.orderId), "ticket");
 
+  const fresh = view.tickets.filter((t) => t.lines.every((l) => l.status === "sent")).length;
   const late = now ? view.tickets.filter((t) => now - new Date(t.sentAt).getTime() >= LATE_MIN * 60_000).length : 0;
 
   return (
     <div className="flex min-h-dvh flex-col">
       <ConnectionBanner online={online} />
+      <SoundBanner what="new orders" />
       <header className="flex items-center gap-5 border-b border-line px-6 py-3">
         <h1 className="text-2xl font-semibold tracking-tight">{name}</h1>
         <span className="tnum text-muted">
           {view.tickets.length} open {view.tickets.length === 1 ? "ticket" : "tickets"}
+          {fresh > 0 && <span className="font-semibold text-fg"> · {fresh} new</span>}
           {late > 0 && <span className="text-bad"> · {late} over {LATE_MIN} min</span>}
         </span>
         <div className="ml-auto flex items-center gap-3">
@@ -109,17 +113,22 @@ function TicketCard({ ticket, now, busy, onStart, onReady, onPaid }: { ticket: T
   const mins = now ? (now - new Date(ticket.sentAt).getTime()) / 60_000 : 0;
   const tone = mins >= LATE_MIN ? "late" : mins >= WARN_MIN ? "warn" : "ok";
   const notStarted = ticket.lines.some((l) => l.status === "sent");
+  // New until someone taps Start (or Ready): nothing on it has been touched yet.
+  const isNew = ticket.lines.every((l) => l.status === "sent");
 
   return (
     <article
       className={cn(
         "flex animate-rise flex-col overflow-hidden rounded-xl bg-raised ring-2",
-        tone === "late" ? "ring-bad" : tone === "warn" ? "ring-warn" : "ring-transparent",
+        tone === "late" ? "ring-bad" : tone === "warn" ? "ring-warn" : isNew ? "ring-gold" : "ring-transparent",
       )}
     >
       <header className={cn("flex items-start justify-between gap-3 px-4 py-3", tone === "late" ? "bg-bad/15" : tone === "warn" ? "bg-warn/12" : "bg-overlay")}>
         <div className="min-w-0">
-          <div className="tnum text-3xl font-semibold leading-none tracking-tight">#{ticket.number}</div>
+          <div className="flex items-center gap-2">
+            <span className="tnum text-3xl font-semibold leading-none tracking-tight">#{ticket.number}</span>
+            {isNew && <span className="rounded-md bg-gold px-2 py-0.5 text-xs font-bold uppercase tracking-wide text-black">New</span>}
+          </div>
           <div className="mt-1 truncate text-sm font-medium">{ticket.source}</div>
           {ticket.guestName && <div className="truncate text-xs text-muted">{ticket.guestName}</div>}
         </div>
