@@ -176,7 +176,7 @@ function TabCard({ tab, busy, onConfirm, onReject, onServe, onVoid, onPay }: Car
                       <>
                         {l.status === "ready" && (
                           <Button size="sm" variant="ok" disabled={busy} onClick={() => onServe([l.id])}>
-                            Serve
+                            Served
                           </Button>
                         )}
                         {/* Once sent, taking an item off always needs a manager: a void, never a plain remove. */}
@@ -201,7 +201,7 @@ function TabCard({ tab, busy, onConfirm, onReject, onServe, onVoid, onPay }: Car
       {ready.length > 1 && (
         <div className="px-5 pb-3">
           <Button variant="ok" block disabled={busy} onClick={() => onServe(ready)}>
-            Serve all ready ({ready.length})
+            Served · all ready ({ready.length})
           </Button>
         </div>
       )}

@@ -36,7 +36,7 @@ export function WaiterApp({ me, view, menu }: { me: Me; view: WaiterView; menu: 
       !(a.type === "void_request" && a.targetStaffId === null) &&
       (!showMine || a.targetStaffId === me.id || (a.targetStaffId === null && (!a.tableId || myTableIds.has(a.tableId)))),
   );
-  useChimeOnNew([...alerts.map((a) => a.id), ...view.voids.map((v) => v.id)], "alert", 45_000);
+  useChimeOnNew([...alerts.map((a) => a.id), ...view.voids.map((v) => v.id)], "alert", 30_000);
 
   const selected = panel ? view.tables.find((t) => t.id === panel.tableId) ?? null : null;
   const kioskOrder = kioskPay ? view.unpaidKiosk.find((o) => o.orderId === kioskPay) ?? null : null;

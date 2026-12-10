@@ -121,6 +121,22 @@ begin
   perform pg_temp.expect((select count(*) from alerts where order_id = (r ->> 'order_id')::uuid and type = 'ready' and message like 'Table 1 drinks ready') = 1, 'ready alert names table and station');
   perform set_line_status(waiter, line_ids, 'served');
   perform pg_temp.expect((select status from orders where id = (r ->> 'order_id')::uuid) = 'completed', 'order completes when every line is served');
+  perform pg_temp.expect((select count(*) from alerts where order_id = (r ->> 'order_id')::uuid and type = 'ready' and acknowledged_at is null) = 0,
+                         'serving the items clears their ready alert');
+  -- Drinks and food in one order: serving the drinks clears only the drinks alert (table 2)
+  r3 := place_order(jsonb_build_object('channel', 'table', 'tab_id', t2_tab, 'guest_id', tunde,
+        'lines', jsonb_build_array(jsonb_build_object('menu_item_id', martini, 'quantity', 1),
+                                   jsonb_build_object('menu_item_id', suya, 'quantity', 1))));
+  perform set_line_status(bar, array(select id from order_lines where order_id = (r3 ->> 'order_id')::uuid and station = 'bar'), 'ready');
+  perform set_line_status(kitchen, array(select id from order_lines where order_id = (r3 ->> 'order_id')::uuid and station = 'kitchen'), 'ready');
+  perform set_line_status(waiter, array(select id from order_lines where order_id = (r3 ->> 'order_id')::uuid and station = 'bar'), 'served');
+  perform pg_temp.expect((select count(*) from alerts where order_id = (r3 ->> 'order_id')::uuid and type = 'ready' and station = 'bar' and acknowledged_at is null) = 0,
+                         'serving the drinks clears the drinks alert');
+  perform pg_temp.expect((select count(*) from alerts where order_id = (r3 ->> 'order_id')::uuid and type = 'ready' and station = 'kitchen' and acknowledged_at is null) = 1,
+                         'the food alert stays until the food is served');
+  perform set_line_status(waiter, array(select id from order_lines where order_id = (r3 ->> 'order_id')::uuid and station = 'kitchen'), 'served');
+  perform pg_temp.expect((select count(*) from alerts where order_id = (r3 ->> 'order_id')::uuid and type = 'ready' and acknowledged_at is null) = 0,
+                         'serving the food clears the food alert');
 
   -- Voids need a manager
   select array[id] into line_ids from order_lines where item_name = 'Beef Suya' and order_id in (select id from orders where tab_id = shared_tab);

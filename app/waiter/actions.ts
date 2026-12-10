@@ -101,7 +101,6 @@ export async function markKioskPaid(input: { orderId: string; reference: string;
   return attempt(async () => {
     const p = parse(z.object({ orderId: id, reference, method, screen: z.enum(["waiter", "bar"]) }), input);
     const me = await requireStaff(["waiter", "bar", "manager"], p.screen);
-
     const total = await rpc<number>("order_total", { p_order_id: p.orderId });
     await rpc("confirm_pos_payment", {
       p_staff_id: me.staffId,
@@ -182,8 +181,15 @@ export async function servedFromAlert(input: { alertId: string; orderId: string 
   return attempt(async () => {
     const me = await waiter();
     const p = parse(z.object({ alertId: id, orderId: id }), input);
-    const { data, error } = await db().from("order_lines").select("id").eq("order_id", p.orderId).eq("status", "ready");
+    // Serve what this alert is about: the ready drinks, or the ready food. Older alerts without a station cover both.
+    // select("*"): the station column arrives with migration 20261210000500; before that, station is undefined.
+    const { data: alert, error: alertError } = await db().from("alerts").select("*").eq("id", p.alertId).maybeSingle();
+    if (alertError) throw new Error(alertError.message);
+    let query = db().from("order_lines").select("id").eq("order_id", p.orderId).eq("status", "ready");
+    if (alert?.station) query = query.eq("station", alert.station);
+    const { data, error } = await query;
     if (error) throw new Error(error.message);
+    // Serving clears the alert in the database; acknowledging covers an alert whose items were already served.
     if (data?.length) await rpc("set_line_status", { p_staff_id: me.staffId, p_line_ids: data.map((l) => l.id), p_status: "served" });
     await rpc("acknowledge_alert", { p_staff_id: me.staffId, p_alert_id: p.alertId });
     return null;

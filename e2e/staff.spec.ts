@@ -137,8 +137,12 @@ test("B-03 Start shows Preparing to the guest; Ready alerts the waiter, who serv
   await waiter.getByRole("button", { name: new RegExp(`^Table ${TABLE},`) }).click();
   const panel = waiter.getByRole("dialog", { name: `Table ${TABLE}` });
   const suya = panel.locator("li", { hasText: "Beef Suya" });
-  await suya.getByRole("button", { name: "Serve" }).click();
-  await expect(suya.getByText("Served")).toBeVisible({ timeout: 20_000 });
+  await expect(alertCard(waiter, new RegExp(`Ready to serve · Table ${TABLE}`)).filter({ hasText: "food ready" })).toBeVisible({ timeout: 20_000 });
+  await suya.getByRole("button", { name: "Served", exact: true }).click();
+  await expect(suya.getByRole("button", { name: "Served" })).toHaveCount(0, { timeout: 20_000 }); // the button and the status share a word
+  await expect(suya.getByText("Served", { exact: true })).toBeVisible();
+  // Served in the table panel clears the alert too, the same as Served on the alert.
+  await expect(alertCard(waiter, new RegExp(`Ready to serve · Table ${TABLE}`)).filter({ hasText: "food ready" })).toHaveCount(0, { timeout: 20_000 });
 });
 
 test("W-02a a guest's later order goes straight to the bar and alerts the waiter until they tap Got it", async () => {
