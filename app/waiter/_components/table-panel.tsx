@@ -122,6 +122,9 @@ function TabCard({ tab, busy, onConfirm, onReject, onServe, onVoid, onPay }: Car
   const waiting = tab.orders.filter((o) => o.status === "awaiting_confirmation");
   const rest = tab.orders.filter((o) => o.status !== "awaiting_confirmation");
   const ready = rest.filter((o) => o.status === "sent").flatMap((o) => o.lines.filter((l) => l.status === "ready").map((l) => l.id));
+  // Everything on the tab has reached the guest: payment is the next step, so it becomes the gold main action.
+  const onBill = rest.filter((o) => o.status === "sent" || o.status === "completed").flatMap((o) => o.lines.filter((l) => l.status !== "removed" && l.status !== "voided"));
+  const allServed = onBill.length > 0 && onBill.every((l) => l.status === "served" || l.status === "collected");
 
   return (
     <section className="rounded-xl bg-raised">
@@ -224,7 +227,7 @@ function TabCard({ tab, busy, onConfirm, onReject, onServe, onVoid, onPay }: Car
           <div className="tnum text-2xl font-semibold">{formatNaira(Math.max(0, tab.balanceKobo))}</div>
           {tab.splitAmounts && <div className="tnum text-xs text-muted">Split: {tab.splitAmounts.map(formatNaira).join(" · ")}</div>}
         </div>
-        <Button size="lg" variant={tab.billRequested ? "primary" : "tint"} disabled={tab.balanceKobo <= 0 || waiting.length > 0} onClick={onPay}>
+        <Button size="lg" variant={allServed || tab.billRequested ? "primary" : "tint"} disabled={tab.balanceKobo <= 0 || waiting.length > 0} onClick={onPay}>
           Take payment
         </Button>
       </div>
