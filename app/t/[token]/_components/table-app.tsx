@@ -176,7 +176,7 @@ export function TableApp({ token, table, menu, tab }: Props) {
             type="button"
             onClick={() => setOverlay({ kind: "bill" })}
             className={cn(
-              "pointer-events-auto flex min-h-[3.75rem] flex-col items-end justify-center rounded-xl px-3.5 shadow-xl shadow-black/60 ring-1 active:opacity-80",
+              "pointer-events-auto flex min-h-[3.75rem] min-w-[8.5rem] flex-col items-end justify-center rounded-xl px-4 shadow-xl shadow-black/60 ring-1 active:opacity-80",
               openTab?.billRequested ? "bg-gold text-black ring-gold" : "bg-raised ring-gold/40",
             )}
             aria-label={tab.type === "shared" ? "Open the table's live bill" : "Open your live bill"}
