@@ -28,6 +28,7 @@ const MESSAGES: Record<string, string> = {
   order_not_awaiting_payment: "This order can no longer be paid here.",
   payment_unavailable: "Card and transfer payments aren't available right now.",
   invalid_input: "Please check the details and try again.",
+  first_order_pending: "Your waiter is confirming the table's first order. You can send more as soon as it's confirmed.",
   invalid_phone: "Enter a Nigerian mobile number, like 0803 123 4567.",
   table_not_found: "This table code isn't active. Please ask a member of our team.",
 };

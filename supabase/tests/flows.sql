@@ -115,7 +115,14 @@ begin
   -- Bill request, equal split with the remainder on the last payer, POS payments, table close
   perform pg_temp.expect(split_amounts(1000, 3) = array[333, 333, 334]::bigint[], 'split remainder goes to the last payer');
   bal := tab_balance(shared_tab);
-  perform pg_temp.expect(bal = 2 * 1600000 + 500000, 'balance excludes voided lines');
+  perform pg_temp.expect(percent_of(1600000, 1000) = 160000 and percent_of(1600000, 500) = 80000, 'service fee 10% and tax 5% of the subtotal');
+  perform pg_temp.expect(percent_of(333, 500) = 17, 'charges round half up to the kobo');
+  perform pg_temp.expect(
+    (select total_kobo = subtotal_kobo + percent_of(subtotal_kobo, 1000) + percent_of(subtotal_kobo, 500) from tab_charges(shared_tab)),
+    'table bill total is subtotal plus service fee plus consumption tax');
+  perform pg_temp.expect(bal = (select total_kobo from tab_charges(shared_tab)) - tab_paid(shared_tab), 'balance includes the charges');
+  perform pg_temp.expect(tab_subtotal(shared_tab) = 2 * 1600000 + 500000, 'subtotal excludes voided lines');
+  perform pg_temp.expect(bal = 4255000, 'balance is 3,700,000 + 10% fee + 5% tax');
   amounts := guest_request_bill(ada, shared_tab, 3);
   perform pg_temp.expect(amounts[1] + amounts[2] + amounts[3] = bal, 'split amounts add up to the balance');
   perform pg_temp.expect((select status from tables where id = t1) = 'bill_requested', 'table shows bill requested');

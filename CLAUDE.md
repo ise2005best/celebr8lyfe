@@ -10,6 +10,18 @@ These were agreed on 8 Dec 2026. Where they differ from `docs/PRD.md` or `docs/A
 - M1 runs on the planned Supabase database, filled from `supabase/seed.sql` with dummy rows (`is_sample = true`). Don't use local mock fixtures or hard-coded arrays in components; screens read the same tables they will use at launch.
 - Paystack stays in test mode.
 
+## Money on table bills (agreed 10 Dec)
+
+- Table bills (table QR and waiter tabs) add a **10% service fee** and **5% Lagos consumption tax**, both on the subtotal, rounded half up to the kobo. Bill breakdown: Subtotal, Service fee, Consumption tax, Total.
+- The rates are copied onto each tab when it opens (`tabs.service_fee_bps`, `tabs.consumption_tax_bps`), so later changes never alter an open or past bill. `tab_total` includes them, so splits, the POS payment cap and closing a table do too.
+- Kiosk orders don't get these. They keep only the Paystack-fee service charge.
+
+## Table ordering rules (agreed 10 Dec)
+
+- Until the waiter confirms a table's first order, guests can't send more orders or pay (enforced in the server action, not just the screen).
+- A shared tab is labelled "Table's bill"; a private tab is "Your bill".
+- "Start my own tab instead" asks for confirmation first: new orders go on the guest's own bill, and what's already ordered stays on the table's tab.
+
 ## Devices and layouts
 
 | Screen | Device | Design viewport (CSS px) |
@@ -38,7 +50,8 @@ These were agreed on 8 Dec 2026. Where they differ from `docs/PRD.md` or `docs/A
   - Status colours (amber, red, green) are for state only, never decoration.
 - **Don't take design from the lounge's current website.** The owner dislikes it. Don't use its layout, fonts (Cormorant, Syne, Space Mono), extra-wide letter-spacing, grain overlay or ornamental styling. Only its drink photos are reused, as sample content.
 - **Look and feel:** a calm, product-grade interface, not a marketing page.
-  - Type: Geist Sans for everything, with tight tracking on large headings. Use Geist Mono or tabular figures for prices, order numbers and timers.
+  - Type: Geist Sans for everything, with tight tracking on large headings. Use Geist Mono or tabular figures for prices, order numbers and timers. Exception (agreed 10 Dec): page headers on the table QR ("Menu" and the other sub-page titles) use Instrument Serif (`font-display`), slightly larger. Don't spread it to body text or buttons.
+  - Back buttons are a left-arrow icon (`IconArrowLeft`), not the word "Back".
   - Shapes: modest corner radius, generous spacing, clear hierarchy, very little decoration. Photography carries the mood.
   - Buttons (agreed 9 Dec, second round): solid blocks, no outlines, no icons, `rounded-xl` (about 12px), never pills. The main action is filled gold with black text (`primary`), other choices that lead somewhere use the soft gold tint (`tint`), and utility controls (Back, steppers, keypad, seats) are neutral grey blocks (`secondary`). Choice menus are full-width `RowButton`s: large left-aligned label with a short hint below. On the kiosk home the four options stack vertically and share the space left on screen. Icons are only for state (a tick on a chosen option or a paid order), never decoration.
   - Everything must read in low light on touch screens.

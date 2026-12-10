@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Photo } from "@/components/ui/photo";
+import { BackButton } from "./back-button";
 import { formatNaira } from "@/lib/money";
 import { cn } from "@/lib/cn";
 import type { Menu, MenuItem } from "@/lib/types";
@@ -48,11 +49,9 @@ export function MenuView({ menu, onBack, onOpen, onAdd, onBuild }: { menu: Menu;
   return (
     <div className="pb-40">
       <div className="sticky top-0 z-30 border-b border-line bg-bg/95 backdrop-blur">
-        <div className="flex items-center gap-3 px-4 pt-3">
-          <button type="button" onClick={onBack} className="flex h-11 items-center rounded-xl bg-raised px-4 text-sm font-medium active:opacity-75">
-            Back
-          </button>
-          <h1 className="text-lg font-semibold tracking-tight">Menu</h1>
+        <div className="flex items-center gap-3.5 px-4 pt-3">
+          <BackButton onClick={onBack} />
+          <h1 className="font-display text-[2.1rem] leading-none tracking-[-0.01em]">Menu</h1>
         </div>
         <div ref={tabsRef} className="no-scrollbar flex gap-2 overflow-x-auto px-4 py-3">
           {groups.map((g) => (
@@ -97,7 +96,7 @@ export function MenuView({ menu, onBack, onOpen, onAdd, onBuild }: { menu: Menu;
                     type="button"
                     onClick={() => onAdd(item)}
                     aria-label={`Add ${item.name}`}
-                    className="absolute -bottom-3 left-1/2 h-11 -translate-x-1/2 rounded-lg bg-gold px-4 text-sm font-semibold text-black shadow-lg shadow-black/50 active:opacity-80"
+                    className="absolute -bottom-2 left-1/2 h-8 -translate-x-1/2 rounded-md bg-gold px-3 text-xs font-semibold text-black shadow-lg shadow-black/50 before:absolute before:-inset-x-2 before:-inset-y-2 before:content-[''] active:opacity-80"
                   >
                     Add
                   </button>

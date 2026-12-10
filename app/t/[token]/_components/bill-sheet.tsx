@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
+import { IconArrowLeft } from "@/components/ui/icons";
 import { Stepper } from "@/components/ui/stepper";
 import type { TabLine, TabView } from "@/lib/data/table";
 import { formatNaira, splitEqually } from "@/lib/money";
@@ -41,6 +42,7 @@ export function BillSheet({ token, tableNumber, tab, onHelp, onChanged, onOrderM
   const [payers, setPayers] = useState(tab.splitCount && tab.splitCount > 1 ? tab.splitCount : 1);
   const [mode, setMode] = useState<"one" | "split">(tab.splitCount && tab.splitCount > 1 ? "split" : "one");
   const [confirmRemove, setConfirmRemove] = useState<string | null>(null);
+  const [askPrivate, setAskPrivate] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
 
@@ -67,7 +69,7 @@ export function BillSheet({ token, tableNumber, tab, onHelp, onChanged, onOrderM
         <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-line-strong" />
         <div className="flex items-start justify-between gap-3">
           <div>
-            <h2 className="text-xl font-semibold tracking-tight">{tab.type === "shared" ? "Table tab" : "Your tab"}</h2>
+            <h2 className="text-xl font-semibold tracking-tight">{tab.type === "shared" ? "Table's bill" : "Your bill"}</h2>
             <p className="mt-0.5 text-sm text-muted">
               Table {tableNumber} · {tab.type === "shared" ? (tab.others.length ? `with ${tab.others.join(", ")}` : "shared with your table") : "private"}
             </p>
@@ -132,8 +134,20 @@ export function BillSheet({ token, tableNumber, tab, onHelp, onChanged, onOrderM
         ))}
       </div>
 
+      {tab.subtotalKobo > 0 && (
+        <div className="tnum mx-5 mt-2 space-y-1.5 border-t border-line pt-3">
+          <Row label="Subtotal" value={formatNaira(tab.subtotalKobo)} />
+          <Row label={`Service fee (${pct(tab.serviceFeeBps)})`} value={formatNaira(tab.serviceFeeKobo)} />
+          <Row label={`Consumption tax (${pct(tab.consumptionTaxBps)})`} value={formatNaira(tab.consumptionTaxKobo)} />
+          <div className="flex justify-between pt-0.5 font-semibold">
+            <span>Total</span>
+            <span>{formatNaira(tab.totalKobo)}</span>
+          </div>
+        </div>
+      )}
+
       {tab.payments.length > 0 && (
-        <div className="mx-5 mt-2 border-t border-line pt-3">
+        <div className="mx-5 mt-3 border-t border-line pt-3">
           <h3 className="text-xs font-medium uppercase tracking-wide text-subtle">Payments</h3>
           <ul className="mt-1.5 space-y-1 text-sm">
             {tab.payments.map((p) => (
@@ -149,17 +163,12 @@ export function BillSheet({ token, tableNumber, tab, onHelp, onChanged, onOrderM
       )}
 
       <div className="sticky bottom-0 mt-3 flex flex-col gap-3 border-t border-line bg-surface/95 px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4 backdrop-blur">
-        <div className="tnum space-y-1">
-          {tab.paidKobo > 0 && (
-            <>
-              <Row label="Total" value={formatNaira(tab.totalKobo)} />
-              <Row label="Paid" value={`− ${formatNaira(tab.paidKobo)}`} />
-            </>
-          )}
-          <div className="flex items-baseline justify-between">
-            <span className="text-muted">{tab.paidKobo > 0 ? "Left to pay" : "Total"}</span>
-            <span className="text-2xl font-semibold">{formatNaira(Math.max(0, tab.balanceKobo))}</span>
-          </div>
+        <div className="tnum flex items-baseline justify-between">
+          <span className="text-muted">
+            {tab.paidKobo > 0 ? "Left to pay" : "Total"}
+            <span className="ml-1.5 text-xs text-subtle">incl. service fee and tax</span>
+          </span>
+          <span className="text-2xl font-semibold">{formatNaira(Math.max(0, tab.balanceKobo))}</span>
         </div>
 
         {error && <p className="rounded-lg bg-bad/15 px-3 py-2 text-sm text-bad">{error}</p>}
@@ -198,8 +207,8 @@ export function BillSheet({ token, tableNumber, tab, onHelp, onChanged, onOrderM
               </p>
             )}
             <div className="flex gap-2.5">
-              <Button variant="secondary" size="lg" onClick={() => setPaying(false)} className="shrink-0">
-                Back
+              <Button variant="secondary" size="lg" onClick={() => setPaying(false)} className="w-14 shrink-0 px-0" aria-label="Back">
+                <IconArrowLeft className="h-5 w-5" />
               </Button>
               <Button size="lg" block disabled={pending} onClick={() => run(() => requestBill({ token, payers: count }), () => setPaying(false))}>
                 {pending ? "Calling your waiter…" : "Call waiter to pay"}
@@ -217,12 +226,12 @@ export function BillSheet({ token, tableNumber, tab, onHelp, onChanged, onOrderM
             >
               {tab.billRequested ? "Change how we pay" : "Ready to pay"}
             </Button>
-            {tab.awaitingConfirmation && <p className="-mt-1 text-center text-xs text-subtle">You can pay once your waiter confirms your first order.</p>}
+            {tab.awaitingConfirmation && <p className="-mt-1 text-center text-xs text-subtle">You can order more and pay once your waiter confirms your first order.</p>}
             <div className="grid grid-cols-2 gap-2.5">
               <Button variant="secondary" size="md" onClick={onHelp} disabled={tab.helpPending}>
                 {tab.helpPending ? "Help is coming" : "Ask our team"}
               </Button>
-              <Button variant="tint" size="md" onClick={onOrderMore}>
+              <Button variant="tint" size="md" onClick={onOrderMore} disabled={tab.awaitingConfirmation}>
                 Order more
               </Button>
             </div>
@@ -230,7 +239,7 @@ export function BillSheet({ token, tableNumber, tab, onHelp, onChanged, onOrderM
               <button
                 type="button"
                 className="min-h-11 text-sm text-muted underline-offset-4 active:underline"
-                onClick={() => run(() => startTab({ token, type: "private" }))}
+                onClick={() => setAskPrivate(true)}
                 disabled={pending}
               >
                 Start my own tab instead
@@ -239,9 +248,51 @@ export function BillSheet({ token, tableNumber, tab, onHelp, onChanged, onOrderM
           </div>
         )}
       </div>
+
+      {askPrivate && (
+        <div className="fixed inset-0 z-[65] flex animate-fade items-end justify-center bg-black/70 p-4 sm:items-center" role="alertdialog" aria-modal="true" aria-labelledby="private-title">
+          <div className="w-full max-w-[26rem] animate-rise rounded-xl border border-line bg-surface p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+            <h3 id="private-title" className="text-lg font-semibold tracking-tight">
+              Start your own tab?
+            </h3>
+            <ul className="mt-3 space-y-2.5 text-sm">
+              <li className="flex gap-2.5">
+                <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-gold" />
+                <span>Anything you order from now on goes on <span className="font-semibold">your own bill</span>, and you pay for it yourself.</span>
+              </li>
+              <li className="flex gap-2.5">
+                <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-gold" />
+                <span>
+                  What&apos;s already been ordered <span className="font-semibold">stays on the table&apos;s tab</span>
+                  {tab.balanceKobo > 0 && <span className="tnum"> ({formatNaira(tab.balanceKobo)} so far)</span>}, to be paid with the table.
+                </span>
+              </li>
+              <li className="flex gap-2.5">
+                <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-gold" />
+                <span>You&apos;ll only see your own tab after this.</span>
+              </li>
+            </ul>
+            <div className="mt-5 flex flex-col gap-2">
+              <Button
+                size="lg"
+                block
+                disabled={pending}
+                onClick={() => run(() => startTab({ token, type: "private" }), () => setAskPrivate(false))}
+              >
+                {pending ? "Starting your tab…" : "Start my own tab"}
+              </Button>
+              <Button variant="ghost" size="lg" block onClick={() => setAskPrivate(false)}>
+                Stay on the table&apos;s tab
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
+
+const pct = (bps: number) => `${(bps / 100).toLocaleString("en-NG", { maximumFractionDigits: 2 })}%`;
 
 function Line({ line, shared, confirming, busy, onRemove, onCancelRemove }: { line: TabLine; shared: boolean; confirming: boolean; busy: boolean; onRemove: () => void; onCancelRemove: () => void }) {
   const gone = line.status === "removed" || line.status === "voided";

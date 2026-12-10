@@ -108,6 +108,8 @@ export async function sendTableOrder(input: z.input<typeof sendSchema>) {
     const parsed = sendSchema.safeParse(input);
     if (!parsed.success) fail("invalid_input");
     const { guestId, tab } = await myOpenTab(parsed.data.token);
+    // More orders wait until the waiter has confirmed the table's first one (agreed 10 Dec).
+    if (tab.awaitingConfirmation) fail("first_order_pending");
     const order = await rpc<{ order_number: number; status: SentOrder["status"] }>("place_order", {
       p: {
         channel: "table",

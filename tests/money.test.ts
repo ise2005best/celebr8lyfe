@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatNaira, kioskServiceCharge, paystackFee, splitEqually } from "@/lib/money";
+import { formatNaira, kioskServiceCharge, paystackFee, percentOf, splitEqually, tableCharges } from "@/lib/money";
 
 describe("formatNaira", () => {
   it("formats kobo as naira with grouping", () => {
@@ -57,5 +57,23 @@ describe("splitEqually", () => {
       expect(parts).toHaveLength(n);
       expect(parts.reduce((a, b) => a + b, 0)).toBe(9_999_997);
     }
+  });
+});
+
+describe("tableCharges", () => {
+  it("adds a 10% service fee and 5% consumption tax, both on the subtotal", () => {
+    expect(tableCharges(1_600_000)).toEqual({ subtotalKobo: 1_600_000, serviceFeeKobo: 160_000, consumptionTaxKobo: 80_000, totalKobo: 1_840_000 });
+    expect(tableCharges(5_400_000).totalKobo).toBe(6_210_000);
+  });
+  it("is zero for an empty bill", () => {
+    expect(tableCharges(0).totalKobo).toBe(0);
+  });
+  it("rounds half up to the kobo, like the database", () => {
+    expect(percentOf(333, 500)).toBe(17);
+    expect(percentOf(330, 500)).toBe(17); // 16.5 → 17
+    expect(percentOf(329, 500)).toBe(16);
+  });
+  it("uses the rates stored on the tab", () => {
+    expect(tableCharges(1_000_000, 0, 500).totalKobo).toBe(1_050_000);
   });
 });

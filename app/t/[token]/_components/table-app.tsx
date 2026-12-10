@@ -19,6 +19,7 @@ import { CartSheet } from "./cart-sheet";
 import { Home } from "./home";
 import { JoinSheet } from "./join-sheet";
 import { MenuView } from "./menu";
+import { BackButton } from "./back-button";
 
 type Screen = "home" | "menu" | "builder" | "vip" | "book";
 type Overlay = { kind: "item"; item: MenuItem; featured?: string } | { kind: "cart" } | { kind: "join"; then: "send" | "help" | "bill" } | { kind: "bill" } | null;
@@ -178,9 +179,9 @@ export function TableApp({ token, table, menu, tab }: Props) {
               "pointer-events-auto flex min-h-14 flex-col items-end justify-center rounded-xl px-4 shadow-xl shadow-black/60 ring-1 active:opacity-80",
               openTab?.billRequested ? "bg-gold text-black ring-gold" : "bg-raised ring-gold/40",
             )}
-            aria-label="Open your live bill"
+            aria-label={tab.type === "shared" ? "Open the table's live bill" : "Open your live bill"}
           >
-            <span className={cn("text-xs", openTab?.billRequested ? "text-black/70" : "text-muted")}>{tab.status === "closed" ? "Receipt" : openTab?.billRequested ? "Paying" : "Your bill"}</span>
+            <span className={cn("text-xs", openTab?.billRequested ? "text-black/70" : "text-muted")}>{tab.status === "closed" ? "Receipt" : openTab?.billRequested ? "Paying" : tab.type === "shared" ? "Table's bill" : "Your bill"}</span>
             <span className={cn("tnum text-lg font-semibold leading-tight", !openTab?.billRequested && "text-gold")}>{formatNaira(tab.status === "closed" ? tab.paidKobo : Math.max(0, tab.balanceKobo))}</span>
           </button>
         )}
@@ -214,6 +215,7 @@ export function TableApp({ token, table, menu, tab }: Props) {
         <CartSheet
           cart={cart}
           firstOrder={!openTab || openTab.orders.every((o) => o.status === "rejected" || o.status === "cancelled")}
+          waiting={Boolean(openTab?.awaitingConfirmation)}
           sending={sending}
           error={sendError}
           onSend={send}
@@ -234,7 +236,7 @@ export function TableApp({ token, table, menu, tab }: Props) {
           />
         )}
       </Sheet>
-      <Sheet open={overlay?.kind === "bill" && Boolean(tab)} onClose={() => setOverlay(null)} label="Your bill">
+      <Sheet open={overlay?.kind === "bill" && Boolean(tab)} onClose={() => setOverlay(null)} label={tab?.type === "shared" ? "Table's bill" : "Your bill"}>
         {tab && (
           <BillSheet
             token={token}
@@ -263,10 +265,8 @@ function Page({ title, onBack, children }: { title: string; onBack: () => void; 
   return (
     <div className="pb-40">
       <div className="sticky top-0 z-30 flex items-center gap-3 border-b border-line bg-bg/95 px-4 py-3 backdrop-blur">
-        <button type="button" onClick={onBack} className="flex h-11 items-center rounded-xl bg-raised px-4 text-sm font-medium active:opacity-75">
-          Back
-        </button>
-        <h1 className="text-lg font-semibold tracking-tight">{title}</h1>
+        <BackButton onClick={onBack} />
+        <h1 className="font-display text-[2.1rem] leading-none tracking-[-0.01em]">{title}</h1>
       </div>
       <div className="px-5 pt-5">{children}</div>
     </div>

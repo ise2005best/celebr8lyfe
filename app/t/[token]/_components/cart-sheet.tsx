@@ -9,6 +9,8 @@ import { formatNaira } from "@/lib/money";
 type Props = {
   cart: ReturnType<typeof useCart>;
   firstOrder: boolean;
+  /** The table's first order is still waiting for the waiter: more orders can be sent once it's confirmed. */
+  waiting: boolean;
   sending: boolean;
   error: string | null;
   onSend: () => void;
@@ -16,7 +18,7 @@ type Props = {
 };
 
 /** T-03: review, then Send order. The first order at a table waits for the waiter to confirm it. */
-export function CartSheet({ cart, firstOrder, sending, error, onSend, onAddMore }: Props) {
+export function CartSheet({ cart, firstOrder, waiting, sending, error, onSend, onAddMore }: Props) {
   return (
     <div className="flex flex-col">
       <div className="px-5 pb-2 pt-5">
@@ -45,16 +47,21 @@ export function CartSheet({ cart, firstOrder, sending, error, onSend, onAddMore 
 
       <div className="sticky bottom-0 mt-2 flex flex-col gap-3 border-t border-line bg-surface/95 px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4 backdrop-blur">
         <div className="flex items-baseline justify-between">
-          <span className="text-muted">Total</span>
+          <span className="text-muted">Items</span>
           <span className="tnum text-2xl font-semibold">{formatNaira(cart.totalKobo)}</span>
         </div>
-        {firstOrder && cart.count > 0 && <p className="text-sm text-muted">Your waiter will confirm the table&apos;s first order, then it goes to the bar and kitchen.</p>}
+        <p className="-mt-2 text-xs text-subtle">A 10% service fee and 5% consumption tax are added to your bill.</p>
+        {waiting ? (
+          <p className="rounded-lg bg-gold-soft px-3 py-2 text-sm">Your waiter is confirming the table&apos;s first order. You can send more as soon as it&apos;s confirmed.</p>
+        ) : (
+          firstOrder && cart.count > 0 && <p className="text-sm text-muted">Your waiter will confirm the table&apos;s first order, then it goes to the bar and kitchen.</p>
+        )}
         {error && <p className="rounded-lg bg-bad/15 px-3 py-2 text-sm text-bad">{error}</p>}
         <div className="flex gap-2.5">
           <Button variant="secondary" size="lg" onClick={onAddMore} className="shrink-0">
             Add more
           </Button>
-          <Button size="lg" block disabled={cart.count === 0 || sending} onClick={onSend}>
+          <Button size="lg" block disabled={cart.count === 0 || sending || waiting} onClick={onSend}>
             {sending ? "Sending…" : "Send order"}
           </Button>
         </div>

@@ -1,4 +1,5 @@
 import "server-only";
+import { tableCharges, TABLE_CONSUMPTION_TAX_BPS, TABLE_SERVICE_FEE_BPS } from "@/lib/money";
 import { db } from "@/lib/supabase/server";
 import type { LineStatus, OrderStatus, Station, TableStatus } from "@/lib/types";
 
@@ -41,6 +42,13 @@ export type TabView = {
   others: string[];
   orders: TabOrder[];
   payments: TabPayment[];
+  /** Items before charges. */
+  subtotalKobo: number;
+  serviceFeeKobo: number;
+  consumptionTaxKobo: number;
+  serviceFeeBps: number;
+  consumptionTaxBps: number;
+  /** Subtotal + service fee + consumption tax. */
   totalKobo: number;
   paidKobo: number;
   balanceKobo: number;
@@ -74,14 +82,15 @@ export async function getGuestTab(table: TableInfo, guestId: string): Promise<Ta
 
   const { data: membership, error: mErr } = await supabase
     .from("tab_guests")
-    .select("tab_id, joined_at, tabs!inner(id, table_id, type, status, split_count, closed_at)")
+    .select("tab_id, joined_at, tabs!inner(*)")
     .eq("guest_id", guestId)
     .eq("tabs.table_id", table.id)
     .gte("joined_at", since)
     .order("joined_at", { ascending: false });
   if (mErr) throw new Error(mErr.message);
 
-  type Tab = { id: string; type: "shared" | "private"; status: "open" | "closed"; split_count: number | null };
+  // Rates are read with a fallback so the page still works before the charges migration is applied.
+  type Tab = { id: string; type: "shared" | "private"; status: "open" | "closed"; split_count: number | null; service_fee_bps?: number; consumption_tax_bps?: number };
   const tabs = (membership ?? []).map((m) => m.tabs as unknown as Tab);
   // Prefer an open tab; fall back to the latest closed one so the guest can see their receipt.
   const tab = tabs.find((t) => t.status === "open") ?? tabs[0];
@@ -105,14 +114,14 @@ export async function getGuestTab(table: TableInfo, guestId: string): Promise<Ta
   for (const g of guestsRes.data ?? []) names.set(g.guest_id, (g.guests as unknown as { name: string } | null)?.name ?? "Guest");
   const meName = names.get(guestId) ?? "You";
 
-  let totalKobo = 0;
+  let subtotalKobo = 0;
   const orders: TabOrder[] = (ordersRes.data ?? []).map((o) => {
     const counts = o.status !== "rejected" && o.status !== "cancelled";
     const lines = ((o.order_lines ?? []) as LineRow[])
       .map((l): TabLine => {
         const v = Array.isArray(l.voids) ? l.voids[0] : l.voids;
         const mine = l.placed_by_guest_id === guestId;
-        if (counts && l.status !== "removed" && l.status !== "voided") totalKobo += l.unit_price_kobo * l.quantity;
+        if (counts && l.status !== "removed" && l.status !== "voided") subtotalKobo += l.unit_price_kobo * l.quantity;
         return {
           id: l.id,
           name: l.item_name,
@@ -140,6 +149,9 @@ export async function getGuestTab(table: TableInfo, guestId: string): Promise<Ta
     payer: (p.guests as unknown as { name: string } | null)?.name ?? null,
   }));
   const paidKobo = payments.reduce((s, p) => s + p.amountKobo, 0);
+  const serviceFeeBps = tab.service_fee_bps ?? TABLE_SERVICE_FEE_BPS;
+  const consumptionTaxBps = tab.consumption_tax_bps ?? TABLE_CONSUMPTION_TAX_BPS;
+  const charges = tableCharges(subtotalKobo, serviceFeeBps, consumptionTaxBps);
   const alertTypes = new Set((alertsRes.data ?? []).map((a) => a.type));
 
   return {
@@ -151,9 +163,14 @@ export async function getGuestTab(table: TableInfo, guestId: string): Promise<Ta
     others: [...names.entries()].filter(([id]) => id !== guestId).map(([, n]) => n),
     orders,
     payments,
-    totalKobo,
+    subtotalKobo,
+    serviceFeeKobo: charges.serviceFeeKobo,
+    consumptionTaxKobo: charges.consumptionTaxKobo,
+    serviceFeeBps,
+    consumptionTaxBps,
+    totalKobo: charges.totalKobo,
     paidKobo,
-    balanceKobo: totalKobo - paidKobo,
+    balanceKobo: charges.totalKobo - paidKobo,
     billRequested: tab.status === "open" && (alertTypes.has("bill_request") || (table.status === "bill_requested" && tab.split_count !== null)),
     helpPending: alertTypes.has("help"),
     awaitingConfirmation: orders.some((o) => o.status === "awaiting_confirmation"),

@@ -47,3 +47,21 @@ export function splitEqually(balanceKobo: number, payers: number): number[] {
   const share = Math.floor(balanceKobo / payers);
   return Array.from({ length: payers }, (_, i) => (i === payers - 1 ? balanceKobo - share * (payers - 1) : share));
 }
+
+/** Table bill rates (basis points of the subtotal). Each tab stores its own copy when it opens; these are the defaults. */
+export const TABLE_SERVICE_FEE_BPS = 1000; // 10%
+export const TABLE_CONSUMPTION_TAX_BPS = 500; // 5% Lagos consumption tax
+
+/** A percentage of a kobo amount, rounded half up to the kobo. Matches public.percent_of in the database. */
+export function percentOf(kobo: number, bps: number): number {
+  return Math.floor((kobo * bps + 5000) / 10000);
+}
+
+export type TableCharges = { subtotalKobo: number; serviceFeeKobo: number; consumptionTaxKobo: number; totalKobo: number };
+
+/** Table bills: subtotal, 10% service fee and 5% consumption tax, both on the subtotal. Kiosk orders don't use this. */
+export function tableCharges(subtotalKobo: number, serviceFeeBps = TABLE_SERVICE_FEE_BPS, consumptionTaxBps = TABLE_CONSUMPTION_TAX_BPS): TableCharges {
+  const serviceFeeKobo = percentOf(subtotalKobo, serviceFeeBps);
+  const consumptionTaxKobo = percentOf(subtotalKobo, consumptionTaxBps);
+  return { subtotalKobo, serviceFeeKobo, consumptionTaxKobo, totalKobo: subtotalKobo + serviceFeeKobo + consumptionTaxKobo };
+}
