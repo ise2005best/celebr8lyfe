@@ -97,3 +97,37 @@ export async function qrScanCount(token: string): Promise<number> {
 export async function markTestGuestsSample(phones: string[]) {
   await db().from("guests").update({ is_sample: true }).in("phone", phones);
 }
+
+/**
+ * Finishes a test guest's open kiosk orders so they don't pile up on the station screens: unpaid pay-at-the-bar
+ * orders are paid on the POS, every line is made ready, then served (or collected at the bar).
+ */
+export async function finishTestKioskOrders(phones: string[]) {
+  const { data: guests } = await db().from("guests").select("id").in("phone", phones);
+  const ids = (guests ?? []).map((g) => g.id);
+  if (!ids.length) return 0;
+  const orders = must(
+    await db()
+      .from("orders")
+      .select("id, pay_at_bar, order_lines(id, station, status), payments(status)")
+      .eq("channel", "kiosk")
+      .eq("status", "sent")
+      .in("guest_id", ids),
+    "kiosk orders",
+  );
+  for (const o of orders as { id: string; pay_at_bar: boolean; order_lines: { id: string; station: string; status: string }[]; payments: { status: string }[] }[]) {
+    if (o.pay_at_bar && !o.payments.some((p) => p.status === "paid")) {
+      const total = Number(must(await db().rpc("order_total", { p_order_id: o.id }), "total"));
+      must(await db().rpc("confirm_pos_payment", { p_staff_id: STAFF.femi, p_tab_id: null, p_order_id: o.id, p_amount_kobo: total, p_reference: "E2E-CLEANUP", p_method: "card", p_payer_guest_id: null }), "cleanup payment");
+    }
+    for (const station of ["bar", "kitchen"] as const) {
+      const open = o.order_lines.filter((l) => l.station === station && (l.status === "sent" || l.status === "preparing")).map((l) => l.id);
+      if (open.length) must(await db().rpc("set_line_status", { p_staff_id: station === "bar" ? STAFF.femi : STAFF.bisi, p_line_ids: open, p_status: "ready" }), "ready");
+    }
+    const all = o.order_lines.filter((l) => l.status !== "removed" && l.status !== "voided").map((l) => l.id);
+    if (all.length) must(await db().rpc("set_line_status", { p_staff_id: STAFF.chioma, p_line_ids: all, p_status: "served" }), "served");
+  }
+  // Ready alerts raised by the cleanup are for nobody.
+  await db().from("alerts").update({ acknowledged_at: new Date().toISOString() }).in("order_id", orders.map((o: { id: string }) => o.id)).is("acknowledged_at", null);
+  return orders.length;
+}

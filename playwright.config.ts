@@ -21,5 +21,6 @@ export default defineConfig({
     { name: "phone-390x844", testMatch: /table.*\.spec\.ts/, use: { ...chrome, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 } },
     { name: "phone-360x780", testMatch: /table-layout\.spec\.ts/, use: { ...chrome, viewport: { width: 360, height: 780 }, isMobile: true, hasTouch: true } },
     { name: "phone-430x932", testMatch: /table-layout\.spec\.ts/, use: { ...chrome, viewport: { width: 430, height: 932 }, isMobile: true, hasTouch: true } },
+    { name: "ipad-1194x834", testMatch: /staff\.spec\.ts/, use: { ...chrome, viewport: { width: 1194, height: 834 }, hasTouch: true } },
   ],
 });

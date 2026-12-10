@@ -1,0 +1,200 @@
+"use server";
+
+import { z } from "zod";
+import { attempt } from "@/lib/errors";
+import { requireStaff } from "@/lib/session";
+import { db, rpc } from "@/lib/supabase/server";
+
+// Waiter tablet actions. Each checks the signed-in staff member's role here, and the database function checks it
+// again (defence in depth). Staff may act on any table; guests never reach these.
+
+function fail(code: string): never {
+  throw Object.assign(new Error(code), { code });
+}
+
+const waiter = () => requireStaff(["waiter", "manager"]);
+const id = z.uuid();
+const method = z.enum(["card", "transfer", "ussd"]);
+const reference = z.string().trim().min(1).max(60);
+
+function parse<T>(schema: z.ZodType<T>, input: unknown): T {
+  const res = schema.safeParse(input);
+  if (!res.success) fail("invalid_input");
+  return res.data;
+}
+
+/** W-02: confirm or reject a table's first order. */
+export async function confirmOrder(input: { orderId: string; accept: boolean; reason?: string }) {
+  return attempt(async () => {
+    const me = await waiter();
+    const p = parse(z.object({ orderId: id, accept: z.boolean(), reason: z.string().trim().max(120).optional() }), input);
+    await rpc("confirm_first_order", { p_staff_id: me.staffId, p_order_id: p.orderId, p_accept: p.accept, p_reason: p.reason ?? null });
+    return null;
+  });
+}
+
+/** Mark lines served at the table (from ready, or straight from the pass). */
+export async function serveLines(input: { lineIds: string[] }) {
+  return attempt(async () => {
+    const me = await waiter();
+    const p = parse(z.object({ lineIds: z.array(id).min(1).max(60) }), input);
+    return rpc<number>("set_line_status", { p_staff_id: me.staffId, p_line_ids: p.lineIds, p_status: "served" });
+  });
+}
+
+/** Take a line off before the station starts it (no manager needed). */
+export async function removeLine(input: { lineId: string }) {
+  return attempt(async () => {
+    const me = await waiter();
+    const p = parse(z.object({ lineId: id }), input);
+    await rpc("staff_remove_line", { p_staff_id: me.staffId, p_line_id: p.lineId });
+    return null;
+  });
+}
+
+/** W-08: ask for a void; the item stays on the bill until a manager approves. */
+export async function requestVoid(input: { lineId: string; reason: string }) {
+  return attempt(async () => {
+    const me = await waiter();
+    const p = parse(z.object({ lineId: id, reason: z.string().trim().min(2).max(120) }), input);
+    await rpc("request_void", { p_staff_id: me.staffId, p_line_id: p.lineId, p_reason: p.reason });
+    return null;
+  });
+}
+
+/** W-08: a manager approves or declines a void, signed in or by entering their PIN on this tablet. */
+export async function decideVoid(input: { voidId: string; approve: boolean; managerPin?: string; note?: string }) {
+  return attempt(async () => {
+    const me = await waiter();
+    const p = parse(
+      z.object({ voidId: id, approve: z.boolean(), managerPin: z.string().regex(/^\d{4,8}$/).optional(), note: z.string().trim().max(120).optional() }),
+      input,
+    );
+    let managerId = me.role === "manager" ? me.staffId : null;
+    if (!managerId) {
+      if (!p.managerPin) fail("wrong_pin");
+      const { data: managers, error } = await db().from("staff").select("id").eq("role", "manager").eq("active", true);
+      if (error) throw new Error(error.message);
+      for (const m of managers ?? []) {
+        if (await rpc<boolean>("verify_staff_pin", { p_staff_id: m.id, p_pin: p.managerPin })) {
+          managerId = m.id;
+          break;
+        }
+      }
+      if (!managerId) fail("wrong_pin");
+    }
+    await rpc("decide_void", { p_manager_id: managerId, p_void_id: p.voidId, p_approve: p.approve, p_note: p.note ?? null });
+    return null;
+  });
+}
+
+/** W-06: the amount was keyed into the POS and approved; record it with the POS reference. */
+export async function takeTabPayment(input: { tabId: string; amountKobo: number; reference: string; method: "card" | "transfer" | "ussd" }) {
+  return attempt(async () => {
+    const me = await waiter();
+    const p = parse(z.object({ tabId: id, amountKobo: z.number().int().positive(), reference, method }), input);
+    await rpc("confirm_pos_payment", {
+      p_staff_id: me.staffId,
+      p_tab_id: p.tabId,
+      p_order_id: null,
+      p_amount_kobo: p.amountKobo,
+      p_reference: p.reference,
+      p_method: p.method,
+      p_payer_guest_id: null,
+    });
+    return null;
+  });
+}
+
+/** W-07: a pay-at-the-bar kiosk order paid on the POS. The amount is the order total, read by the server. */
+export async function markKioskPaid(input: { orderId: string; reference: string; method: "card" | "transfer" | "ussd" }) {
+  return attempt(async () => {
+    const me = await requireStaff(["waiter", "bar", "manager"]);
+    const p = parse(z.object({ orderId: id, reference, method }), input);
+    const total = await rpc<number>("order_total", { p_order_id: p.orderId });
+    await rpc("confirm_pos_payment", {
+      p_staff_id: me.staffId,
+      p_tab_id: null,
+      p_order_id: p.orderId,
+      p_amount_kobo: total,
+      p_reference: p.reference,
+      p_method: p.method,
+      p_payer_guest_id: null,
+    });
+    return null;
+  });
+}
+
+export async function acknowledgeAlert(input: { alertId: string }) {
+  return attempt(async () => {
+    const me = await waiter();
+    const p = parse(z.object({ alertId: id }), input);
+    await rpc("acknowledge_alert", { p_staff_id: me.staffId, p_alert_id: p.alertId });
+    return null;
+  });
+}
+
+/** Opens a free table (or reuses its shared tab) so the waiter can order for guests. */
+export async function openTable(input: { tableId: string }) {
+  return attempt(async () => {
+    const me = await waiter();
+    const p = parse(z.object({ tableId: id }), input);
+    return rpc<string>("staff_open_shared_tab", { p_staff_id: me.staffId, p_table_id: p.tableId });
+  });
+}
+
+/** Closes a table by hand, only at zero balance (e.g. guests left without ordering). */
+export async function closeTable(input: { tableId: string }) {
+  return attempt(async () => {
+    const me = await waiter();
+    const p = parse(z.object({ tableId: id }), input);
+    await rpc("close_table", { p_staff_id: me.staffId, p_table_id: p.tableId });
+    return null;
+  });
+}
+
+const lineSchema = z
+  .object({
+    menuItemId: z.uuid().optional(),
+    optionIds: z.array(z.uuid()).max(10).optional(),
+    quantity: z.number().int().min(1).max(50),
+    notes: z.string().max(200).optional(),
+  })
+  .refine((l) => Boolean(l.menuItemId) !== Boolean(l.optionIds?.length), "A line is a menu item or a custom drink");
+
+/** W-05: order on behalf of guests. Goes on the chosen tab, or the table's shared tab (opened if needed). */
+export async function placeWaiterOrder(input: { tableId: string; tabId?: string; lines: z.input<typeof lineSchema>[] }) {
+  return attempt(async () => {
+    const me = await waiter();
+    const p = parse(z.object({ tableId: id, tabId: id.optional(), lines: z.array(lineSchema).min(1).max(40) }), input);
+    let tabId = p.tabId;
+    if (tabId) {
+      const { data } = await db().from("tabs").select("table_id, status").eq("id", tabId).maybeSingle();
+      if (!data || data.table_id !== p.tableId || data.status !== "open") fail("tab_not_open");
+    } else {
+      tabId = await rpc<string>("staff_open_shared_tab", { p_staff_id: me.staffId, p_table_id: p.tableId });
+    }
+    const order = await rpc<{ order_number: number }>("place_order", {
+      p: {
+        channel: "waiter",
+        staff_id: me.staffId,
+        tab_id: tabId,
+        lines: p.lines.map((l) => ({ menu_item_id: l.menuItemId, option_ids: l.optionIds, quantity: l.quantity, notes: l.notes })),
+      },
+    });
+    return { orderNumber: order.order_number };
+  });
+}
+
+/** W-03: the ready items of an order were taken to the guest. Marks them served and clears the alert. */
+export async function servedFromAlert(input: { alertId: string; orderId: string }) {
+  return attempt(async () => {
+    const me = await waiter();
+    const p = parse(z.object({ alertId: id, orderId: id }), input);
+    const { data, error } = await db().from("order_lines").select("id").eq("order_id", p.orderId).eq("status", "ready");
+    if (error) throw new Error(error.message);
+    if (data?.length) await rpc("set_line_status", { p_staff_id: me.staffId, p_line_ids: data.map((l) => l.id), p_status: "served" });
+    await rpc("acknowledge_alert", { p_staff_id: me.staffId, p_alert_id: p.alertId });
+    return null;
+  });
+}

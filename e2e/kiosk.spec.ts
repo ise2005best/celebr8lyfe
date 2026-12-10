@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { formatNaira, kioskServiceCharge } from "../lib/money";
-import { markTestGuestsSample } from "./db";
+import { finishTestKioskOrders, markTestGuestsSample } from "./db";
 
 // Kiosk (K-01…K-13). Tests tagged @both-sizes also run at 1440×2560; the rest at 1080×1920.
 // Payments use the built-in simulator (Paystack test keys aren't set yet).
@@ -22,6 +22,7 @@ async function checkout(page: Page, name: string, digits: string, seat: "At the 
 
 test.afterAll(async () => {
   await markTestGuestsSample([TESTER.e164]);
+  await finishTestKioskOrders([TESTER.e164]);
 });
 
 test("K-01 home: Cocktail of the Month and four options, no attract screen @both-sizes", async ({ page }) => {

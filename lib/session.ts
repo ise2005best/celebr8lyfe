@@ -1,6 +1,7 @@
 import "server-only";
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
+import { connection } from "next/server";
 import { env } from "@/lib/env";
 import type { StaffRole } from "@/lib/types";
 
@@ -48,6 +49,7 @@ export async function setStaffSession(staff: { id: string; name: string; role: S
 }
 
 export async function getStaffSession(): Promise<StaffSession | null> {
+  await connection(); // the expiry check reads the clock, so this runs per request, never at prerender
   return verify<StaffSession>((await cookies()).get(STAFF_COOKIE)?.value);
 }
 
@@ -75,6 +77,7 @@ export async function setGuestSession(guestId: string) {
 }
 
 export async function getGuestSession(): Promise<GuestSession | null> {
+  await connection();
   return verify<GuestSession>((await cookies()).get(GUEST_COOKIE)?.value);
 }
 

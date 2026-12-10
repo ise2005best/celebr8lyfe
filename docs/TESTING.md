@@ -13,7 +13,7 @@ Automated runs used a dev server on a Mac, system Chrome, and the sample Supabas
 | --- | --- | --- |
 | Money and Create Your Drink rules (unit) | `yarn test` | 17 passed |
 | Database rules (SQL, on a scratch local Postgres built from the migrations and seed; never touches Supabase) | `yarn db:check` | 69 passed |
-| Kiosk and table QR in a browser (Playwright) | `yarn e2e` | 37 passed |
+| Kiosk, table QR, waiter tablet and stations in a browser (Playwright) | `yarn e2e` | 47 passed in 2.4 min |
 | Report of the last browser run, with screenshots and traces of any failure | `yarn e2e:report` | |
 
 Before you run them:
@@ -22,7 +22,8 @@ Before you run them:
 - **Other address:** to test elsewhere, set `E2E_BASE_URL`, for example `E2E_BASE_URL=https://preview-url yarn e2e`.
 - **Browser screen sizes:**
   - kiosk: 1080 × 1920 (all tests) and 1440 × 2560 (home screen and a full order);
-  - phone: 390 × 844 (all table tests) and 360 × 780 and 430 × 932 (layout tests).
+  - phone: 390 × 844 (all table tests) and 360 × 780 and 430 × 932 (layout tests);
+  - iPad Pro: 1194 × 834 (all staff tests), plus a layout check at 834 × 1194, 1366 × 1024 and 1024 × 1366.
 - **Test data:**
   - The browser tests use **table 11** for the table story and **table 12** for layout.
   - Test guests are **Tester One (0800 000 0901)** and **Tester Two (0800 000 0902)**.
@@ -141,7 +142,73 @@ Use your own phone. Scan a printed sample QR, or open `/t/sample-table-11` (any 
 
 ---
 
-## 3. Money and drink rules (unit tests, `yarn test`)
+## 3. Waiter tablet (`/waiter`) and stations (`/station/bar`, `/station/kitchen`)
+
+Use an iPad. Sample PINs:
+
+| Name | Role | PIN |
+| --- | --- | --- |
+| Tobi | Waiter, tables 1–6 | 1111 |
+| Chioma | Waiter, tables 7–12 | 2222 |
+| Femi | Bar | 3333 |
+| Bisi | Kitchen | 4444 |
+| Kemi | Manager | 9999 |
+
+The automated test plays one evening at table 12: a guest's phone, the waiter tablet, the bar and the kitchen, all open at once.
+
+### Signing in
+
+- [ ] Tap your name, then your 4-digit PIN. A wrong PIN says so and lets you try again. ✅ Automated, passed 10 Dec
+- [ ] A waiter stays signed in for a 12-hour shift; the bar and kitchen screens stay signed in for 30 days. ⬜ Not tested yet
+
+### Floor and alerts (waiter)
+
+- [ ] **W-01** Tables by section, coloured by status: grey Free, green Open, amber Bill requested. Each open table shows its balance, guests, time open, and badges for Confirm order, Help and items ready. ✅ Automated, passed 10 Dec
+- [ ] **W-01** "My tables" shows only your tables; "All tables" shows the whole floor. ✅ Automated, passed 10 Dec (My tables is the default for a waiter)
+- [ ] **W-03/W-04** New alerts chime and stay in the tray until someone handles them; an unhandled alert chimes again every 45 s. ⬜ Not tested yet (sound needs a person listening)
+- [ ] Alerts about a table that has since paid and closed disappear by themselves. ⬜ Not tested yet (seen on screen on 10 Dec)
+
+### Orders (waiter)
+
+- [ ] **W-02** A guest's first order shows as "Confirm first order · Table 12". Review order shows the items; Confirm and send passes it to the bar and kitchen, and the guest sees "Sent to the bar and kitchen". ✅ Automated, passed 10 Dec
+- [ ] **W-02** Reject asks for a reason (out of stock, kitchen closing…), and the guest sees it. ⬜ Not tested yet
+- [ ] **W-03** "Ready to serve · Table 12 drinks ready" appears when the bar marks Ready; Served clears it and the guest sees Served. ✅ Automated, passed 10 Dec
+- [ ] Serve from the table panel, item by item or "Serve all ready". ✅ Automated, passed 10 Dec (one item)
+- [ ] Remove an item before the bar or kitchen starts it (no manager needed). ⬜ Not tested yet
+- [ ] **W-05** Add order: the waiter picks items (or builds a Create Your Drink) for a table; it goes straight to the bar and kitchen, marked "by waiter". ✅ Automated, passed 10 Dec (menu item; Create Your Drink not tested yet)
+- [ ] **W-05** Open a free table and order for guests without phones. ⬜ Not tested yet
+
+### Voids (waiter and manager)
+
+- [ ] **W-08** Void asks for a reason; the item shows "Void pending" and stays on the bill. ✅ Automated, passed 10 Dec
+- [ ] **W-08** "Void to approve" in the tray: Approve asks for the manager's PIN on the tablet. A waiter's PIN is refused; the manager's PIN removes the item, and the guest's bill drops. ✅ Automated, passed 10 Dec
+- [ ] **W-08** Decline sends the waiter a "Void declined" note. ⬜ Not tested yet
+- [ ] Signed in as the manager, Approve needs no PIN. ⬜ Not tested yet
+
+### Payments (waiter and bar)
+
+- [ ] **W-06** Take payment shows the amount large, offers the full balance or one share of a split, and needs the POS reference before Paid. The table turns Free at zero, and the guest sees All paid with the reference. ✅ Automated, passed 10 Dec (full balance)
+- [ ] **W-06** A split paid one share at a time, each with its own POS reference. ⬜ Not tested yet on the tablet (passes in the table QR test through the database)
+- [ ] **W-07** A pay-at-the-bar kiosk order shows "Pay at the bar" in the tray and "Unpaid · ₦14,000" on its bar ticket. Paid on POS (from the bar, or Mark paid on the tablet) clears both. ✅ Automated, passed 10 Dec (from the bar)
+- [ ] Close table works only when every tab is paid. ⬜ Not tested yet
+
+### Bar and kitchen
+
+- [ ] **B-01** Drinks go to the bar and food to the kitchen; each screen shows only its own items. ✅ Automated, passed 10 Dec
+- [ ] **B-02** Tickets show the order number, table or kiosk seat, guest name, items, Create Your Drink choices and notes. No recipes. ✅ Automated, passed 10 Dec for the items; options and notes seen on screen only
+- [ ] Tickets are in order of arrival, with a timer that turns amber at 8 minutes and red at 15. ⬜ Not tested yet (checked by eye only)
+- [ ] **B-03** Start shows "Preparing" to the guest; Ready removes the ticket and alerts the waiter. ✅ Automated, passed 10 Dec
+- [ ] **B-03** Kiosk orders collected at the bar move to "Ready for pickup", and Collected clears them. ✅ Automated, passed 10 Dec
+- [ ] A new ticket chimes. ⬜ Not tested yet
+
+### On the iPads
+
+- [ ] The floor and alert tray fit 11" and 13" iPads in both orientations, with no sideways scrolling. ✅ Automated, passed 10 Dec
+- [ ] Readable at arm's length in the lounge's lighting; every tap lands first time. ⬜ Not tested yet
+
+---
+
+## 4. Money and drink rules (unit tests, `yarn test`)
 
 All ✅ Automated, passed 10 Dec.
 
@@ -167,7 +234,7 @@ All ✅ Automated, passed 10 Dec.
 
 ---
 
-## 4. Database rules (SQL checks, `yarn db:check`)
+## 5. Database rules (SQL checks, `yarn db:check`)
 
 All ✅ Automated, passed 10 Dec. These run the real database functions on a scratch local copy of the database.
 
@@ -233,23 +300,11 @@ All ✅ Automated, passed 10 Dec. These run the real database functions on a scr
 
 ---
 
-## 5. Not built yet, so not tested
+## 6. Not built yet, so not tested
 
-- [ ] **Waiter tablet `/waiter`:**
-  - floor grid and alert tray;
-  - confirm first orders;
-  - POS payment entry;
-  - void requests with manager PIN.
-
-  Tested in the screens above only through the database.
-- [ ] **Bar and kitchen screens `/station/[station]`:**
-  - ticket cards;
-  - amber and red timers;
-  - one-tap Ready.
 - [ ] **PWA:**
   - install;
   - offline cache;
   - actions queued while offline and resent on reconnect;
-  - the "Reconnecting" banner after a drop;
-  - waiter web push.
+  - waiter web push (alerts while the tablet screen is off).
 - [ ] **`/pay/[reference]`**, the page the kiosk QR opens on the guest's phone.

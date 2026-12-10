@@ -1,0 +1,228 @@
+import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
+import { formatNaira, tableCharges } from "../lib/money";
+import { finishTestKioskOrders, markTestGuestsSample, openSharedTab, resetTable, tabBalance } from "./db";
+
+// Waiter tablet (W-01…W-08) and bar and kitchen screens (B-01…B-03), driven together with a guest's phone at
+// table 12 (Chioma's table). Tablets are iPad Pro 11" landscape (1194 × 834).
+
+const TABLE = 12;
+const TOKEN = "sample-table-12";
+const GUEST = { digits: "08000000903", e164: "+2348000000903", name: "Tester Three" };
+const IPAD = { viewport: { width: 1194, height: 834 }, hasTouch: true };
+
+test.describe.configure({ mode: "serial" });
+
+let contexts: BrowserContext[] = [];
+let guest: Page;
+let waiter: Page;
+let bar: Page;
+let kitchen: Page;
+
+async function open(browser: Browser, options: Parameters<Browser["newContext"]>[0]) {
+  const ctx = await browser.newContext(options);
+  contexts.push(ctx);
+  return ctx.newPage();
+}
+
+async function signIn(page: Page, path: string, name: string, pin: string) {
+  await page.goto(path);
+  await page.getByRole("button", { name: new RegExp(`^${name}`) }).click();
+  for (const d of pin) await page.getByRole("button", { name: d, exact: true }).click();
+}
+
+const ticket = (page: Page, item: string) => page.locator("article", { hasText: `Table ${TABLE}` }).filter({ hasText: item });
+const alertCard = (page: Page, title: RegExp) => page.locator("aside article", { hasText: title });
+
+test.beforeAll(async ({ browser }) => {
+  await resetTable(TABLE);
+  guest = await open(browser, { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  waiter = await open(browser, IPAD);
+  bar = await open(browser, IPAD);
+  kitchen = await open(browser, IPAD);
+});
+
+test.afterAll(async () => {
+  for (const ctx of contexts) await ctx.close();
+  contexts = [];
+  await resetTable(TABLE);
+  await markTestGuestsSample([GUEST.e164]);
+  await finishTestKioskOrders([GUEST.e164]);
+});
+
+test("Staff sign in with a PIN; a wrong PIN is refused", async () => {
+  await signIn(waiter, "/waiter", "Chioma", "1234");
+  await expect(waiter.getByText("That PIN didn't match. Try again.")).toBeVisible();
+  for (const d of "2222") await waiter.getByRole("button", { name: d, exact: true }).click();
+  await expect(waiter.getByRole("heading", { name: "Alerts" })).toBeVisible();
+  await expect(waiter.getByRole("button", { name: "My tables" })).toHaveAttribute("aria-pressed", "true");
+
+  await signIn(bar, "/station/bar", "Femi", "3333");
+  await expect(bar.getByRole("heading", { name: "Bar" })).toBeVisible();
+  await signIn(kitchen, "/station/kitchen", "Bisi", "4444");
+  await expect(kitchen.getByRole("heading", { name: "Kitchen" })).toBeVisible();
+});
+
+test("W-01 the floor shows tables by status; Chioma's table 12 is free", async () => {
+  const tile = waiter.getByRole("button", { name: `Table ${TABLE}, Free` });
+  await expect(tile).toBeVisible();
+  await expect(waiter.getByText("Bill requested").first()).toBeVisible(); // legend
+});
+
+test("W-02 a guest's first order alerts the waiter, who confirms it; the guest sees it sent", async () => {
+  await guest.goto(`/t/${TOKEN}`);
+  await guest.getByRole("button", { name: /Cocktails, drinks and food/ }).click();
+  await guest.getByRole("button", { name: "Add Guinness Martini", exact: true }).first().click();
+  await guest.getByRole("button", { name: "Add Beef Suya", exact: true }).first().click();
+  await guest.getByRole("button", { name: /View order/ }).click();
+  await guest.getByRole("button", { name: "Send order" }).click();
+  await guest.locator('input[type="tel"]').fill(GUEST.digits);
+  await guest.getByPlaceholder("First name or nickname").fill(GUEST.name);
+  await guest.getByRole("button", { name: /Join and send order/ }).click();
+  await expect(guest.getByText(/Your waiter will confirm it/)).toBeVisible();
+
+  const card = alertCard(waiter, new RegExp(`Confirm first order · Table ${TABLE}`));
+  await expect(card).toBeVisible({ timeout: 20_000 });
+  await expect(waiter.getByRole("button", { name: `Table ${TABLE}, Open` })).toContainText("Confirm order");
+  await card.getByRole("button", { name: "Review order" }).click();
+  const panel = waiter.getByRole("dialog", { name: `Table ${TABLE}` });
+  await expect(panel.getByText(/First order #\d+ is waiting for you/)).toBeVisible();
+  await panel.getByRole("button", { name: "Confirm and send" }).click();
+  await expect(panel.getByText(/is waiting for you/)).toHaveCount(0, { timeout: 20_000 });
+  await panel.getByRole("button", { name: "Done" }).click();
+  await expect(card).toHaveCount(0);
+
+  await guest.getByRole("button", { name: /live bill/ }).click();
+  await expect(guest.getByText("Sent to the bar and kitchen")).toBeVisible({ timeout: 20_000 });
+});
+
+test("B-01/B-02 drinks go to the bar and food to the kitchen, each with only its own items", async () => {
+  await expect(ticket(bar, "Guinness Martini")).toBeVisible({ timeout: 20_000 });
+  await expect(ticket(bar, "Guinness Martini")).not.toContainText("Beef Suya");
+  await expect(ticket(kitchen, "Beef Suya")).toBeVisible({ timeout: 20_000 });
+  await expect(ticket(kitchen, "Beef Suya")).not.toContainText("Guinness Martini");
+});
+
+test("B-03 Start shows Preparing to the guest; Ready alerts the waiter, who serves it", async () => {
+  const t = ticket(bar, "Guinness Martini");
+  await t.getByRole("button", { name: "Start" }).click();
+  await expect(t.getByText("Preparing")).toBeVisible({ timeout: 20_000 });
+  await expect(guest.locator("li", { hasText: "Guinness Martini" }).getByText("Preparing")).toBeVisible({ timeout: 20_000 });
+
+  await t.getByRole("button", { name: "Ready" }).click();
+  await expect(t).toHaveCount(0, { timeout: 20_000 }); // the ticket leaves the bar
+
+  const ready = alertCard(waiter, new RegExp(`Ready to serve · Table ${TABLE}`));
+  await expect(ready).toBeVisible({ timeout: 20_000 });
+  await expect(ready).toContainText("drinks ready");
+  await ready.getByRole("button", { name: "Served" }).click();
+  await expect(ready).toHaveCount(0, { timeout: 20_000 });
+  await expect(guest.locator("li", { hasText: "Guinness Martini" }).getByText("Served")).toBeVisible({ timeout: 20_000 });
+
+  // Kitchen's turn: food ready, served from the table panel.
+  await ticket(kitchen, "Beef Suya").getByRole("button", { name: "Ready" }).click();
+  await expect(ticket(kitchen, "Beef Suya")).toHaveCount(0, { timeout: 20_000 });
+  await waiter.getByRole("button", { name: new RegExp(`^Table ${TABLE},`) }).click();
+  const panel = waiter.getByRole("dialog", { name: `Table ${TABLE}` });
+  const suya = panel.locator("li", { hasText: "Beef Suya" });
+  await suya.getByRole("button", { name: "Serve" }).click();
+  await expect(suya.getByText("Served")).toBeVisible({ timeout: 20_000 });
+});
+
+test("W-08 a void waits for the manager's PIN; then the item leaves the bill", async () => {
+  const panel = waiter.getByRole("dialog", { name: `Table ${TABLE}` });
+  const martini = panel.locator("li", { hasText: "Guinness Martini" });
+  await martini.getByRole("button", { name: "Void" }).click();
+  await waiter.getByRole("button", { name: "Spilled or dropped" }).click();
+  await waiter.getByRole("button", { name: "Send to manager" }).click();
+  await expect(martini.getByText("Void pending")).toBeVisible({ timeout: 20_000 });
+  await panel.getByRole("button", { name: "Done" }).click();
+
+  const card = alertCard(waiter, /Void to approve/).filter({ hasText: "Guinness Martini" });
+  await expect(card).toBeVisible({ timeout: 20_000 });
+  await card.getByRole("button", { name: "Approve (PIN)" }).click();
+  for (const d of "1111") await waiter.getByRole("dialog", { name: "Approve void" }).getByRole("button", { name: d, exact: true }).click();
+  await expect(waiter.getByText("That PIN didn't match. Try again.")).toBeVisible(); // a waiter's PIN is not a manager's
+  for (const d of "9999") await waiter.getByRole("dialog", { name: "Approve void" }).getByRole("button", { name: d, exact: true }).click();
+  await expect(card).toHaveCount(0, { timeout: 20_000 });
+
+  await expect(guest.locator("li", { hasText: "Guinness Martini" }).getByText("Voided")).toBeVisible({ timeout: 20_000 });
+  const tab = (await openSharedTab(TABLE))!.id;
+  expect(await tabBalance(tab)).toBe(tableCharges(9_500_00).totalKobo);
+});
+
+test("W-05 the waiter orders for the table; it goes straight to the bar", async () => {
+  await waiter.getByRole("button", { name: new RegExp(`^Table ${TABLE},`) }).click();
+  const panel = waiter.getByRole("dialog", { name: `Table ${TABLE}` });
+  await panel.getByRole("button", { name: "Add order" }).click();
+  await panel.getByRole("button", { name: "Add Lagos Waters" }).click();
+  await panel.getByRole("button", { name: /Send to bar and kitchen · ₦14,000/ }).click();
+  await expect(panel.getByText("by waiter")).toBeVisible({ timeout: 20_000 });
+  await expect(ticket(bar, "Lagos Waters")).toBeVisible({ timeout: 20_000 });
+  await ticket(bar, "Lagos Waters").getByRole("button", { name: "Ready" }).click();
+});
+
+test("W-06 the waiter takes payment on the POS with its reference; the table frees at zero", async () => {
+  const panel = waiter.getByRole("dialog", { name: `Table ${TABLE}` });
+  const tab = (await openSharedTab(TABLE))!.id;
+  const balance = await tabBalance(tab);
+  expect(balance).toBe(tableCharges(9_500_00 + 14_000_00).totalKobo);
+
+  await panel.getByRole("button", { name: "Take payment" }).click();
+  const pay = waiter.getByRole("dialog", { name: `Take payment · Table ${TABLE}` });
+  await expect(pay.getByText(formatNaira(balance)).first()).toBeVisible();
+  await expect(pay.getByRole("button", { name: /^Paid/ })).toBeDisabled(); // needs the POS reference
+  await pay.getByPlaceholder("e.g. 004512").fill("E2E-WAITER-1");
+  await pay.getByRole("button", { name: `Paid · ${formatNaira(balance)}` }).click();
+  await expect(pay).toHaveCount(0, { timeout: 20_000 });
+
+  await expect(waiter.getByRole("button", { name: `Table ${TABLE}, Free` })).toBeVisible({ timeout: 20_000 });
+  await expect(guest.getByText(/All paid/)).toBeVisible({ timeout: 20_000 });
+  await expect(guest.getByText("E2E-WAITER-1")).toBeVisible();
+});
+
+test("W-07 a pay-at-the-bar kiosk order shows Unpaid at the bar until it is paid on the POS", async ({ browser }) => {
+  const kiosk = await open(browser, { viewport: { width: 1080, height: 1920 }, hasTouch: true });
+  await kiosk.goto("/kiosk");
+  await kiosk.getByRole("button", { name: /Order Now/ }).click();
+  await kiosk.getByRole("button", { name: "Add Lagos Waters" }).click();
+  await kiosk.getByRole("button", { name: /Review order/ }).click();
+  await kiosk.getByRole("button", { name: "Continue", exact: true }).click();
+  for (const d of GUEST.digits) await kiosk.getByRole("button", { name: d, exact: true }).click();
+  await kiosk.getByPlaceholder("First name or nickname").fill(GUEST.name);
+  await kiosk.getByRole("button", { name: "At the bar", exact: true }).click();
+  await kiosk.getByRole("button", { name: /Pay at the bar instead/ }).click();
+  const number = (await kiosk.getByText(/^#\d+$/).first().textContent())!.trim();
+
+  const t = bar.locator("article", { hasText: number }).filter({ hasText: "Kiosk · at the bar" });
+  await expect(t).toBeVisible({ timeout: 20_000 });
+  await expect(t).toContainText("Unpaid · ₦14,000");
+  await expect(alertCard(waiter, /Pay at the bar/).filter({ hasText: `Kiosk ${number}` })).toBeVisible({ timeout: 20_000 });
+
+  await t.getByRole("button", { name: "Paid on POS" }).click();
+  const dialog = bar.getByRole("dialog", { name: `Kiosk ${number} · pay at the bar` });
+  await dialog.getByPlaceholder("e.g. 004512").fill("E2E-BAR-1");
+  await dialog.getByRole("button", { name: "Paid · ₦14,000" }).click();
+  await expect(t).not.toContainText("Unpaid", { timeout: 20_000 });
+  await expect(alertCard(waiter, /Pay at the bar/).filter({ hasText: `Kiosk ${number}` })).toHaveCount(0, { timeout: 20_000 });
+
+  // Made, then collected at the bar.
+  await t.getByRole("button", { name: "Ready" }).click();
+  const pickup = bar.getByRole("group", { name: `Order ${number}` });
+  await expect(pickup).toBeVisible({ timeout: 20_000 });
+  await pickup.getByRole("button", { name: "Collected" }).click();
+  await expect(pickup).toHaveCount(0, { timeout: 20_000 });
+});
+
+test("Layout: the waiter floor and alert tray fit both iPad sizes and orientations", async () => {
+  for (const size of [
+    { width: 1194, height: 834 },
+    { width: 834, height: 1194 },
+    { width: 1366, height: 1024 },
+    { width: 1024, height: 1366 },
+  ]) {
+    await waiter.setViewportSize(size);
+    await expect(waiter.getByRole("heading", { name: "Alerts" })).toBeVisible();
+    const overflow = await waiter.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(overflow, `sideways scroll at ${size.width}×${size.height}`).toBeLessThanOrEqual(0);
+  }
+});

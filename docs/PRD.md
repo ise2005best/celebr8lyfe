@@ -137,8 +137,8 @@ Requirements are grouped by screen. Each has an ID for tracking, an acceptance t
 | W-04 | Help and bill-request alerts | As W-03 | 1 |
 | W-05 | Order on behalf of a guest | Order is tagged to the table and tab chosen | 1 |
 | W-06 | Take table payment: amount shown large; staff key it into the POS, then tap Paid and enter the POS reference; split payments taken one by one | Table closes only at zero balance | 1 |
-| W-07 | Unpaid kiosk orders (pay-at-the-bar fallback): list with amount and order number; staff take payment on the POS and tap Paid | Marked Paid with the POS reference before or at collection | 1 |
-| W-08 | Request a void with a reason; manager approves on the tablet with a manager PIN (M1) or in the dashboard (M2) | Item leaves the bill only after approval | 1 |
+| W-07 | Unpaid kiosk orders (pay-at-the-bar fallback): list with amount and order number; staff take payment on the POS and tap Paid | Marked Paid with the POS reference before or at collection, from the waiter tablet or the bar screen (the bar ticket shows Unpaid with the amount) | 1 |
+| W-08 | Request a void with a reason; manager approves on the tablet with a manager PIN (M1) or in the dashboard (M2) | Item leaves the bill only after approval. A waiter's PIN is refused; a signed-in manager approves without a PIN | 1 |
 
 ### Bar and kitchen screens
 
@@ -146,7 +146,7 @@ Requirements are grouped by screen. Each has an ID for tracking, an acceptance t
 | --- | --- | --- | --- |
 | B-01 | Orders split by station: drinks to bar, food to kitchen; each sees only its own | An order with both appears on both, each with its own items | 1 |
 | B-02 | Order cards show table or order number, items, notes and Create Your Drink selections | No recipes shown | 1 |
-| B-03 | Ready (alerts waiter) and Collected (kiosk guest picks up at the bar) | Status updates everywhere within 2 s | 1 |
+| B-03 | Ready (alerts waiter) and Collected (kiosk guest picks up at the bar) | Status updates everywhere within 2 s. An optional Start tap shows the item as Preparing to the guest and waiter. Tickets are in order of arrival, with a timer that turns amber at 8 minutes and red at 15 | 1 |
 | B-04 | Printed ticket per order as backup | Prints even if a screen is off | 3 |
 
 ### Manager dashboard (M2)
@@ -857,3 +857,6 @@ Decisions made after the PRD was first agreed. Where they differ from earlier te
 | 10 Dec | Create Your Drink uses a 2D glass per base (tumbler for whisky, coupe for tequila, tall glass otherwise); a 3D glass was tried and dropped | K-09, Look and feel |
 | 10 Dec | Guests can remove their own items only while the table's first order waits for the waiter; after that only staff can, by a void (replaces “until the station marks it Preparing”) | T-05, Business rules: Ordering |
 | 10 Dec | Paystack's fee is passed on as the kiosk service charge (open question closed) | Open questions |
+| 10 Dec | Staff sign in by tapping their name, then a 4-digit PIN; waiter sessions last a 12-hour shift, station screens stay signed in for 30 days | Users and roles |
+| 10 Dec | Station tickets: optional Start (shows Preparing), one tap Ready; timer amber at 8 minutes, red at 15 | B-03 |
+| 10 Dec | The bar can also mark pay-at-the-bar orders paid on the POS | W-07 |
