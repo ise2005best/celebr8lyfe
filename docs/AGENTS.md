@@ -79,7 +79,7 @@ docs/PRD.md
 - **Kiosk orders: paid first, then made.** A kiosk order reaches stations only when its payment is `paid`, except a pay-at-the-bar order (`pay_at_bar = true`), which goes to the bar marked Unpaid.
 - **Table orders: made first, paid later.** A table's **first** order waits for waiter confirmation (`awaiting_confirmation`). Later orders on that table go straight to stations.
 - Lines route by station: drinks to the bar, food to the kitchen. The station comes from `menu_sections.default_station` unless `menu_items.station` overrides it. An order with both kinds is split by line.
-- A guest can remove their own line only while the table's first order is `awaiting_confirmation`. Once an order is sent, only a void approved by a manager removes it (agreed 10 Dec).
+- A guest can remove their own line only while the table's first order is `awaiting_confirmation`. Once an order is sent, only a void approved by a manager removes it, for staff too, even before the station starts it (agreed 10 Dec).
 - Create Your Drink blocked pairs (`drink_option_rules`) are enforced both ways, and **re-checked on the server when the order is sent**.
 
 ### Tabs
@@ -118,6 +118,7 @@ docs/PRD.md
 - Seed data sets `is_sample = true` on every row. All sample rows are deleted before the 31 Dec launch.
 - After launch, an item with missing content is hidden, never shown as a sample.
 - Membership shows dummy data at the demo, then a "Coming soon" preview with no points from launch until M3.
+- What the sample rows contain (staff PINs, tables and QR links, menu, guests, demo floor) is listed in `docs/SAMPLE-DATA.md`. Update it when you change `supabase/seed.sql` or `supabase/demo-floor.sql`.
 
 ## Data model
 

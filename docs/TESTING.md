@@ -1,6 +1,6 @@
-# Testing the kiosk and table QR (M1)
+# Testing the M1 screens
 
-This is the test list for the M1 demo screens. Each check has a box to tick once you've tried it yourself. Next to each one:
+This is the test list for the M1 demo screens: kiosk, table QR, waiter tablet and stations. Staff PINs, table links, the sample menu and the demo floor are in [SAMPLE-DATA.md](SAMPLE-DATA.md). Each check has a box to tick once you've tried it yourself. Next to each one:
 
 - **✅ Automated, passed 10 Dec**: Claude ran it on 10 Dec 2026 and it passed.
 - **⬜ Not tested yet**: nobody has run it. It needs a person, real hardware, or a screen that isn't built yet.
@@ -12,8 +12,8 @@ Automated runs used a dev server on a Mac, system Chrome, and the sample Supabas
 | What | Command | Result on 10 Dec |
 | --- | --- | --- |
 | Money and Create Your Drink rules (unit) | `yarn test` | 17 passed |
-| Database rules (SQL, on a scratch local Postgres built from the migrations and seed; never touches Supabase) | `yarn db:check` | 69 passed |
-| Kiosk, table QR, waiter tablet and stations in a browser (Playwright) | `yarn e2e` | 47 passed in 2.4 min |
+| Database rules (SQL, on a scratch local Postgres built from the migrations and seed; never touches Supabase) | `yarn db:check` | 78 passed |
+| Kiosk, table QR, waiter tablet and stations in a browser (Playwright) | `yarn e2e` | 50 passed in 2.6 min |
 | Report of the last browser run, with screenshots and traces of any failure | `yarn e2e:report` | |
 
 Before you run them:
@@ -26,11 +26,11 @@ Before you run them:
   - iPad Pro: 1194 × 834 (all staff tests), plus a layout check at 834 × 1194, 1366 × 1024 and 1024 × 1366.
 - **Test data:**
   - The browser tests use **table 11** for the table story and **table 12** for layout.
-  - Test guests are **Tester One (0800 000 0901)** and **Tester Two (0800 000 0902)**.
+  - Test guests are **Tester One (0800 000 0901)** and **Tester Two (0800 000 0902)** on the guest screens, and **Tester Three (0800 000 0903)** in the staff tests.
   - Table 11 is paid off and closed before and after the run.
   - Test guests are marked as sample data, and `supabase/demo-floor.sql` clears them with the rest.
 - **Order numbers:** kiosk test orders use real order numbers for the day. Run `supabase/demo-floor.sql` on demo morning.
-- **Staff side:** the waiter and bar screens aren't built yet, so the tests act as the waiter (confirm, POS payment) and the bar (start preparing) directly in the database.
+- **Staff side:** the kiosk and table QR tests still act as the waiter (confirm, POS payment) and the bar (start preparing) directly in the database, so each story runs on its own. The staff tests in section 3 use the real waiter and station screens.
 
 ---
 
@@ -115,10 +115,10 @@ Use your own phone. Scan a printed sample QR, or open `/t/sample-table-11` (any 
 
 ### Changes, help and other guests
 
-- [ ] **T-05** While the waiter hasn't confirmed the first order, you can remove your own item, after an "Are you sure" step, and the total drops. ✅ Automated, passed 10 Dec
+- [ ] **T-05** While the waiter hasn't confirmed the first order, you can remove your own item. Remove opens a "Remove this item?" dialog showing the item and price; "Keep it" leaves it on the bill, "Remove item" takes it off and the total drops. ✅ Automated, passed 10 Dec
 - [ ] **T-05** Once an order is sent to the bar and kitchen, Remove is gone (ask the waiter instead), and the bar's progress (Preparing) shows live. ✅ Automated, passed 10 Dec
 - [ ] **T-02** A second phone joins the same tab and sees everyone's items with names ("You" for their own). Their order skips confirmation. ✅ Automated, passed 10 Dec
-- [ ] **T-06** Ask our team alerts the waiter and changes to "Help is coming". ✅ Automated, passed 10 Dec (alert row checked; there is no waiter screen yet)
+- [ ] **T-06** Call table waiter alerts the waiter and changes to "Waiter is on the way". ✅ Automated, passed 10 Dec (alert row checked; there is no waiter screen yet)
 - [ ] **T-02** Rescanning or reloading on the same phone returns to the same tab ("Hi Tester One"). ✅ Automated, passed 10 Dec
 
 ### Paying
@@ -144,7 +144,7 @@ Use your own phone. Scan a printed sample QR, or open `/t/sample-table-11` (any 
 
 ## 3. Waiter tablet (`/waiter`) and stations (`/station/bar`, `/station/kitchen`)
 
-Use an iPad. Sample PINs:
+Use an iPad. Sample PINs (more in [SAMPLE-DATA.md](SAMPLE-DATA.md#staff-logins)):
 
 | Name | Role | PIN |
 | --- | --- | --- |
@@ -160,12 +160,14 @@ The automated test plays one evening at table 12: a guest's phone, the waiter ta
 
 - [ ] Tap your name, then your 4-digit PIN. A wrong PIN says so and lets you try again. ✅ Automated, passed 10 Dec
 - [ ] A waiter stays signed in for a 12-hour shift; the bar and kitchen screens stay signed in for 30 days. ⬜ Not tested yet
+- [ ] Each screen keeps its own sign-in: signing in to the bar in another tab of the waiter's browser, then signing out of it, leaves the waiter signed in. ✅ Automated, passed 10 Dec
 
 ### Floor and alerts (waiter)
 
 - [ ] **W-01** Tables by section, coloured by status: grey Free, green Open, amber Bill requested. Each open table shows its balance, guests, time open, and badges for Confirm order, Help and items ready. ✅ Automated, passed 10 Dec
 - [ ] **W-01** "My tables" shows only your tables; "All tables" shows the whole floor. ✅ Automated, passed 10 Dec (My tables is the default for a waiter)
-- [ ] **W-03/W-04** New alerts chime and stay in the tray until someone handles them; an unhandled alert chimes again every 45 s. ⬜ Not tested yet (sound needs a person listening)
+- [ ] **W-02a** After the first order is confirmed, a guest adding an item sends it straight to the bar, and the waiter gets "New order · Table 12: Tester Three added 1 × Heineken" and a New order badge on the tile. Got it clears it. ✅ Automated, passed 10 Dec
+- [ ] **W-03/W-04** New alerts chime and stay in the tray until someone handles them; an unhandled alert chimes again every 30 s. ⬜ Not tested yet (sound needs a person listening)
 - [ ] Alerts about a table that has since paid and closed disappear by themselves. ⬜ Not tested yet (seen on screen on 10 Dec)
 
 ### Orders (waiter)
@@ -173,8 +175,8 @@ The automated test plays one evening at table 12: a guest's phone, the waiter ta
 - [ ] **W-02** A guest's first order shows as "Confirm first order · Table 12". Review order shows the items; Confirm and send passes it to the bar and kitchen, and the guest sees "Sent to the bar and kitchen". ✅ Automated, passed 10 Dec
 - [ ] **W-02** Reject asks for a reason (out of stock, kitchen closing…), and the guest sees it. ⬜ Not tested yet
 - [ ] **W-03** "Ready to serve · Table 12 drinks ready" appears when the bar marks Ready; Served clears it and the guest sees Served. ✅ Automated, passed 10 Dec
-- [ ] Serve from the table panel, item by item or "Serve all ready". ✅ Automated, passed 10 Dec (one item)
-- [ ] Remove an item before the bar or kitchen starts it (no manager needed). ⬜ Not tested yet
+- [ ] **W-03** Served works from either place: Served on the alert, or Served on the item in the table panel ("Served · all ready" for several). Both mark the items served for the guest and clear the "Ready to serve" alert. Serving the drinks clears only the drinks alert; the food alert stays until the food is served. ✅ Automated, passed 10 Dec (one item from the panel; the per-station rule is in the SQL checks)
+- [ ] **W-08** Once an order is sent, there's no Remove on the waiter tablet, even before the bar starts an item. Void sends it to the manager; after approval it leaves the bar screen and the guest sees Voided. ✅ Automated, passed 10 Dec
 - [ ] **W-05** Add order: the waiter picks items (or builds a Create Your Drink) for a table; it goes straight to the bar and kitchen, marked "by waiter". ✅ Automated, passed 10 Dec (menu item; Create Your Drink not tested yet)
 - [ ] **W-05** Open a free table and order for guests without phones. ⬜ Not tested yet
 
@@ -188,6 +190,7 @@ The automated test plays one evening at table 12: a guest's phone, the waiter ta
 ### Payments (waiter and bar)
 
 - [ ] **W-06** Take payment shows the amount large, offers the full balance or one share of a split, and needs the POS reference before Paid. The table turns Free at zero, and the guest sees All paid with the reference. ✅ Automated, passed 10 Dec (full balance)
+- [ ] **W-06** Take payment turns gold once every item on the tab is served (or the guest has asked for the bill); before that it's the soft gold tint. ✅ Checked by Claude on screen 10 Dec (table 4, everything served: gold); not in the automated tests
 - [ ] **W-06** A split paid one share at a time, each with its own POS reference. ⬜ Not tested yet on the tablet (passes in the table QR test through the database)
 - [ ] **W-07** A pay-at-the-bar kiosk order shows "Pay at the bar" in the tray and "Unpaid · ₦14,000" on its bar ticket. Paid on POS (from the bar, or Mark paid on the tablet) clears both. ✅ Automated, passed 10 Dec (from the bar)
 - [ ] Close table works only when every tab is paid. ⬜ Not tested yet

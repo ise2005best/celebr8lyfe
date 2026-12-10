@@ -22,6 +22,9 @@ These were agreed on 8 Dec 2026. Where they differ from `docs/PRD.md` or `docs/A
 - A shared tab is labelled "Table's bill"; a private tab is "Your bill".
 - "Start my own tab instead" asks for confirmation first: new orders go on the guest's own bill, and what's already ordered stays on the table's tab.
 - A guest can remove their own item only while the table's first order is waiting for the waiter. Once an order has gone to the bar or kitchen, Remove is hidden and only staff can take an item off (a void). This replaces "until the station marks it preparing" (`guest_remove_line`, migration `20261210000200`).
+- Staff follow the same line: once an order has gone to the bar or kitchen, taking any item off is a manager-approved void, even if the station hasn't started it. The waiter tablet has no plain Remove (`staff_remove_line`, migration `20261210000300`).
+- Waiter alerts chime when they arrive and again every 30 seconds while any are unhandled.
+- Each staff screen (waiter, bar, kitchen) keeps its own sign-in cookie, so signing in or out on one never affects another in the same browser.
 
 ## Devices and layouts
 

@@ -47,7 +47,7 @@ Each milestone is a working release. Build starts Mon 7 Dec 2026. The team stays
 | Milestone | Build window | Live | Share of work | Includes |
 | --- | --- | --- | --- | --- |
 | Discovery | 4 – 7 Dec 2026 | Mon 7 Dec | — | Requirements, brand, table layout, POS routine for table bills, the lounge's Paystack business account, contract and deposit |
-| M1 · MVP | 7 – 13 Dec | Demo Mon 14 Dec | About 65% | Stakeholder demo on dummy data. Kiosk, table QR, waiter tablet, bar and kitchen screens, installed as PWAs. Ordering, shared and private tabs, split tabs, live bill, Ask our team. Self-service kiosk payment through Paystack (in test mode for the demo) with a pay-at-the-bar fallback; staff-confirmed POS payments for table bills; voids with manager PIN. Create Your Drink, Cocktail of the Month, VIP membership and rewards on dummy data |
+| M1 · MVP | 7 – 13 Dec | Demo Mon 14 Dec | About 65% | Stakeholder demo on dummy data. Kiosk, table QR, waiter tablet, bar and kitchen screens, installed as PWAs. Ordering, shared and private tabs, split tabs, live bill, Call table waiter. Self-service kiosk payment through Paystack (in test mode for the demo) with a pay-at-the-bar fallback; staff-confirmed POS payments for table bills; voids with manager PIN. Create Your Drink, Cocktail of the Month, VIP membership and rewards on dummy data |
 | Launch prep | 15 – 30 Dec | — | Included in M1 | Staff education on the M1 screens; real menu, prices, photos, Cocktail of the Month and Create Your Drink options loaded (content sheet due Mon 21 Dec); Paystack live; POS routine set up |
 | Restaurant launch | — | Thu 31 Dec | — | Guests order and pay on the system; our team on site |
 | M2 · Manager dashboard | 15 Dec – 13 Jan | Thu 14 Jan 2027 | About 20% | Menu, prices and availability, photos and stories, best sellers and staff picks, Cocktail of the Month scheduling, Create Your Drink options, live floor view, void approvals, staff and tables, sales reports; short dashboard training for managers |
@@ -120,7 +120,7 @@ Requirements are grouped by screen. Each has an ID for tracking, an acceptance t
 | T-03 | Cart, then Send order; first order on a table waits for waiter confirmation, later orders go straight to stations | Status shows “Waiting for your waiter to confirm”, then “Sent to the bar and kitchen”. Until the waiter confirms, guests at that table can't send more orders or pay; the server enforces this, not just the screen | 1 |
 | T-04 | Live bill: floating button at bottom right on every page, running total; tap for items and each item's status | Labelled “Table's bill” on a shared tab and “Your bill” on a private one. The bill lists Subtotal, Service fee, Consumption tax and Total. Updates within 2 s of any change | 1 |
 | T-05 | Remove your own item while the table's first order waits for the waiter | Once an order has gone to the bar or kitchen, Remove is hidden and the server refuses it; only staff can take the item off, by a void | 1 |
-| T-06 | Ask our team button alerts the table's waiter | Alert reaches the waiter tablet within 2 s | 1 |
+| T-06 | Call table waiter button alerts the table's waiter | Alert reaches the waiter tablet within 2 s | 1 |
 | T-07 | Ready to pay. Shared tab: one person pays all, or split equally across a chosen number of payers. Private tab: pays own bill | Waiter is alerted with each amount. Splits include the service fee and tax; the remainder goes to the last payer | 1 |
 | T-08 | Receipt shown on the tab after payment; printed from M3 | “All paid” with the receipt and POS references, still there after a reload. “Start a new order” opens a fresh tab. No receipt sent on WhatsApp | 1, 3 |
 | T-09 | Create Your Drink, membership and rewards, as K-09 and K-10 | As K-09 and K-10 | 1, 3 |
@@ -133,12 +133,13 @@ Requirements are grouped by screen. Each has an ID for tracking, an acceptance t
 | --- | --- | --- | --- |
 | W-01 | Table overview: every table, its tabs, totals and status; tap a table to open its order details | Open state lists items, tab and item status | 1 |
 | W-02 | Confirm or reject a table's first order | Rejected order returns to the guest with a message | 1 |
-| W-03 | Ready alerts: “Table 5 drinks ready”, “Kiosk #24, Table 7, food ready” | Sound, vibration and push notification; alert stays until acknowledged | 1 |
+| W-02a | New-order alert when a guest adds to a confirmed table | Later orders still go straight to the bar and kitchen; the table's waiter gets “Table 5: Kelechi added 1 × Heineken”, which stays until Got it or until that order is served | 1 |
+| W-03 | Ready alerts: “Table 5 drinks ready”, “Kiosk #24, Table 7, food ready” | Sound, vibration and push notification; alert stays until acknowledged and chimes again every 30 s while unhandled | 1 |
 | W-04 | Help and bill-request alerts | As W-03 | 1 |
 | W-05 | Order on behalf of a guest | Order is tagged to the table and tab chosen | 1 |
 | W-06 | Take table payment: amount shown large; staff key it into the POS, then tap Paid and enter the POS reference; split payments taken one by one | Table closes only at zero balance | 1 |
 | W-07 | Unpaid kiosk orders (pay-at-the-bar fallback): list with amount and order number; staff take payment on the POS and tap Paid | Marked Paid with the POS reference before or at collection, from the waiter tablet or the bar screen (the bar ticket shows Unpaid with the amount) | 1 |
-| W-08 | Request a void with a reason; manager approves on the tablet with a manager PIN (M1) or in the dashboard (M2) | Item leaves the bill only after approval. A waiter's PIN is refused; a signed-in manager approves without a PIN | 1 |
+| W-08 | Request a void with a reason; manager approves on the tablet with a manager PIN (M1) or in the dashboard (M2) | Item leaves the bill only after approval. Applies to every item once its order has gone to the bar or kitchen, even before the station starts it; there is no plain Remove for staff. A waiter's PIN is refused; a signed-in manager approves without a PIN | 1 |
 
 ### Bar and kitchen screens
 
@@ -243,7 +244,7 @@ Ordering
 - Kiosk orders are paid first, then made. Table orders are made first, then paid.
 - A table's first order needs waiter confirmation; later orders on that table go straight to stations. Until it is confirmed, guests at that table can't send more orders or pay.
 - Drinks route to the bar, food to the kitchen; an order with both is split by line.
-- A guest may remove their own line only while the table's first order waits for the waiter. Once an order has gone to the bar or kitchen, only staff can take a line off (a manager-approved void).
+- A guest may remove their own line only while the table's first order waits for the waiter. Once an order has gone to the bar or kitchen, only staff can take a line off, and only by a manager-approved void, even if the station hasn't started it.
 
 Payments
 
@@ -860,3 +861,8 @@ Decisions made after the PRD was first agreed. Where they differ from earlier te
 | 10 Dec | Staff sign in by tapping their name, then a 4-digit PIN; waiter sessions last a 12-hour shift, station screens stay signed in for 30 days | Users and roles |
 | 10 Dec | Station tickets: optional Start (shows Preparing), one tap Ready; timer amber at 8 minutes, red at 15 | B-03 |
 | 10 Dec | The bar can also mark pay-at-the-bar orders paid on the POS | W-07 |
+| 10 Dec | Once an order has gone to the bar or kitchen, staff take any item off only by a manager-approved void, even before the station starts it (the waiter's plain Remove is dropped) | W-08, Business rules: Ordering |
+| 10 Dec | Unhandled waiter alerts chime again every 30 seconds | W-03, W-04 |
+| 10 Dec | A guest's later order at a confirmed table alerts the waiter (New order) | W-02a |
+| 10 Dec | The waiter marks food and drinks Served from the alert or from the table panel; both clear the ready alert, per station | W-03 |
+| 10 Dec | Each staff screen keeps its own sign-in, so signing in on one screen never signs out another on the same device | Users and roles |
