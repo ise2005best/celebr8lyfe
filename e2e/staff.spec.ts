@@ -141,6 +141,26 @@ test("B-03 Start shows Preparing to the guest; Ready alerts the waiter, who serv
   await expect(suya.getByText("Served")).toBeVisible({ timeout: 20_000 });
 });
 
+test("W-02a a guest's later order goes straight to the bar and alerts the waiter until they tap Got it", async () => {
+  await waiter.getByRole("dialog", { name: `Table ${TABLE}` }).getByRole("button", { name: "Done" }).click();
+  await guest.keyboard.press("Escape"); // close the bill, back to the menu
+  await guest.getByRole("button", { name: "Add Heineken", exact: true }).first().click();
+  await guest.getByRole("button", { name: /View order/ }).click();
+  await guest.getByRole("button", { name: "Send order" }).click();
+  await expect(ticket(bar, "Heineken")).toBeVisible({ timeout: 20_000 }); // no waiter confirmation after the first order
+
+  const card = alertCard(waiter, new RegExp(`New order · Table ${TABLE}`));
+  await expect(card).toBeVisible({ timeout: 20_000 });
+  await expect(card).toContainText(`${GUEST.name} added 1 × Heineken`);
+  await expect(waiter.getByRole("button", { name: new RegExp(`^Table ${TABLE},`) })).toContainText("New order");
+  await card.getByRole("button", { name: "Got it" }).click();
+  await expect(card).toHaveCount(0, { timeout: 20_000 });
+  // Back to the guest's live bill: the added beer is on it, and the next tests read the bill from here.
+  await guest.getByRole("button", { name: /live bill/ }).click();
+  await expect(guest.locator("li", { hasText: "Heineken" }).first()).toBeVisible({ timeout: 20_000 });
+  await waiter.getByRole("button", { name: new RegExp(`^Table ${TABLE},`) }).click();
+});
+
 test("W-08 a void waits for the manager's PIN; then the item leaves the bill", async () => {
   const panel = waiter.getByRole("dialog", { name: `Table ${TABLE}` });
   const martini = panel.locator("li", { hasText: "Guinness Martini" });
@@ -160,7 +180,7 @@ test("W-08 a void waits for the manager's PIN; then the item leaves the bill", a
 
   await expect(guest.locator("li", { hasText: "Guinness Martini" }).getByText("Voided")).toBeVisible({ timeout: 20_000 });
   const tab = (await openSharedTab(TABLE))!.id;
-  expect(await tabBalance(tab)).toBe(tableCharges(9_500_00).totalKobo);
+  expect(await tabBalance(tab)).toBe(tableCharges(9_500_00 + 4_000_00).totalKobo);
 });
 
 test("W-05 the waiter orders for the table; it goes straight to the bar", async () => {
@@ -200,7 +220,7 @@ test("W-06 the waiter takes payment on the POS with its reference; the table fre
   const panel = waiter.getByRole("dialog", { name: `Table ${TABLE}` });
   const tab = (await openSharedTab(TABLE))!.id;
   const balance = await tabBalance(tab);
-  expect(balance).toBe(tableCharges(9_500_00 + 14_000_00).totalKobo);
+  expect(balance).toBe(tableCharges(9_500_00 + 4_000_00 + 14_000_00).totalKobo);
 
   await panel.getByRole("button", { name: "Take payment" }).click();
   const pay = waiter.getByRole("dialog", { name: `Take payment · Table ${TABLE}` });

@@ -65,6 +65,7 @@ export function FloorGrid({ tables, selectedId, onSelect }: { tables: FloorTable
                         <div className="mt-auto flex flex-wrap gap-1.5 pt-2">
                           {t.awaitingConfirmation > 0 && <Badge tone="warn">Confirm order</Badge>}
                           {t.helpPending && <Badge tone="bad">Help</Badge>}
+                          {t.newOrder && <Badge tone="gold">New order</Badge>}
                           {t.readyCount > 0 && <Badge tone="ok">{t.readyCount} ready</Badge>}
                         </div>
                       </>
@@ -79,7 +80,7 @@ export function FloorGrid({ tables, selectedId, onSelect }: { tables: FloorTable
   );
 }
 
-function Badge({ tone, children }: { tone: "ok" | "warn" | "bad"; children: React.ReactNode }) {
-  const tones = { ok: "bg-ok/15 text-ok", warn: "bg-warn/15 text-warn", bad: "bg-bad/20 text-bad" };
+function Badge({ tone, children }: { tone: "ok" | "warn" | "bad" | "gold"; children: React.ReactNode }) {
+  const tones = { ok: "bg-ok/15 text-ok", warn: "bg-warn/15 text-warn", bad: "bg-bad/20 text-bad", gold: "bg-gold-soft text-gold" };
   return <span className={cn("rounded-md px-2 py-0.5 text-xs font-semibold", tones[tone])}>{children}</span>;
 }

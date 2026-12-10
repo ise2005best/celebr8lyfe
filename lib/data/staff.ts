@@ -85,12 +85,13 @@ export type FloorTable = {
   guestCount: number;
   awaitingConfirmation: number;
   helpPending: boolean;
+  newOrder: boolean;
   readyCount: number;
 };
 
 export type StaffAlert = {
   id: string;
-  type: "confirm_order" | "ready" | "help" | "bill_request" | "unpaid_kiosk" | "void_request";
+  type: "confirm_order" | "new_order" | "ready" | "help" | "bill_request" | "unpaid_kiosk" | "void_request";
   message: string;
   createdAt: string;
   tableId: string | null;
@@ -224,7 +225,7 @@ export async function getWaiterView(): Promise<WaiterView> {
       .eq("status", "open"),
     supabase
       .from("alerts")
-      .select("id, type, message, created_at, table_id, order_id, tab_id, target_staff_id, tables(number)")
+      .select("id, type, message, created_at, table_id, order_id, tab_id, target_staff_id, tables(number), orders(status)")
       .is("acknowledged_at", null)
       .gte("created_at", since())
       .order("created_at", { ascending: false })
@@ -258,7 +259,13 @@ export async function getWaiterView(): Promise<WaiterView> {
   }));
   // Guest alerts about a tab that has since closed (paid, or the table was reset) no longer need anyone.
   const openTabIds = new Set(((tabsRes.data ?? []) as { id: string }[]).map((t) => t.id));
-  const live = alerts.filter((a) => !a.tabId || openTabIds.has(a.tabId) || a.type === "void_request");
+  // A new-order alert no longer matters once that order is finished (served, voided or cancelled).
+  const staleNewOrders = new Set(
+    (alertsRes.data ?? [])
+      .filter((a) => a.type === "new_order" && one(a.orders as { status: string } | { status: string }[] | null)?.status !== "sent")
+      .map((a) => a.id),
+  );
+  const live = alerts.filter((a) => !staleNewOrders.has(a.id) && (!a.tabId || openTabIds.has(a.tabId) || a.type === "void_request"));
   alerts.splice(0, alerts.length, ...live);
   const billAlertTabs = new Set(alerts.filter((a) => a.type === "bill_request" && a.tabId).map((a) => a.tabId!));
 
@@ -285,6 +292,7 @@ export async function getWaiterView(): Promise<WaiterView> {
       guestCount: new Set(tabs.flatMap((tab) => tab.guests)).size,
       awaitingConfirmation: tabs.reduce((s, tab) => s + tab.orders.filter((o) => o.status === "awaiting_confirmation").length, 0),
       helpPending: tableAlerts.some((a) => a.type === "help"),
+      newOrder: tableAlerts.some((a) => a.type === "new_order"),
       readyCount: lines.filter((l) => l.status === "ready").length,
     };
   });

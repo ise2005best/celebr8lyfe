@@ -92,6 +92,11 @@ begin
   r2 := place_order(jsonb_build_object('channel', 'table', 'tab_id', private_tab, 'guest_id', tunde,
         'lines', jsonb_build_array(jsonb_build_object('menu_item_id', guinness, 'quantity', 3))));
   perform pg_temp.expect(r2 ->> 'status' = 'sent', 'later order at the table goes straight to stations');
+  perform pg_temp.expect((select count(*) from alerts where order_id = (r2 ->> 'order_id')::uuid and type = 'new_order'
+                          and message = 'Table 1: Tunde added 3 × Guinness Foreign Extra' and acknowledged_at is null) = 1,
+                         'a later order alerts the waiter with who added what');
+  perform pg_temp.expect((select count(*) from alerts where order_id = (r ->> 'order_id')::uuid and type = 'new_order') = 0,
+                         'a first order raises confirm_order, not new_order');
 
   -- Create Your Drink rules
   perform pg_temp.expect_error(format('select place_order(%L)', jsonb_build_object('channel','table','tab_id',shared_tab,'guest_id',ada,'lines',jsonb_build_array(jsonb_build_object('option_ids', jsonb_build_array(vodka, lime, cream))))),
