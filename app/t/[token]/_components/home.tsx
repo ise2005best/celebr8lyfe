@@ -77,8 +77,8 @@ export function Home({ tableNumber, guestName, featured, onMenu, onBuild, onBook
           disabled={helpPending}
           className="flex min-h-[4.5rem] flex-col items-start justify-center gap-0.5 rounded-xl bg-raised px-4 py-4 text-left active:opacity-75 disabled:opacity-100"
         >
-          <span className="font-semibold">{helpPending ? "Help is coming" : "Ask our team"}</span>
-          <span className="text-xs text-muted">{helpPending ? "Your waiter has been told" : "Call your waiter"}</span>
+          <span className="font-semibold">{helpPending ? "Waiter is on the way" : "Call table waiter"}</span>
+          <span className="text-xs text-muted">{helpPending ? "Your waiter has been told" : "They'll come to your table"}</span>
         </button>
         <button type="button" onClick={onVip} className="flex min-h-[4.5rem] flex-col items-start justify-center gap-0.5 rounded-xl bg-gold-soft px-4 py-4 text-left active:opacity-75">
           <span className="font-semibold text-gold">VIP Membership</span>

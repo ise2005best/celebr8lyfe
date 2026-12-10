@@ -122,8 +122,15 @@ test("T-05 while the waiter hasn't confirmed, a guest can remove their own item"
   await billButton(one).click();
   const lagos = bill(one).locator("li", { hasText: "Lagos Waters" });
   await lagos.getByRole("button", { name: "Remove" }).click();
-  await expect(lagos.getByText("Remove this item?")).toBeVisible();
-  await lagos.getByRole("button", { name: "Remove", exact: true }).click();
+  const confirm = one.getByRole("alertdialog", { name: "Remove this item?" });
+  await expect(confirm.getByText("Lagos Waters")).toBeVisible();
+  // "Keep it" closes the dialog and leaves the item on the bill.
+  await confirm.getByRole("button", { name: "Keep it" }).click();
+  await expect(confirm).toHaveCount(0);
+  await expect(lagos.getByText("Removed")).toHaveCount(0);
+  await lagos.getByRole("button", { name: "Remove" }).click();
+  await confirm.getByRole("button", { name: "Remove item" }).click();
+  await expect(confirm).toHaveCount(0);
   await expect(lagos.getByText("Removed")).toBeVisible();
   await expect(bill(one).getByText(formatNaira(tableCharges(16_000_00).totalKobo)).first()).toBeVisible();
   await one.keyboard.press("Escape");
@@ -162,12 +169,12 @@ test("T-02 a second guest joins the same tab and sees everyone's items labelled 
   await two.keyboard.press("Escape");
 });
 
-test("T-06 Ask our team alerts the table's waiter", async () => {
+test("T-06 Call table waiter alerts the table's waiter", async () => {
   await one.goto(`/t/${TOKEN}`);
-  await one.getByRole("button", { name: /Ask our team/ }).click();
+  await one.getByRole("button", { name: /Call table waiter/ }).click();
   await expect(one.getByText("Your waiter is on the way.")).toBeVisible();
   await expect.poll(async () => (await openAlerts(tabId, "help")).length).toBe(1);
-  await expect(one.getByRole("button", { name: /Help is coming/ })).toBeVisible();
+  await expect(one.getByRole("button", { name: /Waiter is on the way/ })).toBeVisible();
 });
 
 test("T-02 rescanning on the same phone returns to the same tab", async () => {

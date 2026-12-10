@@ -41,7 +41,7 @@ export function BillSheet({ token, tableNumber, tab, onHelp, onChanged, onOrderM
   const [paying, setPaying] = useState(false);
   const [payers, setPayers] = useState(tab.splitCount && tab.splitCount > 1 ? tab.splitCount : 1);
   const [mode, setMode] = useState<"one" | "split">(tab.splitCount && tab.splitCount > 1 ? "split" : "one");
-  const [confirmRemove, setConfirmRemove] = useState<string | null>(null);
+  const [confirmRemove, setConfirmRemove] = useState<TabLine | null>(null);
   const [askPrivate, setAskPrivate] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
@@ -85,7 +85,7 @@ export function BillSheet({ token, tableNumber, tab, onHelp, onChanged, onOrderM
       {settled && (
         <div className="mx-5 mb-2 rounded-xl bg-ok/12 px-4 py-3.5">
           <div className="font-semibold text-ok">All paid. Thank you, {tab.me.name}.</div>
-          <p className="mt-0.5 text-sm text-muted">Your receipt is below. Ask our team if you&apos;d like a printed copy.</p>
+          <p className="mt-0.5 text-sm text-muted">Your receipt is below. Ask your waiter if you&apos;d like a printed copy.</p>
         </div>
       )}
 
@@ -123,10 +123,11 @@ export function BillSheet({ token, tableNumber, tab, onHelp, onChanged, onOrderM
                   key={line.id}
                   line={line}
                   shared={tab.type === "shared"}
-                  confirming={confirmRemove === line.id}
                   busy={pending}
-                  onRemove={() => (confirmRemove === line.id ? run(() => removeMyLine({ token, lineId: line.id }), () => setConfirmRemove(null)) : setConfirmRemove(line.id))}
-                  onCancelRemove={() => setConfirmRemove(null)}
+                  onRemove={() => {
+                    setError(null);
+                    setConfirmRemove(line);
+                  }}
                 />
               ))}
             </ul>
@@ -229,7 +230,7 @@ export function BillSheet({ token, tableNumber, tab, onHelp, onChanged, onOrderM
             {tab.awaitingConfirmation && <p className="-mt-1 text-center text-xs text-subtle">You can order more and pay once your waiter confirms your first order.</p>}
             <div className="grid grid-cols-2 gap-2.5">
               <Button variant="secondary" size="md" onClick={onHelp} disabled={tab.helpPending}>
-                {tab.helpPending ? "Help is coming" : "Ask our team"}
+                {tab.helpPending ? "Waiter is on the way" : "Call table waiter"}
               </Button>
               <Button variant="tint" size="md" onClick={onOrderMore} disabled={tab.awaitingConfirmation}>
                 Order more
@@ -248,6 +249,37 @@ export function BillSheet({ token, tableNumber, tab, onHelp, onChanged, onOrderM
           </div>
         )}
       </div>
+
+      {confirmRemove && (
+        <div className="fixed inset-0 z-[65] flex animate-fade items-end justify-center bg-black/70 p-4 sm:items-center" role="alertdialog" aria-modal="true" aria-labelledby="remove-title">
+          <div className="w-full max-w-[26rem] animate-rise rounded-xl border border-line bg-surface p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+            <h3 id="remove-title" className="text-lg font-semibold tracking-tight">
+              Remove this item?
+            </h3>
+            <div className="mt-3 flex items-baseline gap-3 rounded-lg bg-raised px-3 py-2.5">
+              <span className="tnum text-muted">{confirmRemove.quantity}×</span>
+              <span className="min-w-0 flex-1 font-medium">{confirmRemove.name}</span>
+              <span className="tnum text-sm">{formatNaira(confirmRemove.unitPriceKobo * confirmRemove.quantity)}</span>
+            </div>
+            <p className="mt-3 text-sm text-muted">It comes off the bill and won&apos;t be made. To have it again, add it to a new order.</p>
+            {error && <p className="mt-3 rounded-lg bg-bad/15 px-3 py-2 text-sm text-bad">{error}</p>}
+            <div className="mt-5 flex flex-col gap-2">
+              <Button
+                variant="danger"
+                size="lg"
+                block
+                disabled={pending}
+                onClick={() => run(() => removeMyLine({ token, lineId: confirmRemove.id }), () => setConfirmRemove(null))}
+              >
+                {pending ? "Removing…" : "Remove item"}
+              </Button>
+              <Button variant="secondary" size="lg" block onClick={() => setConfirmRemove(null)}>
+                Keep it
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {askPrivate && (
         <div className="fixed inset-0 z-[65] flex animate-fade items-end justify-center bg-black/70 p-4 sm:items-center" role="alertdialog" aria-modal="true" aria-labelledby="private-title">
@@ -294,7 +326,7 @@ export function BillSheet({ token, tableNumber, tab, onHelp, onChanged, onOrderM
 
 const pct = (bps: number) => `${(bps / 100).toLocaleString("en-NG", { maximumFractionDigits: 2 })}%`;
 
-function Line({ line, shared, confirming, busy, onRemove, onCancelRemove }: { line: TabLine; shared: boolean; confirming: boolean; busy: boolean; onRemove: () => void; onCancelRemove: () => void }) {
+function Line({ line, shared, busy, onRemove }: { line: TabLine; shared: boolean; busy: boolean; onRemove: () => void }) {
   const gone = line.status === "removed" || line.status === "voided";
   return (
     <li className={cn("py-2", gone && "opacity-45")}>
@@ -312,24 +344,13 @@ function Line({ line, shared, confirming, busy, onRemove, onCancelRemove }: { li
         </div>
         <div className="flex shrink-0 flex-col items-end">
           <span className={cn("tnum text-sm", gone && "line-through")}>{formatNaira(line.unitPriceKobo * line.quantity)}</span>
-          {line.removable && !confirming && (
+          {line.removable && (
             <button type="button" onClick={onRemove} disabled={busy} className="-mr-2 mt-0.5 h-11 rounded-lg px-2 text-sm text-muted active:bg-raised">
               Remove
             </button>
           )}
         </div>
       </div>
-      {line.removable && confirming && (
-        <div className="mt-2 flex items-center justify-end gap-2 rounded-lg bg-raised py-1 pl-3 pr-1">
-          <span className="mr-auto text-sm text-muted">Remove this item?</span>
-          <button type="button" onClick={onCancelRemove} className="h-11 rounded-lg px-3 text-sm text-muted">
-            Keep it
-          </button>
-          <button type="button" onClick={onRemove} disabled={busy} className="h-11 rounded-lg bg-bad/15 px-3 text-sm font-medium text-bad">
-            Remove
-          </button>
-        </div>
-      )}
     </li>
   );
 }

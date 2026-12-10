@@ -132,7 +132,7 @@ export async function removeMyLine(input: { token: string; lineId: string }) {
   });
 }
 
-/** T-06: Ask our team alerts the table's waiter. */
+/** T-06: Call table waiter alerts the table's waiter. */
 export async function askForHelp(rawToken: string) {
   return attempt(async () => {
     const { guestId, tab } = await myOpenTab(rawToken);
