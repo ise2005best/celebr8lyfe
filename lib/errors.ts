@@ -10,6 +10,7 @@ const MESSAGES: Record<string, string> = {
   guest_not_on_tab: "Please join the table tab first.",
   not_on_tab: "Please join the table tab first.",
   line_already_started: "The bar or kitchen has already started this. Ask your waiter to remove it.",
+  line_already_sent: "This has gone to the bar or kitchen. Ask your waiter to remove it.",
   line_not_yours: "You can only remove items you ordered.",
   order_awaiting_confirmation: "Your waiter is confirming your first order. You can pay once it's confirmed.",
   nothing_to_pay: "There's nothing to pay yet.",

@@ -133,7 +133,8 @@ export async function getGuestTab(table: TableInfo, guestId: string): Promise<Ta
           station: l.station,
           placedBy: l.placed_by_guest_id ? (names.get(l.placed_by_guest_id) ?? "Guest") : "Your waiter",
           mine,
-          removable: mine && l.status === "sent" && counts && tab.status === "open",
+          // Guests can take an item off only while the first order waits for the waiter (agreed 10 Dec).
+          removable: mine && l.status === "sent" && o.status === "awaiting_confirmation" && tab.status === "open",
           voidPending: v?.status === "pending",
         };
       });

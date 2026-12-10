@@ -118,6 +118,17 @@ test("Until the waiter confirms: Ready to pay and Order more are locked, and mor
   await one.keyboard.press("Escape");
 });
 
+test("T-05 while the waiter hasn't confirmed, a guest can remove their own item", async () => {
+  await billButton(one).click();
+  const lagos = bill(one).locator("li", { hasText: "Lagos Waters" });
+  await lagos.getByRole("button", { name: "Remove" }).click();
+  await expect(lagos.getByText("Remove this item?")).toBeVisible();
+  await lagos.getByRole("button", { name: "Remove", exact: true }).click();
+  await expect(lagos.getByText("Removed")).toBeVisible();
+  await expect(bill(one).getByText(formatNaira(tableCharges(16_000_00).totalKobo)).first()).toBeVisible();
+  await one.keyboard.press("Escape");
+});
+
 test("T-03/T-04 waiter confirms; the guest's bill updates live without a refresh", async () => {
   await billButton(one).click();
   const started = Date.now();
@@ -128,18 +139,12 @@ test("T-03/T-04 waiter confirms; the guest's bill updates live without a refresh
   await expect(one.getByRole("button", { name: "Order more" })).toBeEnabled();
 });
 
-test("T-05 a guest can remove their own item until the bar starts it", async () => {
-  const lagos = bill(one).locator("li", { hasText: "Lagos Waters" });
-  await lagos.getByRole("button", { name: "Remove" }).click();
-  await expect(lagos.getByText("Remove this item?")).toBeVisible();
-  await lagos.getByRole("button", { name: "Remove", exact: true }).click();
-  await expect(lagos.getByText("Removed")).toBeVisible();
-  await expect(bill(one).getByText(formatNaira(tableCharges(16_000_00).totalKobo)).first()).toBeVisible();
-
-  expect(await barStartsPreparing(tabId)).toBeGreaterThan(0);
+test("T-05 once sent, the guest can't remove items; the bar's progress shows live", async () => {
   const martini = bill(one).locator("li", { hasText: "Guinness Martini" });
-  await expect(martini.getByText("Preparing")).toBeVisible({ timeout: 20_000 });
+  await expect(martini.getByText("Sent", { exact: true })).toBeVisible();
   await expect(martini.getByRole("button", { name: "Remove" })).toHaveCount(0);
+  expect(await barStartsPreparing(tabId)).toBeGreaterThan(0);
+  await expect(martini.getByText("Preparing")).toBeVisible({ timeout: 20_000 });
 });
 
 test("T-02 a second guest joins the same tab and sees everyone's items labelled by name", async () => {

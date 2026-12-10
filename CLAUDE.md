@@ -21,6 +21,7 @@ These were agreed on 8 Dec 2026. Where they differ from `docs/PRD.md` or `docs/A
 - Until the waiter confirms a table's first order, guests can't send more orders or pay (enforced in the server action, not just the screen).
 - A shared tab is labelled "Table's bill"; a private tab is "Your bill".
 - "Start my own tab instead" asks for confirmation first: new orders go on the guest's own bill, and what's already ordered stays on the table's tab.
+- A guest can remove their own item only while the table's first order is waiting for the waiter. Once an order has gone to the bar or kitchen, Remove is hidden and only staff can take an item off (a void). This replaces "until the station marks it preparing" (`guest_remove_line`, migration `20261210000200`).
 
 ## Devices and layouts
 

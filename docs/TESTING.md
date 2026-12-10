@@ -12,8 +12,8 @@ Automated runs used a dev server on a Mac, system Chrome, and the sample Supabas
 | What | Command | Result on 10 Dec |
 | --- | --- | --- |
 | Money and Create Your Drink rules (unit) | `yarn test` | 17 passed |
-| Database rules (SQL, runs against Supabase in a transaction that is rolled back) | `yarn db:check` | 67 passed |
-| Kiosk and table QR in a browser (Playwright) | `yarn e2e` | 36 passed in 1.6 min |
+| Database rules (SQL, on a scratch local Postgres built from the migrations and seed; never touches Supabase) | `yarn db:check` | 69 passed |
+| Kiosk and table QR in a browser (Playwright) | `yarn e2e` | 37 passed |
 | Report of the last browser run, with screenshots and traces of any failure | `yarn e2e:report` | |
 
 Before you run them:
@@ -114,8 +114,8 @@ Use your own phone. Scan a printed sample QR, or open `/t/sample-table-11` (any 
 
 ### Changes, help and other guests
 
-- [ ] **T-05** You can remove your own item before the bar starts it, after an "Are you sure" step, and the total drops. ✅ Automated, passed 10 Dec
-- [ ] **T-05** Once the bar marks an item Preparing, Remove disappears. ✅ Automated, passed 10 Dec
+- [ ] **T-05** While the waiter hasn't confirmed the first order, you can remove your own item, after an "Are you sure" step, and the total drops. ✅ Automated, passed 10 Dec
+- [ ] **T-05** Once an order is sent to the bar and kitchen, Remove is gone (ask the waiter instead), and the bar's progress (Preparing) shows live. ✅ Automated, passed 10 Dec
 - [ ] **T-02** A second phone joins the same tab and sees everyone's items with names ("You" for their own). Their order skips confirmation. ✅ Automated, passed 10 Dec
 - [ ] **T-06** Ask our team alerts the waiter and changes to "Help is coming". ✅ Automated, passed 10 Dec (alert row checked; there is no waiter screen yet)
 - [ ] **T-02** Rescanning or reloading on the same phone returns to the same tab ("Hi Tester One"). ✅ Automated, passed 10 Dec
@@ -169,7 +169,7 @@ All ✅ Automated, passed 10 Dec.
 
 ## 4. Database rules (SQL checks, `yarn db:check`)
 
-All ✅ Automated, passed 10 Dec. These run the real database functions, then roll everything back.
+All ✅ Automated, passed 10 Dec. These run the real database functions on a scratch local copy of the database.
 
 - [ ] **Guests:**
   - a returning phone keeps the same guest;
@@ -181,7 +181,8 @@ All ✅ Automated, passed 10 Dec. These run the real database functions, then ro
   - a second guest joins the same shared tab;
   - the table opens on its first tab;
   - a private tab is separate;
-  - a guest not on a tab can't order on it.
+  - a guest not on a tab can't order on it;
+  - a guest can remove their own item while the first order waits, but not once it's sent or being prepared.
 - [ ] **Table orders:**
   - the first order waits for confirmation;
   - the waiter gets a confirm alert;
@@ -195,7 +196,6 @@ All ✅ Automated, passed 10 Dec. These run the real database functions, then ro
   - priced from its options;
   - each option is recorded.
 - [ ] **Stations:**
-  - a guest can't remove an item after Preparing;
   - the kitchen can't change bar lines;
   - Ready raises an alert with the table and station;
   - an order completes when every line is served.

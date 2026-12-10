@@ -25,7 +25,7 @@ declare
   bar uuid := '00000000-0000-4000-a000-000000000003';
   kitchen uuid := '00000000-0000-4000-a000-000000000004';
   manager uuid := '00000000-0000-4000-a000-000000000005';
-  t1 uuid; t2 uuid;
+  t1 uuid; t2 uuid; t2_tab uuid; r3 jsonb;
   ada uuid; tunde uuid; kiosk_guest uuid;
   shared_tab uuid; private_tab uuid;
   martini uuid; suya uuid; guinness uuid;
@@ -73,6 +73,17 @@ begin
   perform pg_temp.expect((select count(distinct station) from order_lines where order_id = (r ->> 'order_id')::uuid) = 2, 'lines split by station');
   perform pg_temp.expect_error(format('select place_order(%L)', jsonb_build_object('channel','table','tab_id',shared_tab,'guest_id',upsert_guest('+2348011119999','Stranger'),'lines',jsonb_build_array(jsonb_build_object('menu_item_id',martini,'quantity',1)))),
                        '%guest_not_on_tab%', 'a guest not on the tab cannot order on it');
+  -- Guest removal: only while the first order waits for the waiter (table 2, kept apart from the bill checks below)
+  t2_tab := join_tab(t2, tunde, 'shared');
+  r3 := place_order(jsonb_build_object('channel', 'table', 'tab_id', t2_tab, 'guest_id', tunde,
+        'lines', jsonb_build_array(jsonb_build_object('menu_item_id', martini, 'quantity', 1),
+                                   jsonb_build_object('menu_item_id', guinness, 'quantity', 1))));
+  select array_agg(id order by id) into line_ids from order_lines where order_id = (r3 ->> 'order_id')::uuid;
+  perform guest_remove_line(tunde, line_ids[1]);
+  perform pg_temp.expect((select status from order_lines where id = line_ids[1]) = 'removed', 'guest can remove while the waiter has not confirmed');
+  perform confirm_first_order(waiter, (r3 ->> 'order_id')::uuid, true);
+  perform pg_temp.expect_error(format('select guest_remove_line(%L, %L)', tunde, line_ids[2]), '%line_already_sent%', 'guest cannot remove once the order is sent');
+
   perform confirm_first_order(waiter, (r ->> 'order_id')::uuid, true);
   perform pg_temp.expect((select status from orders where id = (r ->> 'order_id')::uuid) = 'sent', 'confirmed order is sent');
   r2 := place_order(jsonb_build_object('channel', 'table', 'tab_id', private_tab, 'guest_id', tunde,
@@ -91,10 +102,10 @@ begin
   perform pg_temp.expect((select unit_price_kobo from order_lines where order_id = (r ->> 'order_id')::uuid) = 300000 + 50000 + 150000, 'custom drink priced from its options');
   perform pg_temp.expect((select count(*) from order_line_options o join order_lines l on l.id = o.order_line_id where l.order_id = (r ->> 'order_id')::uuid) = 3, 'custom drink records each option');
 
-  -- Guest removal: allowed until preparing
+  -- Lines the bar has started stay out of a guest's reach too
   select array_agg(id) into line_ids from order_lines where order_id = (r ->> 'order_id')::uuid;
   perform set_line_status(bar, line_ids, 'preparing');
-  perform pg_temp.expect_error(format('select guest_remove_line(%L, %L)', ada, line_ids[1]), '%line_already_started%', 'guest cannot remove after preparing');
+  perform pg_temp.expect_error(format('select guest_remove_line(%L, %L)', ada, line_ids[1]), '%line_already_sent%', 'guest cannot remove after preparing');
   perform pg_temp.expect_error(format('select set_line_status(%L, %L, %L)', kitchen, line_ids, 'ready'), '%wrong_station%', 'kitchen cannot touch bar lines');
 
   -- Ready alerts the waiter; served completes
