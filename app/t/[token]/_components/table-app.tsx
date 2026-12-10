@@ -176,13 +176,13 @@ export function TableApp({ token, table, menu, tab }: Props) {
             type="button"
             onClick={() => setOverlay({ kind: "bill" })}
             className={cn(
-              "pointer-events-auto flex min-h-14 flex-col items-end justify-center rounded-xl px-4 shadow-xl shadow-black/60 ring-1 active:opacity-80",
+              "pointer-events-auto flex min-h-14 flex-col items-end justify-center rounded-xl px-3 shadow-xl shadow-black/60 ring-1 active:opacity-80",
               openTab?.billRequested ? "bg-gold text-black ring-gold" : "bg-raised ring-gold/40",
             )}
             aria-label={tab.type === "shared" ? "Open the table's live bill" : "Open your live bill"}
           >
             <span className={cn("text-xs", openTab?.billRequested ? "text-black/70" : "text-muted")}>{tab.status === "closed" ? "Receipt" : openTab?.billRequested ? "Paying" : tab.type === "shared" ? "Table's bill" : "Your bill"}</span>
-            <span className={cn("tnum text-lg font-semibold leading-tight", !openTab?.billRequested && "text-gold")}>{formatNaira(tab.status === "closed" ? tab.paidKobo : Math.max(0, tab.balanceKobo))}</span>
+            <span className={cn("tnum text-base font-semibold leading-tight", !openTab?.billRequested && "text-gold")}>{formatNaira(tab.status === "closed" ? tab.paidKobo : Math.max(0, tab.balanceKobo))}</span>
           </button>
         )}
         {showCartBar && (
