@@ -18,7 +18,7 @@ insert into public.staff (id, name, role, pin_hash, is_sample) values
 -- ── Tables (fixed sample QR tokens so demo links stay stable) ──────────────
 insert into public.tables (number, section, qr_token, assigned_staff_id, is_sample)
 select n,
-       case when n <= 6 then 'Lounge' when n <= 9 then 'Terrace' else 'VIP' end,
+       case when n <= 6 then 'Lounge' when n <= 9 then 'Rooftop' else 'VIP' end,
        'sample-table-' || lpad(n::text, 2, '0'),
        case when n <= 6 then '00000000-0000-4000-a000-000000000001'::uuid else '00000000-0000-4000-a000-000000000002'::uuid end,
        true
