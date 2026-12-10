@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { IconCheck } from "@/components/ui/icons";
-import { Glass } from "@/components/ordering/glass";
+import { DrinkGlass } from "@/components/ordering/drink-glass";
 import { blockers, checkDrink, drinkPrice, toggleOption } from "@/lib/drinks";
 import { formatNaira } from "@/lib/money";
 import { cn } from "@/lib/cn";
@@ -52,7 +52,7 @@ export function DrinkBuilder({ options, rules, onAdd, layout = "phone" }: Props)
 
   const glass = (
     <div className={cn("flex flex-col items-center", layout === "kiosk" ? "gap-4" : "gap-2")}>
-      <Glass chosen={chosen} className={layout === "kiosk" ? "h-[20rem] w-auto" : "h-44 w-auto"} />
+      <DrinkGlass chosen={chosen} layout={layout} />
       <div className="text-center">
         <div className="text-sm text-muted">Your drink</div>
         <div className="tnum text-3xl font-semibold tracking-tight">{formatNaira(price)}</div>
