@@ -1,5 +1,7 @@
 # The Experience Hub — Product Requirements (PRD)
 
+Updated 10 Dec 2026 with the decisions made while building M1. They are folded into the sections below, and listed with their dates in the Decisions log at the end.
+
 
 ## Overview
 
@@ -74,10 +76,10 @@ Every screen is a progressive web app from one codebase: opened by a link or QR 
 
 | Screen | How it runs |
 | --- | --- |
-| Kiosk | Installed full screen on an Android tablet and locked to the app (Fully Kiosk); staff exit needs a PIN |
-| Waiter tablet | Installed to the home screen; sound and vibration for alerts, and web push notifications so alerts arrive while the screen is off |
-| Bar and kitchen | Installed full screen on a tablet or TV box, always on |
-| Table QR | Opens straight in the phone's browser from the QR code; nothing to install, no account |
+| Kiosk | A large portrait touchscreen, 21.5" (1080 × 1920) or 27" (1440 × 2560), installed full screen and locked to the app; staff exit needs a PIN. The page also fills a landscape window (laptops, demos) |
+| Waiter tablet | iPad Pro, 11" (834 × 1194) or 13" (1024 × 1366), either orientation. Installed to the home screen; sound and vibration for alerts, and web push notifications so alerts arrive while the screen is off |
+| Bar and kitchen | iPad Pro layout, mainly landscape; installed full screen, always on |
+| Table QR | Opens straight in the phone's browser from the QR code; nothing to install, no account. Designed for phones 360–430 px wide |
 | Manager dashboard (M2) | Opens in any browser; installable on a laptop or tablet |
 
 PWA requirements
@@ -95,17 +97,17 @@ Requirements are grouped by screen. Each has an ID for tracking, an acceptance t
 
 | ID | Requirement | Acceptance | M |
 | --- | --- | --- | --- |
-| K-01 | Home screen opens by default: “Welcome to Celebr8Lyfe”, a Cocktail of the Month card (photo, name, short line) and four buttons: Order Now, Create Your Drink, Book an Experience, Store Services | No welcome or attract screen; home resets after 60 s idle. Cocktail of the Month: dummy at the demo, set by our team for launch, scheduled from the dashboard in M2 | 1 |
+| K-01 | Home screen opens by default: “Welcome to Celebr8Lyfe”, a Cocktail of the Month card (photo, name, short line) and four buttons: Order Now, Create Your Drink, Book an Experience, Store Services | No welcome or attract screen. The four options stack in the lower two-thirds of the screen, within reach of a standing guest, with tap targets of 72 px or more. After 45 s idle the kiosk asks “Still there?”, and at 60 s it empties the order and returns home. Cocktail of the Month: dummy at the demo, set by our team for launch, scheduled from the dashboard in M2 | 1 |
 | K-02 | Menu shows best sellers first, then the full menu by section | Fixed list: dummy at the demo, set by our team for launch; ranked by sales with staff picks pinned from M2 | 1 |
 | K-03 | Drink page: photo, description, ingredients, story, price, add to cart | Add to cart in one tap from menu or page | 1 |
 | K-04 | Quick checkout: name and phone number (both required; the name is free text, any first name or nickname, not a unique username), seat (table number or “at the bar”) | Checkout in under 2 taps after the cart; a returning guest is recognised by phone and their name is filled in | 1 |
-| K-05 | Payment screen: items, a service charge line covering the payment fee, and the total, with two ways to pay side by side. Pay on your phone (main option): a QR code opens Paystack checkout on the guest's phone for card, transfer or USSD. Transfer from your bank app: a one-time account number, bank and account name for this order only | Both belong to one Paystack payment; whichever completes first marks the order Paid and closes the other. No staff step. Paystack test mode for the demo, live from launch | 1 |
+| K-05 | Payment screen: items, a service charge line covering the payment fee, and the total, with two ways to pay side by side. Pay on your phone (main option): a QR code opens Paystack checkout on the guest's phone for card, transfer or USSD. Transfer from your bank app: a one-time account number, bank and account name for this order only | Both belong to one Paystack payment; whichever completes first marks the order Paid and closes the other. No staff step. Paystack test mode for the demo, live from launch; until the test keys arrive, a built-in simulator stands in, labelled “Demo mode · no real payment” | 1 |
 | K-06 | Paid confirmation: order number, “with the bar”, receipt on screen (service charge shown); the guest's phone shows the same after a scan payment | Kiosk switches within 2 s of Paystack's confirmation; returns home after 15 s. Receipt printed from M3 | 1, 3 |
 | K-07 | Payment screen timing and errors: held for 5 minutes, then “Still paying?” before cancelling; transfer account shows its countdown; a wrong transfer amount is explained with the other options offered | A guest mid-transfer is never sent home; a payment made after the guest walks away still releases the order | 1 |
 | K-08 | Fallback: “Pay at the bar instead” sends the order to the bar marked Unpaid, with no service charge | Shown always; offered automatically when Paystack or the internet is unavailable | 1 |
-| K-09 | Create Your Drink: base, extra flavours, add-ons, each priced; glass fills as choices are made; running total | Disallowed combinations blocked; the bar sees every selection. Dummy options at the demo, real options loaded for launch, edited in the dashboard from M2 | 1 |
+| K-09 | Create Your Drink: base, extra flavours, add-ons, each priced; the glass fills as choices are made; running total | The glass matches the base and fills with each choice's colour (see Look and feel). Disallowed combinations are greyed out with the reason (“Doesn't go with Lime”), and the server checks them again. The bar sees every selection. Dummy options at the demo, real options loaded for launch, edited in the dashboard from M2 | 1 |
 | K-10 | VIP membership and rewards: levels, benefits and points | Dummy data at the demo; “Coming soon” preview with no points from launch; member recognised by phone with real points from M3 | 1, 3 |
-| K-11 | Book an Experience and Store Services pages | Booking request reaches the dashboard | 3 |
+| K-11 | Book an Experience and Store Services pages | M1 shows a “Coming soon” page for each. From M3, a booking request reaches the dashboard | 1, 3 |
 | K-12 | WhatsApp opt-in: “Get your rewards on WhatsApp” opens WhatsApp with a pre-filled message | Opt-in recorded only when the guest sends the message | 3 |
 | K-13 | Kiosk locked: guests cannot leave the app | Installed PWA in kiosk lockdown; staff exit needs a PIN | 1 |
 
@@ -114,14 +116,15 @@ Requirements are grouped by screen. Each has an ID for tracking, an acceptance t
 | ID | Requirement | Acceptance | M |
 | --- | --- | --- | --- |
 | T-01 | Scanning a table QR opens that table's page; home shows a Cocktail of the Month banner and Menu, Create Your Drink, Book the Lounge | No app download, no account | 1 |
-| T-02 | Guest enters their name and phone number once (name is free text, not a unique username) and joins the table tab or starts a private tab | Rescanning on the same phone returns to the same tab; the name labels their items on a shared tab | 1 |
-| T-03 | Cart, then Send order; first order on a table waits for waiter confirmation, later orders go straight to stations | Status shows Waiting for confirmation, then Sent | 1 |
-| T-04 | Live bill: floating button at bottom right on every page, running total; tap for items and each item's status | Updates within 2 s of any change | 1 |
-| T-05 | Remove an item until a station starts it | After Preparing, only an approved void removes it | 1 |
+| T-02 | Guest enters their name and phone number once, at their first Send (name is free text, not a unique username), and joins the table's tab or starts their own | A returning phone number fills in the name. Rescanning on the same phone returns to the same tab; the name labels their items on a shared tab | 1 |
+| T-03 | Cart, then Send order; first order on a table waits for waiter confirmation, later orders go straight to stations | Status shows “Waiting for your waiter to confirm”, then “Sent to the bar and kitchen”. Until the waiter confirms, guests at that table can't send more orders or pay; the server enforces this, not just the screen | 1 |
+| T-04 | Live bill: floating button at bottom right on every page, running total; tap for items and each item's status | Labelled “Table's bill” on a shared tab and “Your bill” on a private one. The bill lists Subtotal, Service fee, Consumption tax and Total. Updates within 2 s of any change | 1 |
+| T-05 | Remove your own item while the table's first order waits for the waiter | Once an order has gone to the bar or kitchen, Remove is hidden and the server refuses it; only staff can take the item off, by a void | 1 |
 | T-06 | Ask our team button alerts the table's waiter | Alert reaches the waiter tablet within 2 s | 1 |
-| T-07 | Ready to pay. Shared tab: one person pays all, or split equally across a chosen number of payers. Private tab: pays own bill | Waiter is alerted with each amount | 1 |
-| T-08 | Receipt shown on the tab after payment; printed from M3 | No receipt sent on WhatsApp | 1, 3 |
+| T-07 | Ready to pay. Shared tab: one person pays all, or split equally across a chosen number of payers. Private tab: pays own bill | Waiter is alerted with each amount. Splits include the service fee and tax; the remainder goes to the last payer | 1 |
+| T-08 | Receipt shown on the tab after payment; printed from M3 | “All paid” with the receipt and POS references, still there after a reload. “Start a new order” opens a fresh tab. No receipt sent on WhatsApp | 1, 3 |
 | T-09 | Create Your Drink, membership and rewards, as K-09 and K-10 | As K-09 and K-10 | 1, 3 |
+| T-11 | “Start my own tab instead” from the table's bill | A confirmation explains first: new orders go on the guest's own bill, and what's already ordered stays on the table's tab | 1 |
 | T-10 | WhatsApp opt-in, as K-12 | As K-12 | 3 |
 
 ### Waiter tablet
@@ -180,6 +183,48 @@ Requirements are grouped by screen. Each has an ID for tracking, an acceptance t
 | P-02 | Ticket printers at bar and kitchen: one ticket per order per station | As B-04 | 3 |
 | P-03 | Printer models chosen and tested in M3 (80 mm thermal, network or USB, ESC/POS compatible) | Models confirmed with the lounge before purchase | 3 |
 
+## Look and feel
+
+Agreed with the lounge owner during the M1 build (8–10 Dec 2026). Nothing is taken from the lounge's current website: its layout, fonts and ornamental styling are not used, only its drink photos as sample content.
+
+Principles
+
+- Intuitive first: patterns guests and staff already know from restaurant ordering, so nobody needs training to order.
+  - Kiosk: large photo tiles, a category rail, and an order bar that stays visible with its total.
+  - Table QR: sticky section tabs, items open in a sheet from the bottom, and the floating bill button.
+  - Waiter: a floor grid with a colour per table status, and an alert tray that stays until acknowledged.
+  - Stations: ticket cards in order of arrival, a timer that turns amber then red, and one tap to mark Ready.
+- A calm, product-grade interface, not a marketing page. Photography carries the mood; very little decoration.
+- Everything reads in low light on touch screens.
+
+Colour and type
+
+- Black and white lead, with neutral greys. Gold (#c9a84c) is the one colour: it fills the main action on each screen and the selected or active state, and a soft gold tint marks other choices.
+- Amber, red and green are for status only, never decoration.
+- Geist Sans for everything, with tabular figures for prices, order numbers and timers. On the table QR, page titles (“Menu” and the other page headers) use Instrument Serif, slightly larger.
+
+Buttons
+
+- Solid blocks with a modest corner radius (about 12 px); no outlines, no pills, no decorative icons.
+- The main action is gold with black text; other choices that lead somewhere use the soft gold tint; utility controls (steppers, keypad, seat choice) are grey.
+- Choice menus are full-width rows: a large label with a short hint below. On the kiosk home the four options stack and share the space left on screen.
+- Back is a left-arrow icon, not the word “Back”. Icons otherwise only show state, such as a tick on a chosen option.
+
+Create Your Drink glass
+
+The builder shows a drawn (2D) glass that fills as the guest chooses. A 3D glass was tried on 10 Dec, and the owner preferred the 2D one.
+
+| Base | Glass |
+| --- | --- |
+| Bourbon, whisky, scotch, brandy, cognac | Short tumbler (rocks glass), with ice |
+| Tequila, mezcal | Coupe, served up (no ice) |
+| Everything else (vodka, gin, white rum, no spirit) | Tall glass (highball), with ice |
+
+- The base fills about half the glass; each flavour adds a band in its own colour (stored on the option), and the bands blend into each other.
+- The drink has a liquid surface, shading and highlights on the glass.
+- Add-ons show too: soda adds bubbles rising and a pale top, honey a golden top layer, shimmer a sparkle, mint a sprig, and a chilli rim a red rim.
+- Before a base is chosen the glass is empty, with a “Pick a base” hint.
+
 ## Business rules
 
 These rules decide behaviour wherever two screens could disagree.
@@ -189,21 +234,23 @@ Tabs
 - A table opens when its first guest scans the QR or a waiter opens it; it is assigned to that table's waiter.
 - A table holds one shared tab and any number of private tabs. Guests see only the tab they are on; waiters and the manager see all.
 - Every order line is tagged with the guest who placed it, even on a shared tab.
-- A guest can move to a private tab mid-visit; earlier orders stay on the shared tab.
+- A guest can move to a private tab mid-visit; earlier orders stay on the shared tab. The screen asks for confirmation first and explains this.
+- A shared tab is called “Table's bill” and a private tab “Your bill”.
 - A table closes only when every tab on it has a zero balance; it then shows as free.
 
 Ordering
 
 - Kiosk orders are paid first, then made. Table orders are made first, then paid.
-- A table's first order needs waiter confirmation; later orders on that table go straight to stations.
+- A table's first order needs waiter confirmation; later orders on that table go straight to stations. Until it is confirmed, guests at that table can't send more orders or pay.
 - Drinks route to the bar, food to the kitchen; an order with both is split by line.
-- A guest may remove a line until its station marks it Preparing; after that only a manager-approved void removes it.
+- A guest may remove their own line only while the table's first order waits for the waiter. Once an order has gone to the bar or kitchen, only staff can take a line off (a manager-approved void).
 
 Payments
 
 - No cash. Guests pay by card, transfer or USSD.
 - Kiosk orders are paid on the kiosk through Paystack, by scanning the QR or by transfer to the one-time account. Paystack confirms by webhook, and the order goes to the stations automatically with no staff step.
-- Kiosk payments add a service charge line that covers Paystack's fee, worked out with Paystack's fee formula so the lounge receives the full order amount. It shows before payment and on the receipt. Pay-at-the-bar and table payments carry no service charge.
+- Kiosk payments add a service charge line that covers Paystack's fee, worked out with Paystack's fee formula so the lounge receives the full order amount. It shows before payment and on the receipt. Pay-at-the-bar orders carry no service charge. Table bills don't carry it either; they carry the service fee and tax below.
+- Table bills (table QR and waiter tabs) add a 10% service fee and a 5% Lagos consumption tax, both worked out on the subtotal and rounded half up to the kobo. The bill shows Subtotal, Service fee, Consumption tax and Total. The rates are copied onto each tab when it opens, so a later rate change never alters an open or past bill. The tab total, splits, the POS payment amount and closing the table all include them. Kiosk orders don't get them.
 - Each kiosk order has exactly one Paystack payment; the webhook is verified by its signature and processed once per reference, so a repeated confirmation never double-releases an order.
 - Table bills are paid on the lounge's POS. Staff key the amount shown on the tablet into the POS, and once it approves, tap Paid and enter the POS reference.
 - Pay-at-the-bar kiosk orders follow the table rule: POS, then Paid with the reference.
@@ -387,6 +434,8 @@ tabs (M1)
 | status | tab_status | default open |
 | owner_guest_id | uuid | fk → guests, required for private tabs |
 | split_count | integer | nullable; set when a shared tab splits equally |
+| service_fee_bps | integer | default 1000 (10%); copied when the tab opens |
+| consumption_tax_bps | integer | default 500 (5%); copied when the tab opens |
 | opened_at | timestamptz |  |
 | closed_at | timestamptz | nullable; set at zero balance |
 
@@ -436,6 +485,7 @@ drink_options — Create Your Drink choices (M1: dummy at the demo, real from la
 | type | drink_option_type | base, flavour or add_on: which builder step it appears in |
 | name | text |  |
 | price_kobo | integer | added to the running total when tapped |
+| color | text | hex colour the option pours as in the Create Your Drink glass |
 | available | boolean | false hides it when the bar runs out |
 | sort_order | integer | position within its step: 1 shows first, then 2, and so on. The manager reorders by changing it, so the bar's favourites can lead |
 | is_sample | boolean | true for dummy rows seeded for the MVP; every true row is deleted when the real options are entered before launch |
@@ -708,18 +758,19 @@ One Next.js app serves all five screens as PWA routes and runs the server logic;
 
 | Layer | Choice |
 | --- | --- |
-| App | Next.js (App Router) and TypeScript, one codebase. Routes: /kiosk, /t/[table], /waiter, /station/[bar or kitchen], /dashboard (M2) |
+| App | Next.js (App Router) and TypeScript, one codebase. Routes: /kiosk, /t/[token], /waiter, /station/[bar or kitchen], /dashboard (M2) |
 | PWA | Serwist service worker: installable, offline cache, queued actions, web push for waiter alerts |
 | Server logic | Next.js server actions and route handlers: orders, tabs, splits, payment creation and confirmation, voids, webhooks |
 | Hosting | Vercel Pro (Hobby is non-commercial) |
 | Database | Supabase Postgres, with row-level security so each guest, waiter and station sees only its own data |
-| Live updates | Supabase Realtime on orders, payments, alerts and tabs; screens re-subscribe after a drop |
-| Logins | Supabase Auth: staff PINs on tablets, manager email login |
+| Live updates | Supabase Realtime broadcast: the server sends a short “changed” ping on a topic (a tab, table, station, the floor or the menu), and each screen listening refetches its data from the server. Screens also refetch after a reconnect, when the screen wakes, and every 15–20 s as a safety net |
+| Logins | M1: staff PINs checked by the database, then a signed, HttpOnly cookie identifies the staff member; guests get a signed cookie after joining a tab. Browsers never read the database directly: every table denies them, and the server acts after checking the cookie. Manager email login with a second factor in M2 |
 | Payments | Paystack for kiosk payment: hosted checkout shown as a QR, Pay with Transfer accounts, signed webhooks |
 | Media | Cloudinary for drink and Cocktail of the Month photos: dummy images in M1, uploads from the dashboard in M2; resized and compressed per screen |
 | Delayed jobs | Upstash QStash for the WhatsApp follow-up 1–2 hours after payment (M3) |
 | Monitoring | Sentry for errors, uptime alerts |
-| Kiosk devices | Android tablets with the kiosk PWA in lockdown (Fully Kiosk) |
+| Kiosk devices | 21.5" or 27" portrait touchscreens with the kiosk PWA in lockdown |
+| Testing | Unit tests (money, drink rules), SQL checks of the database rules, and Playwright browser tests of the kiosk and table QR at each screen size; see docs/TESTING.md |
 
 Why Supabase Realtime and not WebSockets in Next.js: Next.js route handlers have no built-in WebSocket upgrade, and Vercel's helper for it is experimental. Supabase Realtime is managed and needs no server of our own.
 
@@ -737,8 +788,8 @@ The system has to keep working on a packed Friday night with patchy internet.
 | Security | Row-level security on every table; staff roles checked in server actions; PINs for tablets; manager PIN for voids; manager email login uses a second factor; all traffic over HTTPS; table QR tokens can be rotated |
 | Privacy | Collect only a name (any first name or nickname) and phone number; WhatsApp only after the guest opts in; guests can ask to be removed; aligned with Nigeria's data protection law |
 | Payments | No card data touches our system: cards are typed only on Paystack's hosted checkout. Webhooks verified by signature and processed once per reference. Every POS payment records amount, method, POS reference and who confirmed it |
-| Devices | Android tablets (kiosk and waiter), TV box or tablet with monitor (stations), guest phones on current Chrome and Safari |
-| Accessibility | Tap targets at least 44 px; text readable in low light; high-contrast black and gold theme |
+| Devices | Portrait touchscreen kiosk (1080 × 1920 and 1440 × 2560), iPad Pro for waiters and stations, guest phones 360–430 px wide on current Chrome and Safari. Every screen is tested at these sizes |
+| Accessibility | Tap targets at least 44 px (72 px or more on the kiosk); text readable in low light; high-contrast black and white with a gold accent |
 | Monitoring | Error tracking and uptime alerts to the team; audit log for voids, payments and menu changes |
 
 ## Milestones and acceptance
@@ -762,7 +813,7 @@ Open questions
 
 - Will guests use the MVP on 14 Dec? No. 14 Dec is a stakeholder demo on dummy data; guests start at the restaurant launch on Thu 31 Dec.
 - Does the lounge already have a Paystack business account, and can it be verified before 31 Dec? Not sure yet. The demo runs in Paystack test mode; if the account isn't live by launch, the kiosk uses pay at the bar.
-- Will the lounge absorb Paystack's fees or add them to the kiosk total? Most likely added as a service charge on kiosk payments (see Payments rules).
+- Will the lounge absorb Paystack's fees or add them to the kiosk total? Decided: added as a service charge on kiosk payments (see Payments rules).
 - How many POS terminals for table bills, and where? Not sure yet; needed before the 31 Dec launch.
 - Printer models, count and placement? Not sure yet; decided in M3.
 - Peak load: tables, guests and orders per hour on the busiest night (31 Dec will be one).
@@ -783,3 +834,26 @@ Risks
 | Staff key the wrong amount into the POS (table bills) | Payments don't match bills | Amount shown large on the tablet; Paid needs the POS reference; end-of-day summary from M2 |
 | Internet drops | Orders stall | PWA offline cache and queue, backup 4G router |
 | Scope added mid-build | Dates slip | Change log; new items go to a later milestone |
+
+## Decisions log
+
+Decisions made after the PRD was first agreed. Where they differ from earlier text, the decision wins; the sections above already reflect them.
+
+| Date | Decision | Where |
+| --- | --- | --- |
+| 8 Dec 2026 | M1 runs on the planned Supabase database with sample rows (is_sample), not local mock data; Paystack stays in test mode | Content in the MVP |
+| 8 Dec | The kiosk is a 21.5" or 27" portrait touchscreen, not a small Android tablet: its own large layout, main actions in the lower two-thirds, tap targets of 72 px or more | Built as a PWA, K-01 |
+| 8 Dec | Waiter and station screens are laid out for iPad Pro (11" and 13"); the table QR for phones 360–430 px wide | Built as a PWA |
+| 8 Dec | Design: intuitive restaurant patterns; nothing from the lounge's current website | Look and feel |
+| 9 Dec | Black and white lead, gold #c9a84c as the one accent colour | Look and feel |
+| 9 Dec | Buttons are solid blocks, about 12 px corners, no outlines, no pills, no decorative icons; gold main action, soft gold tint for other choices, grey for utilities | Look and feel |
+| 9 Dec | The kiosk page also fills a landscape window: two columns on the home screen, 3–4 menu columns, centred content elsewhere | Built as a PWA |
+| During M1 | Kiosk payments are simulated (“Demo mode · no real payment”) until the Paystack test keys arrive | K-05 |
+| 10 Dec | Table bills add a 10% service fee and 5% consumption tax on the subtotal, copied onto each tab when it opens; kiosk orders don't | Business rules: Payments; tabs |
+| 10 Dec | Until the waiter confirms a table's first order, guests can't send more orders or pay (enforced on the server) | T-03, Business rules: Ordering |
+| 10 Dec | A shared tab is “Table's bill”, a private tab “Your bill” | T-04, Business rules: Tabs |
+| 10 Dec | “Start my own tab instead” asks for confirmation and explains that earlier items stay on the table's tab | T-11 |
+| 10 Dec | Table QR page titles use Instrument Serif; back buttons are a left-arrow icon | Look and feel |
+| 10 Dec | Create Your Drink uses a 2D glass per base (tumbler for whisky, coupe for tequila, tall glass otherwise); a 3D glass was tried and dropped | K-09, Look and feel |
+| 10 Dec | Guests can remove their own items only while the table's first order waits for the waiter; after that only staff can, by a void (replaces “until the station marks it Preparing”) | T-05, Business rules: Ordering |
+| 10 Dec | Paystack's fee is passed on as the kiosk service charge (open question closed) | Open questions |

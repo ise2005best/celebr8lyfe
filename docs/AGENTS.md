@@ -79,7 +79,7 @@ docs/PRD.md
 - **Kiosk orders: paid first, then made.** A kiosk order reaches stations only when its payment is `paid`, except a pay-at-the-bar order (`pay_at_bar = true`), which goes to the bar marked Unpaid.
 - **Table orders: made first, paid later.** A table's **first** order waits for waiter confirmation (`awaiting_confirmation`). Later orders on that table go straight to stations.
 - Lines route by station: drinks to the bar, food to the kitchen. The station comes from `menu_sections.default_station` unless `menu_items.station` overrides it. An order with both kinds is split by line.
-- A guest can remove a line until its station marks it `preparing`. After that, only a void approved by a manager removes it.
+- A guest can remove their own line only while the table's first order is `awaiting_confirmation`. Once an order is sent, only a void approved by a manager removes it (agreed 10 Dec).
 - Create Your Drink blocked pairs (`drink_option_rules`) are enforced both ways, and **re-checked on the server when the order is sent**.
 
 ### Tabs
@@ -92,7 +92,7 @@ docs/PRD.md
 ### Payments
 
 - **Kiosk:** one Paystack payment per kiosk order. The QR (hosted checkout) and the one-time transfer account belong to the same payment, and whichever completes first marks it paid.
-- Kiosk payments add a **service charge** (`service_charge_kobo`) that covers Paystack's fee, calculated with Paystack's fee formula so the lounge receives the full order amount. Show it before payment and on the receipt. Pay-at-the-bar and table payments have no service charge.
+- Kiosk payments add a **service charge** (`service_charge_kobo`) that covers Paystack's fee, calculated with Paystack's fee formula so the lounge receives the full order amount. Show it before payment and on the receipt. Pay-at-the-bar and table payments have no service charge; table bills add a 10% service fee and 5% consumption tax instead (see the PRD's Payments rules).
 - **Webhook:** verify `x-paystack-signature`, an HMAC-SHA512 of the raw body signed with the secret key. Log each event to `payment_events` with a unique `provider_event_key`, and process it **at most once**. If a webhook is missed, recover by verifying the transaction by reference.
 - **Table bills and pay-at-the-bar orders:** there is no POS integration. Staff key the amount into the lounge's POS, then tap Paid and enter the POS reference (`channel = 'pos'`, `confirmed_by_staff_id` set).
 - **Card details never touch our system.** No cash in the system.
