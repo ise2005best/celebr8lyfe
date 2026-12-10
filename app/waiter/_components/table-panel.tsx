@@ -9,7 +9,7 @@ import type { FloorLine, FloorOrder, FloorTab, FloorTable } from "@/lib/data/sta
 import { formatNaira } from "@/lib/money";
 import { cn } from "@/lib/cn";
 import type { Menu } from "@/lib/types";
-import { closeTable, confirmOrder, openTable, removeLine, serveLines } from "../actions";
+import { closeTable, confirmOrder, openTable, serveLines } from "../actions";
 import { PayDialog, RejectDialog, VoidRequestDialog } from "./dialogs";
 import { OrderPad } from "./order-pad";
 import type { PanelIntent } from "./waiter-app";
@@ -85,7 +85,6 @@ export function TablePanel({ table, intent, menu, onClose }: { table: FloorTable
                     onConfirm={(o) => run(() => confirmOrder({ orderId: o.id, accept: true }))}
                     onReject={setReject}
                     onServe={(ids) => run(() => serveLines({ lineIds: ids }))}
-                    onRemove={(l) => run(() => removeLine({ lineId: l.id }))}
                     onVoid={setVoidLine}
                     onPay={() => setPayTabId(tab.id)}
                   />
@@ -115,12 +114,11 @@ type CardProps = {
   onConfirm: (o: FloorOrder) => void;
   onReject: (o: FloorOrder) => void;
   onServe: (lineIds: string[]) => void;
-  onRemove: (l: FloorLine) => void;
   onVoid: (l: FloorLine) => void;
   onPay: () => void;
 };
 
-function TabCard({ tab, busy, onConfirm, onReject, onServe, onRemove, onVoid, onPay }: CardProps) {
+function TabCard({ tab, busy, onConfirm, onReject, onServe, onVoid, onPay }: CardProps) {
   const waiting = tab.orders.filter((o) => o.status === "awaiting_confirmation");
   const rest = tab.orders.filter((o) => o.status !== "awaiting_confirmation");
   const ready = rest.filter((o) => o.status === "sent").flatMap((o) => o.lines.filter((l) => l.status === "ready").map((l) => l.id));
@@ -181,12 +179,8 @@ function TabCard({ tab, busy, onConfirm, onReject, onServe, onRemove, onVoid, on
                             Serve
                           </Button>
                         )}
-                        {l.status === "sent" && (
-                          <Button size="sm" variant="secondary" className="bg-white/10 hover:bg-white/15" disabled={busy} onClick={() => onRemove(l)}>
-                            Remove
-                          </Button>
-                        )}
-                        {(l.status === "preparing" || l.status === "ready" || l.status === "served") &&
+                        {/* Once sent, taking an item off always needs a manager: a void, never a plain remove. */}
+                        {(l.status === "sent" || l.status === "preparing" || l.status === "ready" || l.status === "served") &&
                           (l.voidPending ? (
                             <span className="px-2 text-xs text-muted">Void pending</span>
                           ) : (

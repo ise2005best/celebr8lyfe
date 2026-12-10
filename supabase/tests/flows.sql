@@ -83,6 +83,9 @@ begin
   perform pg_temp.expect((select status from order_lines where id = line_ids[1]) = 'removed', 'guest can remove while the waiter has not confirmed');
   perform confirm_first_order(waiter, (r3 ->> 'order_id')::uuid, true);
   perform pg_temp.expect_error(format('select guest_remove_line(%L, %L)', tunde, line_ids[2]), '%line_already_sent%', 'guest cannot remove once the order is sent');
+  perform pg_temp.expect_error(format('select staff_remove_line(%L, %L)', waiter, line_ids[2]), '%line_needs_void%', 'staff cannot remove a sent item, even before the bar starts it');
+  perform pg_temp.expect(request_void(waiter, line_ids[2], 'Guest changed mind') is not null, 'a sent item the bar has not started can be voided');
+  perform pg_temp.expect((select status from order_lines where id = line_ids[2]) = 'sent', 'it stays on the bill until a manager approves');
 
   perform confirm_first_order(waiter, (r ->> 'order_id')::uuid, true);
   perform pg_temp.expect((select status from orders where id = (r ->> 'order_id')::uuid) = 'sent', 'confirmed order is sent');

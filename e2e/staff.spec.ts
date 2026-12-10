@@ -168,10 +168,32 @@ test("W-05 the waiter orders for the table; it goes straight to the bar", async 
   const panel = waiter.getByRole("dialog", { name: `Table ${TABLE}` });
   await panel.getByRole("button", { name: "Add order" }).click();
   await panel.getByRole("button", { name: "Add Lagos Waters" }).click();
-  await panel.getByRole("button", { name: /Send to bar and kitchen · ₦14,000/ }).click();
+  await panel.getByRole("button", { name: "Beer & Stout", exact: true }).click();
+  await panel.getByRole("button", { name: "Add Star Lager" }).click();
+  await panel.getByRole("button", { name: /Send to bar and kitchen · ₦17,500/ }).click();
   await expect(panel.getByText("by waiter")).toBeVisible({ timeout: 20_000 });
   await expect(ticket(bar, "Lagos Waters")).toBeVisible({ timeout: 20_000 });
+});
+
+test("W-08 once sent, an item the bar hasn't started still needs a manager-approved void", async () => {
+  const panel = waiter.getByRole("dialog", { name: `Table ${TABLE}` });
+  const lager = panel.locator("li", { hasText: "Star Lager" });
+  await expect(lager.getByRole("button", { name: "Remove" })).toHaveCount(0);
+  await lager.getByRole("button", { name: "Void" }).click();
+  await waiter.getByRole("button", { name: "Entered by mistake" }).click();
+  await waiter.getByRole("button", { name: "Send to manager" }).click();
+  await expect(lager.getByText("Void pending")).toBeVisible({ timeout: 20_000 });
+  await expect(ticket(bar, "Lagos Waters")).toContainText("Star Lager"); // still on the bar screen until approved
+  await panel.getByRole("button", { name: "Done" }).click();
+
+  const card = alertCard(waiter, /Void to approve/).filter({ hasText: "Star Lager" });
+  await card.getByRole("button", { name: "Approve (PIN)" }).click();
+  for (const d of "9999") await waiter.getByRole("dialog", { name: "Approve void" }).getByRole("button", { name: d, exact: true }).click();
+  await expect(card).toHaveCount(0, { timeout: 20_000 });
+  await expect(ticket(bar, "Lagos Waters")).not.toContainText("Star Lager", { timeout: 20_000 });
+  await expect(guest.locator("li", { hasText: "Star Lager" }).getByText("Voided")).toBeVisible({ timeout: 20_000 });
   await ticket(bar, "Lagos Waters").getByRole("button", { name: "Ready" }).click();
+  await waiter.getByRole("button", { name: new RegExp(`^Table ${TABLE},`) }).click();
 });
 
 test("W-06 the waiter takes payment on the POS with its reference; the table frees at zero", async () => {

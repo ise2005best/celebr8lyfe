@@ -42,16 +42,6 @@ export async function serveLines(input: { lineIds: string[] }) {
   });
 }
 
-/** Take a line off before the station starts it (no manager needed). */
-export async function removeLine(input: { lineId: string }) {
-  return attempt(async () => {
-    const me = await waiter();
-    const p = parse(z.object({ lineId: id }), input);
-    await rpc("staff_remove_line", { p_staff_id: me.staffId, p_line_id: p.lineId });
-    return null;
-  });
-}
-
 /** W-08: ask for a void; the item stays on the bill until a manager approves. */
 export async function requestVoid(input: { lineId: string; reason: string }) {
   return attempt(async () => {
