@@ -1,5 +1,5 @@
 import "server-only";
-import { tableCharges, TABLE_CONSUMPTION_TAX_BPS, TABLE_SERVICE_FEE_BPS } from "@/lib/money";
+import { remainingShares, tableCharges, TABLE_CONSUMPTION_TAX_BPS, TABLE_SERVICE_FEE_BPS } from "@/lib/money";
 import { db } from "@/lib/supabase/server";
 import type { LineStatus, OrderStatus, Station, TableStatus } from "@/lib/types";
 
@@ -52,6 +52,8 @@ export type TabView = {
   totalKobo: number;
   paidKobo: number;
   balanceKobo: number;
+  /** Set once the guests asked to split equally: what each payer still to pay owes now (same as the waiter sees). */
+  splitAmounts: number[] | null;
   billRequested: boolean;
   helpPending: boolean;
   awaitingConfirmation: boolean;
@@ -172,6 +174,7 @@ export async function getGuestTab(table: TableInfo, guestId: string): Promise<Ta
     totalKobo: charges.totalKobo,
     paidKobo,
     balanceKobo: charges.totalKobo - paidKobo,
+    splitAmounts: remainingShares(charges.totalKobo - paidKobo, tab.split_count, payments.length),
     billRequested: tab.status === "open" && (alertTypes.has("bill_request") || (table.status === "bill_requested" && tab.split_count !== null)),
     helpPending: alertTypes.has("help"),
     awaitingConfirmation: orders.some((o) => o.status === "awaiting_confirmation"),

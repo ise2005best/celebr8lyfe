@@ -1,5 +1,5 @@
 import "server-only";
-import { splitEqually, tableCharges, TABLE_CONSUMPTION_TAX_BPS, TABLE_SERVICE_FEE_BPS } from "@/lib/money";
+import { remainingShares, tableCharges, TABLE_CONSUMPTION_TAX_BPS, TABLE_SERVICE_FEE_BPS } from "@/lib/money";
 import { db } from "@/lib/supabase/server";
 import type { LineStatus, OrderStatus, Station, StaffRole, TableStatus } from "@/lib/types";
 
@@ -190,7 +190,6 @@ function buildTab(row: TabRow, billAlertTabs: Set<string>): FloorTab {
   const consumptionTaxBps = row.consumption_tax_bps ?? TABLE_CONSUMPTION_TAX_BPS;
   const charges = tableCharges(subtotalKobo, serviceFeeBps, consumptionTaxBps);
   const balanceKobo = charges.totalKobo - paidKobo;
-  const remainingPayers = row.split_count ? Math.max(1, row.split_count - payments.length) : 0;
 
   return {
     id: row.id,
@@ -207,7 +206,7 @@ function buildTab(row: TabRow, billAlertTabs: Set<string>): FloorTab {
     totalKobo: charges.totalKobo,
     paidKobo,
     balanceKobo,
-    splitAmounts: row.split_count && row.split_count > 1 && balanceKobo > 0 ? splitEqually(balanceKobo, remainingPayers) : null,
+    splitAmounts: remainingShares(balanceKobo, row.split_count, payments.length),
     billRequested: billAlertTabs.has(row.id),
   };
 }

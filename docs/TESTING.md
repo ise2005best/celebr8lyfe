@@ -124,6 +124,7 @@ Use your own phone. Scan a printed sample QR, or open `/t/sample-table-11` (any 
 ### Paying
 
 - [ ] **T-07** Ready to pay offers "One person pays" or "Split equally". A split across 3 shows each amount, and the amounts add up to the balance. ✅ Automated, passed 10 Dec
+- [ ] **T-07** After the first of 3 payers pays, the guest sees Payer 2 and Payer 3 with what's left shared between them, the same as the waiter tablet. ✅ Automated, passed 10 Dec
 - [ ] **T-07** Call waiter to pay raises a bill request alert that includes "3 payers". ✅ Automated, passed 10 Dec
 - [ ] **T-08** After the POS payments, the guest sees "All paid" and a receipt with the POS references. ✅ Automated, passed 10 Dec
 - [ ] **T-08** The receipt is still there after a reload. ⬜ Not tested yet in Playwright (checked with a script on 10 Dec, table 6)

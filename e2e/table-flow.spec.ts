@@ -1,5 +1,5 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
-import { formatNaira, splitEqually, tableCharges } from "../lib/money";
+import { formatNaira, remainingShares, splitEqually, tableCharges } from "../lib/money";
 import { barStartsPreparing, markTestGuestsSample, openAlerts, openSharedTab, payOnPos, qrScanCount, resetTable, tabBalance, waiterConfirms } from "./db";
 
 // Table QR (T-01…T-09) as one evening at table 11: two guests share the table's tab, the waiter and bar act
@@ -201,9 +201,22 @@ test("T-07 Ready to pay: equal split across 3, waiter alerted with each amount",
   expect(alerts[0].message).toContain("3 payers");
 });
 
+test("T-07 after the first payer pays, the guest sees the same shares as the waiter: what's left among the rest", async () => {
+  const [first] = splitEqually(await tabBalance(tabId), 3);
+  await payOnPos(tabId, first, "E2E-POS-1");
+  const left = await tabBalance(tabId);
+  const shares = remainingShares(left, 3, 1)!; // the waiter tablet's figures (lib/data/staff.ts uses the same helper)
+  expect(shares).toHaveLength(2);
+  for (const [i, amount] of shares.entries()) {
+    await expect(bill(one).locator("li", { hasText: `Payer ${i + 2}` })).toContainText(formatNaira(amount), { timeout: 20_000 });
+  }
+  await expect(bill(one).locator("li", { hasText: "Payer 3" })).toBeVisible();
+  await expect(bill(one).getByText("Payer 1", { exact: true })).toHaveCount(0);
+});
+
 test("T-08 after the POS payments the guest sees All paid and the receipt", async () => {
-  const amounts = splitEqually(await tabBalance(tabId), 3);
-  for (const [i, amount] of amounts.entries()) await payOnPos(tabId, amount, `E2E-POS-${i + 1}`);
+  const amounts = remainingShares(await tabBalance(tabId), 3, 1)!;
+  for (const [i, amount] of amounts.entries()) await payOnPos(tabId, amount, `E2E-POS-${i + 2}`);
   await expect(one.getByText(/All paid/)).toBeVisible({ timeout: 20_000 });
   await expect(one.getByText("E2E-POS-1")).toBeVisible();
   await expect(one.getByRole("button", { name: "Start a new order" })).toBeVisible();

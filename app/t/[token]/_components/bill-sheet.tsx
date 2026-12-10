@@ -49,7 +49,9 @@ export function BillSheet({ token, tableNumber, tab, onHelp, onChanged, onOrderM
   const settled = tab.status === "closed" || (tab.balanceKobo <= 0 && tab.paidKobo > 0);
   const count = mode === "split" ? payers : 1;
   const amounts = tab.balanceKobo > 0 ? splitEqually(tab.balanceKobo, count) : [];
-  const requestedAmounts = tab.balanceKobo > 0 ? splitEqually(tab.balanceKobo, tab.splitCount ?? 1) : [];
+  // The same shares the waiter's tablet shows: what's left, among the payers who haven't paid yet.
+  const requestedAmounts = tab.splitAmounts ?? [];
+  const firstPayer = (tab.splitCount ?? 1) - requestedAmounts.length + 1;
 
   const run = (fn: () => Promise<{ ok: boolean; message?: string }>, after?: () => void) => {
     setError(null);
@@ -96,7 +98,7 @@ export function BillSheet({ token, tableNumber, tab, onHelp, onChanged, onOrderM
             <ul className="tnum mt-1.5 space-y-0.5 text-sm">
               {requestedAmounts.map((a, i) => (
                 <li key={i} className="flex justify-between">
-                  <span className="text-muted">Payer {i + 1}</span>
+                  <span className="text-muted">Payer {firstPayer + i}</span>
                   <span>{formatNaira(a)}</span>
                 </li>
               ))}

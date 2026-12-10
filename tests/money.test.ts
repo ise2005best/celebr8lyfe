@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatNaira, kioskServiceCharge, paystackFee, percentOf, splitEqually, tableCharges } from "@/lib/money";
+import { formatNaira, kioskServiceCharge, paystackFee, percentOf, remainingShares, splitEqually, tableCharges } from "@/lib/money";
 
 describe("formatNaira", () => {
   it("formats kobo as naira with grouping", () => {
@@ -57,6 +57,26 @@ describe("splitEqually", () => {
       expect(parts).toHaveLength(n);
       expect(parts.reduce((a, b) => a + b, 0)).toBe(9_999_997);
     }
+  });
+});
+
+describe("remainingShares", () => {
+  it("shares what's left among the payers who haven't paid", () => {
+    // ₦15,000 split 3 ways; payer 1 pays ₦5,000: the other two owe ₦5,000 each, not a third of ₦10,000 each.
+    expect(remainingShares(1_500_000, 3, 0)).toEqual([500_000, 500_000, 500_000]);
+    expect(remainingShares(1_000_000, 3, 1)).toEqual([500_000, 500_000]);
+    expect(remainingShares(500_000, 3, 2)).toEqual([500_000]);
+  });
+  it("keeps the remainder on the last payer", () => {
+    expect(remainingShares(1_000_001, 3, 1)).toEqual([500_000, 500_001]);
+  });
+  it("is null when the bill isn't split or is paid", () => {
+    expect(remainingShares(1_000_000, null, 0)).toBeNull();
+    expect(remainingShares(1_000_000, 1, 0)).toBeNull();
+    expect(remainingShares(0, 3, 3)).toBeNull();
+  });
+  it("still asks for the balance if more payers paid than the split expected", () => {
+    expect(remainingShares(200_000, 2, 3)).toEqual([200_000]);
   });
 });
 

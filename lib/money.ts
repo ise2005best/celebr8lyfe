@@ -48,6 +48,15 @@ export function splitEqually(balanceKobo: number, payers: number): number[] {
   return Array.from({ length: payers }, (_, i) => (i === payers - 1 ? balanceKobo - share * (payers - 1) : share));
 }
 
+/**
+ * A split bill as it stands now: what's left, shared equally among the payers who haven't paid yet. The guest's bill
+ * and the waiter tablet both use this, so they always show the same amounts. Null when the bill isn't split.
+ */
+export function remainingShares(balanceKobo: number, splitCount: number | null, paymentsMade: number): number[] | null {
+  if (!splitCount || splitCount < 2 || balanceKobo <= 0) return null;
+  return splitEqually(balanceKobo, Math.max(1, splitCount - paymentsMade));
+}
+
 /** Table bill rates (basis points of the subtotal). Each tab stores its own copy when it opens; these are the defaults. */
 export const TABLE_SERVICE_FEE_BPS = 1000; // 10%
 export const TABLE_CONSUMPTION_TAX_BPS = 500; // 5% Lagos consumption tax
