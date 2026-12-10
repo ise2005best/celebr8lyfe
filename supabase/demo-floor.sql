@@ -95,9 +95,9 @@ begin
   -- Kiosk: paid by scan, drinks ready for pickup at the bar.
   r := public.place_order(jsonb_build_object('channel', 'kiosk', 'guest_id', g_zainab, 'seat', 'bar', 'lines', jsonb_build_array(
     jsonb_build_object('menu_item_id', (select id from public.menu_items where name = 'Guinness Martini'), 'quantity', 2))));
-  perform public.create_kiosk_payment((r ->> 'order_id')::uuid, 48800, 'SAMPLE-' || (r ->> 'order_number'), null, null, null, null, null);
+  perform public.create_kiosk_payment((r ->> 'order_id')::uuid, 58900, 'SAMPLE-' || (r ->> 'order_number'), null, null, null, null, null);
   perform public.confirm_paystack_payment('SAMPLE-' || (r ->> 'order_number'), 'sample-evt-' || (r ->> 'order_id'), 'sample', '{}',
-                                          (r ->> 'total_kobo')::bigint + 48800, 'card');
+                                          (r ->> 'total_kobo')::bigint + 58900, 'card');
   update public.orders set created_at = now() - interval '7 minutes' where id = (r ->> 'order_id')::uuid;
   update public.order_lines set created_at = now() - interval '7 minutes' where order_id = (r ->> 'order_id')::uuid;
   perform public.set_line_status(bar, array(select id from public.order_lines where order_id = (r ->> 'order_id')::uuid), 'ready');
@@ -112,9 +112,9 @@ begin
   r := public.place_order(jsonb_build_object('channel', 'kiosk', 'guest_id', g_seyi, 'seat', '2', 'lines', jsonb_build_array(
     jsonb_build_object('menu_item_id', (select id from public.menu_items where name = 'Smoky Party Jollof & Chicken'), 'quantity', 1),
     jsonb_build_object('menu_item_id', (select id from public.menu_items where name = 'Fresh Pineapple Juice'), 'quantity', 1))));
-  perform public.create_kiosk_payment((r ->> 'order_id')::uuid, 31900, 'SAMPLE-' || (r ->> 'order_number'), null, null, null, null, null);
+  perform public.create_kiosk_payment((r ->> 'order_id')::uuid, 39100, 'SAMPLE-' || (r ->> 'order_number'), null, null, null, null, null);
   perform public.confirm_paystack_payment('SAMPLE-' || (r ->> 'order_number'), 'sample-evt-' || (r ->> 'order_id'), 'sample', '{}',
-                                          (r ->> 'total_kobo')::bigint + 31900, 'transfer');
+                                          (r ->> 'total_kobo')::bigint + 39100, 'transfer');
   update public.orders set created_at = now() - interval '4 minutes' where id = (r ->> 'order_id')::uuid;
   update public.order_lines set created_at = now() - interval '4 minutes' where order_id = (r ->> 'order_id')::uuid;
 end $$;
