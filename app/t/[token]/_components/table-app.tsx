@@ -64,7 +64,9 @@ export function TableApp({ token, table, menu, tab }: Props) {
   };
 
   const send = () => {
-    if (!openTab) {
+    // A guest who has joined before (even if their last tab just closed) goes straight to the server, which finds
+    // their open tab; the screen may not have refreshed yet after "Start a new order". Only a new guest joins first.
+    if (!tab) {
       setOverlay({ kind: "join", then: "send" });
       return;
     }
@@ -76,6 +78,10 @@ export function TableApp({ token, table, menu, tab }: Props) {
     startSend(async () => {
       const res = await sendTableOrder({ token, lines: cartToOrderLines(cart.lines) });
       if (!res.ok) {
+        if (res.code === "guest_not_on_tab") {
+          setOverlay({ kind: "join", then: "send" });
+          return;
+        }
         setSendError(res.message);
         setOverlay({ kind: "cart" });
         return;
