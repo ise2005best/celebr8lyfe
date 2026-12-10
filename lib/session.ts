@@ -8,7 +8,6 @@ import type { StaffRole } from "@/lib/types";
 // Signed, HttpOnly cookies identify who is acting. The server checks them in every action before using the
 // secret-key database client. Guests never get a password: their phone number is their identity.
 
-const STAFF_COOKIE = "c8_staff";
 const GUEST_COOKIE = "c8_guest";
 const DEVICE_COOKIE = "c8_device";
 
@@ -38,32 +37,36 @@ const cookieBase = { httpOnly: true, sameSite: "lax" as const, secure: process.e
 // ── Staff ──────────────────────────────────────────────────────────────────
 export type StaffSession = { staffId: string; name: string; role: StaffRole; exp: number };
 
+/** Each staff screen keeps its own sign-in, so a waiter signing in on one browser never signs out the bar screen. */
+export type StaffScreen = "waiter" | "bar" | "kitchen";
+const staffCookie = (screen: StaffScreen) => `c8_staff_${screen}`;
+
 const HOURS = 60 * 60 * 1000;
 /** Waiter tablets are shared, so their sessions are a shift long. Station screens stay signed in. */
 const STAFF_TTL: Record<StaffRole, number> = { waiter: 12 * HOURS, manager: 12 * HOURS, bar: 30 * 24 * HOURS, kitchen: 30 * 24 * HOURS };
 
-export async function setStaffSession(staff: { id: string; name: string; role: StaffRole }) {
+export async function setStaffSession(staff: { id: string; name: string; role: StaffRole }, screen: StaffScreen) {
   const ttl = STAFF_TTL[staff.role];
   const session: StaffSession = { staffId: staff.id, name: staff.name, role: staff.role, exp: Date.now() + ttl };
-  (await cookies()).set(STAFF_COOKIE, sign(session), { ...cookieBase, maxAge: ttl / 1000 });
+  (await cookies()).set(staffCookie(screen), sign(session), { ...cookieBase, maxAge: ttl / 1000 });
 }
 
-export async function getStaffSession(): Promise<StaffSession | null> {
+export async function getStaffSession(screen: StaffScreen): Promise<StaffSession | null> {
   await connection(); // the expiry check reads the clock, so this runs per request, never at prerender
-  return verify<StaffSession>((await cookies()).get(STAFF_COOKIE)?.value);
+  return verify<StaffSession>((await cookies()).get(staffCookie(screen))?.value);
 }
 
-export async function clearStaffSession() {
-  (await cookies()).delete(STAFF_COOKIE);
+export async function clearStaffSession(screen: StaffScreen) {
+  (await cookies()).delete(staffCookie(screen));
 }
 
 export class AuthError extends Error {
   code = "not_signed_in";
 }
 
-/** Throws unless a staff member with one of the roles is signed in. */
-export async function requireStaff(roles: StaffRole[]): Promise<StaffSession> {
-  const session = await getStaffSession();
+/** Throws unless a staff member with one of the roles is signed in on that screen. */
+export async function requireStaff(roles: StaffRole[], screen: StaffScreen): Promise<StaffSession> {
+  const session = await getStaffSession(screen);
   if (!session || !roles.includes(session.role)) throw new AuthError("Please sign in again.");
   return session;
 }

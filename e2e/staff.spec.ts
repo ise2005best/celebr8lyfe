@@ -62,6 +62,19 @@ test("Staff sign in with a PIN; a wrong PIN is refused", async () => {
   await expect(kitchen.getByRole("heading", { name: "Kitchen" })).toBeVisible();
 });
 
+test("Each staff screen keeps its own sign-in: the bar signing in on the waiter's browser doesn't sign the waiter out", async () => {
+  const other = await waiter.context().newPage();
+  await signIn(other, "/station/bar", "Femi", "3333");
+  await expect(other.getByRole("heading", { name: "Bar" })).toBeVisible();
+  await waiter.reload();
+  await expect(waiter.getByRole("heading", { name: "Alerts" })).toBeVisible();
+  await other.getByRole("button", { name: "Sign out" }).click();
+  await expect(other.getByText("Femi")).toBeVisible(); // back on the sign-in list
+  await waiter.reload();
+  await expect(waiter.getByRole("heading", { name: "Alerts" })).toBeVisible(); // signing out the bar leaves the waiter in
+  await other.close();
+});
+
 test("W-01 the floor shows tables by status; Chioma's table 12 is free", async () => {
   const tile = waiter.getByRole("button", { name: `Table ${TABLE}, Free` });
   await expect(tile).toBeVisible();

@@ -73,7 +73,7 @@ export function WaiterApp({ me, view, menu }: { me: Me; view: WaiterView; menu: 
           <span className="text-sm text-muted">
             {me.name} · {me.role === "manager" ? "Manager" : "Waiter"}
           </span>
-          <button type="button" onClick={() => staffSignOut().then(() => location.reload())} className="min-h-11 rounded-lg bg-raised px-4 text-sm font-medium">
+          <button type="button" onClick={() => staffSignOut("waiter").then(() => location.reload())} className="min-h-11 rounded-lg bg-raised px-4 text-sm font-medium">
             Sign out
           </button>
         </div>
@@ -96,7 +96,7 @@ export function WaiterApp({ me, view, menu }: { me: Me; view: WaiterView; menu: 
       </div>
 
       {selected && panel && <TablePanel key={`${selected.id}-${panel.mode ?? ""}-${panel.tabId ?? ""}`} table={selected} intent={panel} menu={menu} onClose={() => setPanel(null)} />}
-      {kioskOrder && <KioskPayDialog order={kioskOrder} onClose={() => setKioskPay(null)} />}
+      {kioskOrder && <KioskPayDialog order={kioskOrder} screen="waiter" onClose={() => setKioskPay(null)} />}
       {voidRow && voidDecision && <VoidDecisionDialog me={me} row={voidRow} approve={voidDecision.approve} onClose={() => setVoidDecision(null)} />}
     </div>
   );

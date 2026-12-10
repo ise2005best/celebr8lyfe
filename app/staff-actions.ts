@@ -29,11 +29,11 @@ export async function staffSignIn(input: z.input<typeof signInSchema>) {
     if (error) throw new Error(error.message);
     if (!staff?.active || !SCREEN_ROLES[screen].includes(staff.role)) fail("staff_not_allowed");
     if (!(await rpc<boolean>("verify_staff_pin", { p_staff_id: staffId, p_pin: pin }))) fail("wrong_pin");
-    await setStaffSession({ id: staff.id, name: staff.name, role: staff.role });
+    await setStaffSession({ id: staff.id, name: staff.name, role: staff.role }, screen);
     return null;
   });
 }
 
-export async function staffSignOut() {
-  await clearStaffSession();
+export async function staffSignOut(screen: "waiter" | "bar" | "kitchen") {
+  await clearStaffSession(z.enum(["waiter", "bar", "kitchen"]).parse(screen));
 }

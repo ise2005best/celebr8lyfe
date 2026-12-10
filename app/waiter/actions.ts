@@ -12,7 +12,7 @@ function fail(code: string): never {
   throw Object.assign(new Error(code), { code });
 }
 
-const waiter = () => requireStaff(["waiter", "manager"]);
+const waiter = () => requireStaff(["waiter", "manager"], "waiter");
 const id = z.uuid();
 const method = z.enum(["card", "transfer", "ussd"]);
 const reference = z.string().trim().min(1).max(60);
@@ -107,10 +107,11 @@ export async function takeTabPayment(input: { tabId: string; amountKobo: number;
 }
 
 /** W-07: a pay-at-the-bar kiosk order paid on the POS. The amount is the order total, read by the server. */
-export async function markKioskPaid(input: { orderId: string; reference: string; method: "card" | "transfer" | "ussd" }) {
+export async function markKioskPaid(input: { orderId: string; reference: string; method: "card" | "transfer" | "ussd"; screen: "waiter" | "bar" }) {
   return attempt(async () => {
-    const me = await requireStaff(["waiter", "bar", "manager"]);
-    const p = parse(z.object({ orderId: id, reference, method }), input);
+    const p = parse(z.object({ orderId: id, reference, method, screen: z.enum(["waiter", "bar"]) }), input);
+    const me = await requireStaff(["waiter", "bar", "manager"], p.screen);
+
     const total = await rpc<number>("order_total", { p_order_id: p.orderId });
     await rpc("confirm_pos_payment", {
       p_staff_id: me.staffId,

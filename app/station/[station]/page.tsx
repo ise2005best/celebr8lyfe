@@ -27,7 +27,7 @@ async function StationLoader({ params }: { params: Promise<{ station: string }> 
   if (raw !== "bar" && raw !== "kitchen") notFound();
   const station: Station = raw;
 
-  const session = await getStaffSession();
+  const session = await getStaffSession(station);
   if (!session || (session.role !== station && session.role !== "manager")) {
     return <StaffSignIn screen={station} title={`${NAMES[station]} screen`} staff={await getStaffFor([station, "manager"])} />;
   }

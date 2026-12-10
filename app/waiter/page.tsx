@@ -20,7 +20,7 @@ export default function WaiterPage() {
 }
 
 async function WaiterLoader() {
-  const session = await getStaffSession();
+  const session = await getStaffSession("waiter");
   if (!session || (session.role !== "waiter" && session.role !== "manager")) {
     return <StaffSignIn screen="waiter" title="Waiter tablet" staff={await getStaffFor(["waiter", "manager"])} />;
   }

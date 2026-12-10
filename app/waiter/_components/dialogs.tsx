@@ -131,7 +131,7 @@ export function PayDialog({ tab, tableNumber, onClose }: { tab: FloorTab; tableN
 }
 
 /** W-07: a pay-at-the-bar kiosk order, paid in full on the POS. */
-export function KioskPayDialog({ order, onClose }: { order: UnpaidKioskOrder; onClose: () => void }) {
+export function KioskPayDialog({ order, screen, onClose }: { order: UnpaidKioskOrder; screen: "waiter" | "bar"; onClose: () => void }) {
   const { run, pending, error } = useRun();
   const [method, setMethod] = useState<Method>("card");
   const [reference, setReference] = useState("");
@@ -150,7 +150,7 @@ export function KioskPayDialog({ order, onClose }: { order: UnpaidKioskOrder; on
         <Button variant="secondary" size="lg" onClick={onClose}>
           Cancel
         </Button>
-        <Button size="lg" block disabled={pending || !reference.trim()} onClick={() => run(() => markKioskPaid({ orderId: order.orderId, reference, method }), onClose)}>
+        <Button size="lg" block disabled={pending || !reference.trim()} onClick={() => run(() => markKioskPaid({ orderId: order.orderId, reference, method, screen }), onClose)}>
           {pending ? "Saving…" : `Paid · ${formatNaira(order.totalKobo)}`}
         </Button>
       </div>

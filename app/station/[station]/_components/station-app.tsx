@@ -42,7 +42,7 @@ export function StationApp({ station, name, staffName, view }: { station: Statio
         </span>
         <div className="ml-auto flex items-center gap-3">
           <span className="text-sm text-muted">{staffName}</span>
-          <button type="button" onClick={() => staffSignOut().then(() => location.reload())} className="min-h-11 rounded-lg bg-raised px-4 text-sm font-medium">
+          <button type="button" onClick={() => staffSignOut(station).then(() => location.reload())} className="min-h-11 rounded-lg bg-raised px-4 text-sm font-medium">
             Sign out
           </button>
         </div>
@@ -62,7 +62,7 @@ export function StationApp({ station, name, staffName, view }: { station: Statio
                     {p.guestName ?? "Guest"} · {p.lines.reduce((s, l) => s + l.quantity, 0)} items
                   </div>
                 </div>
-                <Button variant="ok" disabled={pending} onClick={() => run(() => setLines({ lineIds: p.lines.map((l) => l.id), status: "collected" }))}>
+                <Button variant="ok" disabled={pending} onClick={() => run(() => setLines({ station, lineIds: p.lines.map((l) => l.id), status: "collected" }))}>
                   Collected
                 </Button>
               </div>
@@ -85,8 +85,8 @@ export function StationApp({ station, name, staffName, view }: { station: Statio
                 ticket={t}
                 now={now}
                 busy={pending}
-                onStart={() => run(() => setLines({ lineIds: t.lines.filter((l) => l.status === "sent").map((l) => l.id), status: "preparing" }))}
-                onReady={() => run(() => setLines({ lineIds: t.lines.filter((l) => l.status === "sent" || l.status === "preparing").map((l) => l.id), status: "ready" }))}
+                onStart={() => run(() => setLines({ station, lineIds: t.lines.filter((l) => l.status === "sent").map((l) => l.id), status: "preparing" }))}
+                onReady={() => run(() => setLines({ station, lineIds: t.lines.filter((l) => l.status === "sent" || l.status === "preparing").map((l) => l.id), status: "ready" }))}
                 onPaid={() => setPaying(t)}
               />
             ))}
@@ -96,6 +96,7 @@ export function StationApp({ station, name, staffName, view }: { station: Statio
 
       {paying && paying.unpaidKobo !== null && (
         <KioskPayDialog
+          screen="bar"
           order={{ orderId: paying.orderId, number: paying.number, seat: paying.source.includes("Table") ? paying.source.replace(/.*Table /, "") : "bar", guestName: paying.guestName, totalKobo: paying.unpaidKobo, createdAt: paying.sentAt }}
           onClose={() => setPaying(null)}
         />
