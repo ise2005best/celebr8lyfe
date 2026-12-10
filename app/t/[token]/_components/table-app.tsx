@@ -182,7 +182,7 @@ export function TableApp({ token, table, menu, tab }: Props) {
             aria-label={tab.type === "shared" ? "Open the table's live bill" : "Open your live bill"}
           >
             <span className={cn("text-sm leading-tight", openTab?.billRequested ? "text-black/70" : "text-muted")}>{tab.status === "closed" ? "Receipt" : openTab?.billRequested ? "Paying" : tab.type === "shared" ? "Table's bill" : "Your bill"}</span>
-            <span className={cn("tnum text-[1.375rem] font-semibold leading-tight", !openTab?.billRequested && "text-gold")}>{formatNaira(tab.status === "closed" ? tab.paidKobo : Math.max(0, tab.balanceKobo))}</span>
+            <span className={cn("tnum text-[20px] font-semibold leading-tight", !openTab?.billRequested && "text-gold")}>{formatNaira(tab.status === "closed" ? tab.paidKobo : Math.max(0, tab.balanceKobo))}</span>
           </button>
         )}
         {showCartBar && (
