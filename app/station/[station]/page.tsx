@@ -7,9 +7,18 @@ import { getStaffSession } from "@/lib/session";
 import type { Station } from "@/lib/types";
 import { StationApp } from "./_components/station-app";
 
-export const metadata: Metadata = { title: "Station" };
-
 const NAMES: Record<Station, string> = { bar: "Bar", kitchen: "Kitchen" };
+
+export function generateStaticParams() {
+  return [{ station: "bar" }, { station: "kitchen" }];
+}
+
+// Each station installs as its own home-screen app that opens on its own screen.
+export async function generateMetadata({ params }: PageProps<"/station/[station]">): Promise<Metadata> {
+  const { station } = await params;
+  if (station !== "bar" && station !== "kitchen") return { title: "Station" };
+  return { title: NAMES[station], manifest: `/manifests/${station}.webmanifest`, appleWebApp: { capable: true, statusBarStyle: "black-translucent", title: NAMES[station] } };
+}
 
 /** B-01…B-03: the bar or kitchen screen (iPad, mainly landscape). Stays signed in for 30 days. */
 export default function StationPage({ params }: PageProps<"/station/[station]">) {

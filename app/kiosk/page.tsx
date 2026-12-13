@@ -6,7 +6,7 @@ import { getMenu } from "@/lib/data/menu";
 import { env } from "@/lib/env";
 import { KioskApp } from "./_components/kiosk-app";
 
-export const metadata: Metadata = { title: "Order here" };
+export const metadata: Metadata = { title: "Order here", manifest: "/manifests/kiosk.webmanifest", appleWebApp: { capable: true, statusBarStyle: "black-translucent", title: "Kiosk" } };
 
 export default function KioskPage() {
   return (

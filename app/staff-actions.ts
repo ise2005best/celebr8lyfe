@@ -1,6 +1,7 @@
 "use server";
 
 import { z } from "zod";
+import { requireLoungeDevice } from "@/lib/device";
 import { attempt } from "@/lib/errors";
 import { clearStaffSession, setStaffSession } from "@/lib/session";
 import { db, rpc } from "@/lib/supabase/server";
@@ -25,6 +26,8 @@ export async function staffSignIn(input: z.input<typeof signInSchema>) {
     const parsed = signInSchema.safeParse(input);
     if (!parsed.success) fail("wrong_pin");
     const { staffId, pin, screen } = parsed.data;
+    // Staff sign in only on the lounge's own devices (proxy.ts checks the screens too).
+    await requireLoungeDevice();
     const { data: staff, error } = await db().from("staff").select("id, name, role, active").eq("id", staffId).maybeSingle();
     if (error) throw new Error(error.message);
     if (!staff?.active || !SCREEN_ROLES[screen].includes(staff.role)) fail("staff_not_allowed");

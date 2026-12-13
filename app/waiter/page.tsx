@@ -6,7 +6,7 @@ import { getStaffFor, getWaiterView } from "@/lib/data/staff";
 import { getStaffSession } from "@/lib/session";
 import { WaiterApp } from "./_components/waiter-app";
 
-export const metadata: Metadata = { title: "Waiter" };
+export const metadata: Metadata = { title: "Waiter", manifest: "/manifests/waiter.webmanifest", appleWebApp: { capable: true, statusBarStyle: "black-translucent", title: "Waiter" } };
 
 /** W-01…W-08: the waiter tablet (iPad Pro, either orientation). Staff sign in with a PIN; a shift lasts 12 hours. */
 export default function WaiterPage() {
