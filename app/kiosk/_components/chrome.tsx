@@ -1,21 +1,26 @@
 "use client";
 
+import { Wordmark } from "@/components/ui/wordmark";
 import { formatNaira } from "@/lib/money";
 
-export function KioskHeader({ title, onBack, onStartOver }: { title: string; onBack: () => void; onStartOver?: () => void }) {
+/** Back on the left, the wordmark beside it (tap: kiosk home, cart kept), the screen's title in the middle. */
+export function KioskHeader({ title, onBack, onHome, onStartOver }: { title: string; onBack: () => void; onHome: () => void; onStartOver?: () => void }) {
   return (
-    <header className="flex shrink-0 items-center gap-4 border-b border-line px-6 py-4">
-      <button type="button" onClick={onBack} className="flex h-14 items-center rounded-xl bg-raised px-6 text-lg font-medium active:opacity-75">
-        Back
-      </button>
-      <h1 className="flex-1 truncate text-center text-2xl font-semibold tracking-tight">{title}</h1>
-      {onStartOver ? (
-        <button type="button" onClick={onStartOver} className="h-14 rounded-xl px-5 text-lg text-muted active:opacity-75">
-          Start over
+    <header className="grid shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-4 border-b border-line px-6 py-4">
+      <div className="flex items-center gap-5">
+        <button type="button" onClick={onBack} className="flex h-14 items-center rounded-xl bg-raised px-6 text-lg font-medium active:opacity-75">
+          Back
         </button>
-      ) : (
-        <span className="w-[8.5rem]" />
-      )}
+        <Wordmark onClick={onHome} className="min-h-14 text-xl" />
+      </div>
+      <h1 className="truncate text-center text-2xl font-semibold tracking-tight">{title}</h1>
+      <div className="flex justify-end">
+        {onStartOver && (
+          <button type="button" onClick={onStartOver} className="h-14 rounded-xl px-5 text-lg text-muted active:opacity-75">
+            Start over
+          </button>
+        )}
+      </div>
     </header>
   );
 }

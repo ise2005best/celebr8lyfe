@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { ConnectionBanner } from "@/components/ui/connection-banner";
+import { Wordmark } from "@/components/ui/wordmark";
 import { PushBanner, stopPushForThisTablet } from "@/components/staff/push-banner";
 import { SoundBanner } from "@/components/staff/sound-banner";
 import { useChimeOnNew } from "@/components/staff/use-alert-sound";
@@ -52,9 +53,16 @@ export function WaiterApp({ me, view, menu }: { me: Me; view: WaiterView; menu: 
       <SoundBanner what="alerts" />
       <PushBanner />
       <header className="flex items-center gap-4 border-b border-line px-5 py-3">
-        <div className="text-lg font-semibold tracking-tight">
-          Celebr8<span className="text-gold">Lyfe</span>
-        </div>
+        <Wordmark
+          className="text-lg"
+          onClick={() => {
+            // Back to the floor: close whatever is open.
+            setPanel(null);
+            setKioskPay(null);
+            setVoidDecision(null);
+            window.scrollTo({ top: 0, behavior: "smooth" });
+          }}
+        />
         <div className="flex rounded-xl bg-raised p-1" role="group" aria-label="Which tables">
           {hasMine && (
             <button

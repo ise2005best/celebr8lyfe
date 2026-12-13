@@ -2,6 +2,7 @@
 
 import { RowButton } from "@/components/ui/button";
 import { Photo } from "@/components/ui/photo";
+import { Wordmark } from "@/components/ui/wordmark";
 import { formatNaira } from "@/lib/money";
 import type { Featured } from "@/lib/types";
 
@@ -26,9 +27,7 @@ export function Home({ tableNumber, guestName, featured, onMenu, onBuild, onBook
   return (
     <div className="flex flex-col gap-6 px-5 pb-36 pt-5">
       <header className="flex items-center justify-between">
-        <span className="text-lg font-bold tracking-tight">
-          Celebr8<span className="text-gold">Lyfe</span>
-        </span>
+        <Wordmark onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })} className="text-lg" />
         <span className="tnum rounded-lg bg-raised px-3 py-1.5 text-sm font-medium">Table {tableNumber}</span>
       </header>
 

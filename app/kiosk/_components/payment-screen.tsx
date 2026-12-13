@@ -159,7 +159,7 @@ export function PaymentScreen({ order, simulator, onDone, onCancelled }: Props) 
       {simulator && <Simulator reference={payment.reference} onPaid={refresh} />}
 
       <div className="mt-auto grid grid-cols-2 gap-4">
-        <Button variant="secondary" size="xl" onClick={payAtBar} disabled={busy}>
+        <Button variant="tint" size="xl" onClick={payAtBar} disabled={busy}>
           Pay at the bar instead
         </Button>
         <Button variant="ghost" size="xl" onClick={cancel} disabled={busy}>

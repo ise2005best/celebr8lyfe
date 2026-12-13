@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ConnectionBanner } from "@/components/ui/connection-banner";
+import { Wordmark } from "@/components/ui/wordmark";
 import { IconCheck } from "@/components/ui/icons";
 import { timer } from "@/components/staff/format";
 import { SoundBanner } from "@/components/staff/sound-banner";
@@ -38,6 +39,13 @@ export function StationApp({ station, name, staffName, view }: { station: Statio
       <ConnectionBanner online={online} />
       <SoundBanner what="new orders" />
       <header className="flex items-center gap-5 border-b border-line px-6 py-3">
+        <Wordmark
+          className="text-lg"
+          onClick={() => {
+            setPaying(null);
+            window.scrollTo({ top: 0, behavior: "smooth" });
+          }}
+        />
         <h1 className="text-2xl font-semibold tracking-tight">{name}</h1>
         <span className="tnum text-muted">
           {view.tickets.length} open {view.tickets.length === 1 ? "ticket" : "tickets"}

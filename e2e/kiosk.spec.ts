@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { formatNaira, kioskServiceCharge } from "../lib/money";
 import { finishTestKioskOrders, markTestGuestsSample } from "./db";
+import { fillKioskName } from "./kiosk-helpers";
 
 // Kiosk (K-01…K-13). Tests tagged @both-sizes also run at 1440×2560; the rest at 1080×1920.
 // Payments use the built-in simulator (Paystack test keys aren't set yet).
@@ -15,8 +16,7 @@ async function checkout(page: Page, name: string, digits: string, seat: "At the 
   await page.getByRole("button", { name: /Review order/ }).click();
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   await typePhone(page, digits);
-  const nameBox = page.getByPlaceholder("First name or nickname");
-  await nameBox.fill(name);
+  await fillKioskName(page, name);
   await page.getByRole("button", { name: seat, exact: true }).click();
 }
 
@@ -42,7 +42,7 @@ test("K-11 Book an Experience and Store Services show Coming soon", async ({ pag
   await page.goto("/kiosk");
   await page.getByRole("button", { name: /Book an Experience/ }).click();
   await expect(page.getByText("Coming soon").first()).toBeVisible();
-  await page.getByRole("button", { name: "Back" }).first().click();
+  await page.getByRole("button", { name: "Back", exact: true }).first().click();
   await page.getByRole("button", { name: /Store Services/ }).click();
   await expect(page.getByRole("heading", { name: "Store Services" })).toBeVisible();
 });
@@ -105,7 +105,9 @@ test("K-04 returning guest: phone number fills in the name", async ({ page }) =>
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   await typePhone(page, TESTER.digits);
   await expect(page.getByText(/Welcome back/)).toBeVisible();
-  await expect(page.getByPlaceholder("First name or nickname")).toHaveValue(TESTER.name);
+  // The name step is already answered, so the guest goes straight to choosing a seat.
+  await expect(page.getByRole("button", { name: `Your name: ${TESTER.name}. Change` })).toBeVisible();
+  await expect(page.getByPlaceholder("First name or nickname")).toHaveCount(0);
 });
 
 test("K-05 transfer payment marks the order paid", async ({ page }) => {
@@ -124,7 +126,7 @@ test("K-08 pay at the bar: no service charge, sent to the bar as unpaid", async 
   await page.getByRole("button", { name: /Order Now/ }).click();
   await page.getByRole("button", { name: "Add Guinness Martini" }).click();
   await checkout(page, TESTER.name, TESTER.digits, "At the bar");
-  await page.getByRole("button", { name: /Pay at the bar instead/ }).click();
+  await page.getByRole("button", { name: "Pay at the bar", exact: true }).click();
   await expect(page.getByText("Your order number")).toBeVisible();
   await expect(page.getByText(/Pay ₦16,000 at the bar/)).toBeVisible();
   await expect(page.getByText("To pay at the bar")).toBeVisible();

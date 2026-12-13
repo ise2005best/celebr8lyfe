@@ -80,6 +80,7 @@ export function KioskApp({ menu, tables, simulator }: Props) {
         <KioskHeader
           title={titles[screen.name]}
           onBack={() => go(screen.name === "checkout" ? { name: "cart" } : screen.name === "cart" ? { name: "menu" } : { name: "home" })}
+          onHome={() => go({ name: "home" })}
           onStartOver={cart.count > 0 ? reset : undefined}
         />
       )}

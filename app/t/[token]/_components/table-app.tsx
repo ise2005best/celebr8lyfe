@@ -19,6 +19,7 @@ import { CartSheet } from "./cart-sheet";
 import { Home } from "./home";
 import { JoinSheet } from "./join-sheet";
 import { MenuView } from "./menu";
+import { Wordmark } from "@/components/ui/wordmark";
 import { BackButton } from "./back-button";
 
 type Screen = "home" | "menu" | "builder" | "vip" | "book";
@@ -146,9 +147,9 @@ export function TableApp({ token, table, menu, tab }: Props) {
           helpPending={Boolean(openTab?.helpPending)}
         />
       )}
-      {screen === "menu" && <MenuView menu={menu} onBack={() => go("home")} onOpen={(item) => setOverlay({ kind: "item", item })} onAdd={(item) => quickAdd(item)} onBuild={() => go("builder")} />}
+      {screen === "menu" && <MenuView menu={menu} onBack={() => go("home")} onHome={() => go("home")} onOpen={(item) => setOverlay({ kind: "item", item })} onAdd={(item) => quickAdd(item)} onBuild={() => go("builder")} />}
       {screen === "builder" && (
-        <Page title="Create Your Drink" onBack={() => go("home")}>
+        <Page title="Create Your Drink" onBack={() => go("home")} onHome={() => go("home")}>
           <p className="mb-5 text-muted">Pick a base, add flavours and extras. Watch your glass fill up.</p>
           <DrinkBuilder
             options={menu.drinkOptions}
@@ -161,7 +162,7 @@ export function TableApp({ token, table, menu, tab }: Props) {
         </Page>
       )}
       {screen === "vip" && (
-        <Page title="VIP Membership" onBack={() => go("home")}>
+        <Page title="VIP Membership" onBack={() => go("home")} onHome={() => go("home")}>
           <p className="mb-2 text-muted">Earn points every visit and unlock more of the lounge.</p>
           <div className="-mx-5">
             <Membership size="phone" />
@@ -169,7 +170,7 @@ export function TableApp({ token, table, menu, tab }: Props) {
         </Page>
       )}
       {screen === "book" && (
-        <Page title="Book the Lounge" onBack={() => go("home")}>
+        <Page title="Book the Lounge" onBack={() => go("home")} onHome={() => go("home")}>
           <span className="rounded-lg bg-gold-soft px-2.5 py-1 text-sm font-medium text-gold">Coming soon</span>
           <p className="mt-4 text-muted">Private tastings, birthdays and celebrations, booked from your phone. For now, ask any of our team.</p>
         </Page>
@@ -267,12 +268,13 @@ export function TableApp({ token, table, menu, tab }: Props) {
   );
 }
 
-function Page({ title, onBack, children }: { title: string; onBack: () => void; children: React.ReactNode }) {
+function Page({ title, onBack, onHome, children }: { title: string; onBack: () => void; onHome: () => void; children: React.ReactNode }) {
   return (
     <div className="pb-40">
       <div className="sticky top-0 z-30 flex items-center gap-3 border-b border-line bg-bg/95 px-4 py-3 backdrop-blur">
         <BackButton onClick={onBack} />
         <h1 className="font-display text-[1.7rem] leading-none tracking-[-0.01em]">{title}</h1>
+        <Wordmark onClick={onHome} className="ml-auto text-base" />
       </div>
       <div className="px-5 pt-5">{children}</div>
     </div>

@@ -1,6 +1,7 @@
 import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import { formatNaira, tableCharges } from "../lib/money";
 import { finishTestKioskOrders, hasAlertType, markTestGuestsSample, openSharedTab, resetTable, tabBalance } from "./db";
+import { fillKioskName } from "./kiosk-helpers";
 
 // Waiter tablet (W-01…W-08) and bar and kitchen screens (B-01…B-03), driven together with a guest's phone at
 // table 12 (Chioma's table). Tablets are iPad Pro 11" landscape (1194 × 834).
@@ -264,9 +265,9 @@ test("W-07 a pay-at-the-bar kiosk order shows Unpaid at the bar until it is paid
   await kiosk.getByRole("button", { name: /Review order/ }).click();
   await kiosk.getByRole("button", { name: "Continue", exact: true }).click();
   for (const d of GUEST.digits) await kiosk.getByRole("button", { name: d, exact: true }).click();
-  await kiosk.getByPlaceholder("First name or nickname").fill(GUEST.name);
+  await fillKioskName(kiosk, GUEST.name);
   await kiosk.getByRole("button", { name: "At the bar", exact: true }).click();
-  await kiosk.getByRole("button", { name: /Pay at the bar instead/ }).click();
+  await kiosk.getByRole("button", { name: "Pay at the bar", exact: true }).click();
   const number = (await kiosk.getByText(/^#\d+$/).first().textContent())!.trim();
 
   const t = bar.locator("article", { hasText: number }).filter({ hasText: "Kiosk · at the bar" });

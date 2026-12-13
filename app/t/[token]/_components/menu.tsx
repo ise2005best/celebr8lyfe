@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Photo } from "@/components/ui/photo";
+import { Wordmark } from "@/components/ui/wordmark";
 import { BackButton } from "./back-button";
 import { formatNaira } from "@/lib/money";
 import { cn } from "@/lib/cn";
@@ -10,7 +11,7 @@ import type { Menu, MenuItem } from "@/lib/types";
 type Group = { id: string; name: string; items: MenuItem[] };
 
 /** Table QR menu: sticky section tabs that follow the scroll, items as rows; tap a row for details, Add for one tap. */
-export function MenuView({ menu, onBack, onOpen, onAdd, onBuild }: { menu: Menu; onBack: () => void; onOpen: (item: MenuItem) => void; onAdd: (item: MenuItem) => void; onBuild: () => void }) {
+export function MenuView({ menu, onBack, onHome, onOpen, onAdd, onBuild }: { menu: Menu; onBack: () => void; onHome: () => void; onOpen: (item: MenuItem) => void; onAdd: (item: MenuItem) => void; onBuild: () => void }) {
   const groups: Group[] = [
     ...(menu.bestSellers.length ? [{ id: "best", name: "Best sellers", items: menu.bestSellers }] : []),
     ...menu.sections.filter((s) => s.items.length).map((s) => ({ id: s.id, name: s.name, items: s.items })),
@@ -52,6 +53,7 @@ export function MenuView({ menu, onBack, onOpen, onAdd, onBuild }: { menu: Menu;
         <div className="flex items-center gap-3.5 px-4 pt-3">
           <BackButton onClick={onBack} />
           <h1 className="font-display text-[2.1rem] leading-none tracking-[-0.01em]">Menu</h1>
+          <Wordmark onClick={onHome} className="ml-auto text-base" />
         </div>
         <div ref={tabsRef} className="no-scrollbar flex gap-2 overflow-x-auto px-4 py-3">
           {groups.map((g) => (
