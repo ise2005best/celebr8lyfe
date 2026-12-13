@@ -31,6 +31,19 @@ These were agreed on 8 Dec 2026. Where they differ from `docs/PRD.md` or `docs/A
 - Browsers block sound until the screen is tapped. Staff screens that open already signed in show a gold "Sound is off" bar until someone taps it.
 - Each staff screen (waiter, bar, kitchen) keeps its own sign-in cookie, so signing in or out on one never affects another in the same browser.
 
+## PWA (started 13 Dec)
+
+- The kiosk, waiter, bar and kitchen screens each have their own manifest (`public/manifests/*.webmanifest`, linked from each page's metadata), so each installs as its own app that opens on its own screen. The table QR has none. Icons come from `scripts/make-icons.mjs`: a placeholder "C8" until the client's logo arrives.
+- Taps made offline use Next's `experimental.useOffline`: server actions and navigations wait and resend once the connection is back, while the page stays open. `ConnectionBanner` shows "No connection" from `useOffline()` or the browser's offline flag.
+- Service worker (13 Dec): hand-written `public/sw.js`, not Serwist (Serwist's Turbopack setup wasn't worth the risk the day before the demo; revisit in M2). Registered by `components/pwa/service-worker.tsx` in production builds only. It keeps the last good copy of each screen (network first), `/_next/static` (cache first) and photos (stale while revalidate), with `public/offline.html` as the last resort. RSC and `/api` requests are never cached. Bump `VERSION` in `sw.js` when changing what's cached.
+- Held taps: when a server action fails offline on `/waiter`, `/station/*` or `/t/*`, the worker stores it in IndexedDB. If that screen is still open, Next resends it itself and the worker drops its copy; if the screen was reloaded or closed, the worker resends it when the connection returns. Kiosk taps are never held, so a kiosk order can't reach the bar after the guest has gone. Check with `scripts/check-service-worker.ts` against a production build.
+- Web push (13 Dec): waiter tablets subscribe via `PushBanner` (production, and on iPad only from the Home Screen app). `rpc()` in `lib/supabase/server.ts` calls `sendPendingPushes()` (`lib/push.ts`) in `after()`, which claims unpushed alerts (`alerts.pushed_at`) in one UPDATE and sends each once to the table's waiter, or to every waiter and manager when the alert has no waiter. Keys: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`. Migration `20261213000100`.
+
+## Lounge devices (13 Dec)
+
+- `/kiosk`, `/waiter` and `/station/*` open only on devices set up once at `/setup` with `DEVICE_SETUP_CODE` (a signed 400-day cookie, `c8_lounge`). `proxy.ts` shows any other device a neutral "scan the QR code on your table" page, and refuses POSTs there. Staff sign-in and every kiosk action also check the device (`requireLoungeDevice`), since server actions can be posted to any path. A guest's phone can reach only its own table page.
+- Browser tests run as a lounge device (`e2e/global-setup.ts` writes the cookie). A test that plays a guest's own phone starts without cookies.
+
 ## Devices and layouts
 
 | Screen | Device | Design viewport (CSS px) |
@@ -42,6 +55,8 @@ These were agreed on 8 Dec 2026. Where they differ from `docs/PRD.md` or `docs/A
 
 - The kiosk is a large portrait touchscreen, not the small Android tablet the PRD assumed. Give it its own large-format layout, not a stretched tablet one. Guests stand at arm's length, so keep the main actions in the lower two-thirds of the screen and make tap targets well above 44 px (aim for 72 px or more).
 - The kiosk page also fills a landscape window (laptops, demos): two columns on the home screen, a 3–4 column menu, and centred content elsewhere. The portrait layout is still the main target.
+- The kiosk is being tested on a 13" iPad in portrait (1024 × 1366, from 13 Dec): there it fills the width with ≈19px type, a 3-column menu with Add under each item, and a shorter Cocktail of the Month photo. The `tablet-portrait` variant (portrait, at least 2:3) in `globals.css` drives this; the 9:16 kiosk screens are unchanged.
+- Kiosk checkout (13 Dec) asks one question at a time: phone number on the keypad, then the name on a large on-screen letter keyboard (`components/ui/letter-keyboard.tsx`, so the iPad's own keyboard never opens), then one tap for the seat. A returning guest's name fills in and that step is skipped. Answered steps shrink to a row with Change. "Pay at the bar" is a `tint` button beside the gold "Continue to payment".
 - Test every screen at its sizes above before calling it done.
 
 ## Design direction
@@ -61,6 +76,7 @@ These were agreed on 8 Dec 2026. Where they differ from `docs/PRD.md` or `docs/A
 - **Look and feel:** a calm, product-grade interface, not a marketing page.
   - Type: Geist Sans for everything, with tight tracking on large headings. Use Geist Mono or tabular figures for prices, order numbers and timers. Exception (agreed 10 Dec): page headers on the table QR ("Menu" and the other sub-page titles) use Instrument Serif (`font-display`), slightly larger. Don't spread it to body text or buttons.
   - Back buttons are a left-arrow icon (`IconArrowLeft`), not the word "Back".
+  - The Celebr8Lyfe wordmark in every screen's header is a button back to that screen's start (`components/ui/wordmark.tsx`), agreed 13 Dec: kiosk home (cart kept), table home, the waiter floor (closes any open panel), the top of the bar or kitchen board. Not on the kiosk payment screen.
   - Create Your Drink uses the 2D SVG glass (`components/ordering/glass.tsx`): a glass per base (tall, tumbler for whisky, coupe for tequila), blended colour bands, liquid surface, ice, bubbles. A three.js 3D glass was tried on 10 Dec and the owner preferred the 2D one; don't reintroduce 3D unless asked.
   - Shapes: modest corner radius, generous spacing, clear hierarchy, very little decoration. Photography carries the mood.
   - Buttons (agreed 9 Dec, second round): solid blocks, no outlines, no icons, `rounded-xl` (about 12px), never pills. The main action is filled gold with black text (`primary`), other choices that lead somewhere use the soft gold tint (`tint`), and utility controls (Back, steppers, keypad, seats) are neutral grey blocks (`secondary`). Choice menus are full-width `RowButton`s: large left-aligned label with a short hint below. On the kiosk home the four options stack vertically and share the space left on screen. Icons are only for state (a tick on a chosen option or a paid order), never decoration.

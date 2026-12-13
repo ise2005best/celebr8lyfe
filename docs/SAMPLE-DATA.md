@@ -19,6 +19,37 @@ Sources: `supabase/seed.sql` (people, tables, menu) and `supabase/demo-floor.sql
 
 Locally the app runs at `http://localhost:3000` (`yarn dev`).
 
+### Setting up a lounge device
+
+The kiosk and the staff screens open only on the lounge's own devices. Anywhere else, such as a guest's phone, `/kiosk`, `/waiter` and `/station/...` show "To order, scan the QR code on your table", with no PIN keypad. Set up each kiosk, iPad and laptop once:
+
+1. Open `/setup`.
+2. Type the setup code: `DEVICE_SETUP_CODE` in `.env.local` (and in Vercel's environment variables once deployed). Change it before launch.
+3. The device now lists the screens. It stays set up for about a year, unless its browser data is cleared.
+
+An installed Home Screen app on iPad keeps its own cookies, so open `/setup` inside the installed app if it shows the "scan the QR code" page. The simplest order is: set up in Safari, add the screen to the Home Screen, open it, and set it up there too if asked.
+
+### Installing a screen as an app
+
+The kiosk, the waiter tablet and each station install as their own app, named Kiosk, Waiter, Bar and Kitchen. Each opens straight on its own screen, full screen, with no browser bar. The table QR isn't installed: guests just scan.
+
+- **iPad (Safari):** open the screen, for example `/waiter`, tap Share, then **Add to Home Screen**.
+- **Chrome or Edge (kiosk PC, laptop):** open the screen, then **Install** in the address bar.
+- The icon is a placeholder "C8" mark until the lounge sends its logo. Run `node scripts/make-icons.mjs` (with the dev server on port 3001) to redraw it.
+
+If the Wi-Fi drops, the screen shows "No connection. What you tap now will send as soon as it's back." Taps made then (Start, Ready, Served, Confirm and so on) go through by themselves when the connection returns, even if the screen was reloaded meanwhile. A reloaded screen shows what it last had. Kiosk taps wait only while the kiosk screen stays open. (The offline copy and held taps across a reload need the deployed or `yarn build && yarn start` app; `yarn dev` has no service worker.)
+
+Live updates between screens need the internet: while it's down, each screen keeps what it last had, and they all catch up within seconds of the connection returning.
+
+### Notifications on the waiter iPads
+
+Alerts can also arrive as notifications, even when the Waiter app is closed or the iPad is locked:
+
+1. The app must be deployed (HTTPS) and added to the Home Screen; iPads only allow notifications for Home Screen apps.
+2. Open the Waiter app, sign in, and tap **Turn on notifications**, then Allow.
+3. Notifications go to the table's own waiter (all waiters and the manager for an alert with no waiter). Signing out stops them on that iPad until someone signs in again.
+
+
 ## Staff logins
 
 On a staff screen, tap your name, then type your PIN.
@@ -194,7 +225,7 @@ The easiest setup is two windows side by side: a phone-sized one on `/t/sample-t
 | **Being prepared** | Once a table order is confirmed, tap **Start** on its ticket on `/station/bar` or `/station/kitchen`. The alert says what was started ("Bar started 1 × Guinness Martini"). It chimes once, with no 30-second reminder. Kiosk orders don't raise it. | **Got it**, or it goes by itself at **Ready** (the Ready to serve alert takes over) |
 | **Help needed** | On the table QR, tap **Call table waiter** (home screen or bill). The guest's button then reads "Waiter is on the way" until the alert is cleared. | **On my way** |
 | **Bill requested** | On the table QR, open the bill, tap **Ready to pay**, pick one payer or a split, then **Call waiter to pay**. The guest can't do this until the first order is confirmed. | **Take payment**, then record each POS payment. It clears once the tab is paid in full. |
-| **Pay at the bar** | On `/kiosk`, place an order and choose **Pay at the bar instead** on the payment screen. | **Mark paid**, here or with Paid on POS on the bar screen |
+| **Pay at the bar** | On `/kiosk`, at checkout tap **Pay at the bar** (beside Continue to payment), or **Pay at the bar instead** on the payment screen. | **Mark paid**, here or with Paid on POS on the bar screen |
 | **Void to approve** | On the waiter tablet, open a table and tap **Void** on any item already sent to the bar or kitchen, started or not. There's no plain Remove once an order is sent. Pick a reason, then **Send to manager**. | **Approve** (Kemi's PIN, 9999) or **Decline** |
 | **Void declined** | Decline a void. The waiter who asked for it is told. | **OK** |
 

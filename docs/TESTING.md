@@ -12,8 +12,8 @@ Automated runs used a dev server on a Mac, system Chrome, and the sample Supabas
 | What | Command | Result on 10 Dec |
 | --- | --- | --- |
 | Money and Create Your Drink rules (unit) | `yarn test` | 21 passed |
-| Database rules (SQL, on a scratch local Postgres built from the migrations and seed; never touches Supabase) | `yarn db:check` | 85 passed |
-| Kiosk, table QR, waiter tablet and stations in a browser (Playwright) | `yarn e2e` | 52 passed in 3.0 min |
+| Database rules (SQL, on a scratch local Postgres built from the migrations and seed; never touches Supabase) | `yarn db:check` | 88 passed |
+| Kiosk, table QR, waiter tablet and stations in a browser (Playwright) | `yarn e2e` | 58 passed in 2.9 min |
 | Report of the last browser run, with screenshots and traces of any failure | `yarn e2e:report` | |
 
 Before you run them:
@@ -213,6 +213,13 @@ The automated test plays one evening at table 12: a guest's phone, the waiter ta
 
 - [ ] The floor and alert tray fit 11" and 13" iPads in both orientations, with no sideways scrolling. ✅ Automated, passed 10 Dec
 - [ ] Readable at arm's length in the lounge's lighting; every tap lands first time. ⬜ Not tested yet
+- [ ] The kiosk, waiter, bar and kitchen screens each install as their own app (own name, opens on its own screen); the table QR has no install. ✅ Automated (manifests, names and icons), passed 13 Dec. ⬜ Not yet added to a real iPad's home screen
+- [ ] With the connection off, the screen shows "No connection…"; a Start tapped then waits, and goes through once the connection is back. ✅ Automated, passed 13 Dec (also checked on a production build)
+- [ ] A guest's phone opening `/kiosk`, `/waiter`, `/station/bar`, `/station/kitchen` or `/` sees "To order, scan the QR code on your table" and no PIN keypad; its table page still works. ✅ Automated, passed 13 Dec
+- [ ] `/setup` refuses a wrong code and accepts the right one; the device then opens the staff screens. ✅ Automated, passed 13 Dec
+- [ ] Service worker (production build): a signed-in bar screen reloaded offline shows its last state; a Start tapped offline, then a reload, goes through once back online; a page never visited shows the offline page. ✅ Checked with `scripts/check-service-worker.ts`, passed 13 Dec
+- [ ] Web push: Turn on notifications on a Home Screen waiter app, then an alert arrives as a notification with the app closed. ⬜ Not tested yet (needs migration `20261213000100`, the deployed app and a real iPad)
+- [ ] The kiosk fills a 13" iPad in portrait (1024 × 1366): home, menu (3 columns), item, Create Your Drink, cart, checkout and payment all fit. ✅ Checked on screen 13 Dec; the K-01 and K-02…K-07 layout tests also run at that size
 
 ---
 
@@ -312,9 +319,4 @@ All ✅ Automated, passed 10 Dec. These run the real database functions on a scr
 
 ## 6. Not built yet, so not tested
 
-- [ ] **PWA:**
-  - install;
-  - offline cache;
-  - actions queued while offline and resent on reconnect;
-  - waiter web push (alerts while the tablet screen is off).
 - [ ] **`/pay/[reference]`**, the page the kiosk QR opens on the guest's phone.
