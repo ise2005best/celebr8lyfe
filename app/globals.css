@@ -5,6 +5,9 @@
   Black and white lead; gold is an accent for highlights and selected states only.
   Status colours mean state, never decoration.
 */
+/* Portrait screens about 3:4 (iPads), as opposed to the tall 9:16 kiosk screens. */
+@custom-variant tablet-portrait (@media (orientation: portrait) and (min-aspect-ratio: 2/3));
+
 @theme {
   --color-bg: #0a0a0a;
   --color-surface: #131313;
@@ -56,6 +59,13 @@ html {
 }
 html:has([data-screen="kiosk"]) {
   font-size: clamp(16px, min(2.15vw, 1.21vh), 34px);
+}
+/* A portrait iPad running the kiosk (about 3:4, e.g. 13" at 1024 × 1366): the kiosk fills the width, and the
+   type is a little larger than the tall 9:16 kiosk's height rule would give (≈19px instead of ≈16.5px). */
+@media (orientation: portrait) and (min-aspect-ratio: 2/3) {
+  html:has([data-screen="kiosk"]) {
+    font-size: clamp(16px, min(1.85vw, 1.4vh), 34px);
+  }
 }
 
 body {

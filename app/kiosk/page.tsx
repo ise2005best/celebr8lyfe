@@ -10,7 +10,7 @@ export const metadata: Metadata = { title: "Order here", manifest: "/manifests/k
 
 export default function KioskPage() {
   return (
-    <div data-screen="kiosk" className="mx-auto flex h-dvh w-full flex-col overflow-hidden bg-bg portrait:max-w-[calc(100dvh*0.5625)]">
+    <div data-screen="kiosk" className="mx-auto flex h-dvh w-full flex-col overflow-hidden bg-bg portrait:max-w-[calc(100dvh*0.5625)] tablet-portrait:max-w-none">
       <Suspense fallback={<KioskSplash />}>
         <KioskLoader />
       </Suspense>

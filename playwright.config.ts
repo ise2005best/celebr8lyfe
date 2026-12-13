@@ -19,6 +19,7 @@ export default defineConfig({
   projects: [
     { name: "kiosk-1080x1920", testMatch: /kiosk\.spec\.ts/, use: { ...chrome, viewport: { width: 1080, height: 1920 }, hasTouch: true } },
     { name: "kiosk-1440x2560", testMatch: /kiosk\.spec\.ts/, grep: /@both-sizes/, use: { ...chrome, viewport: { width: 1440, height: 2560 }, hasTouch: true } },
+    { name: "kiosk-ipad-1024x1366", testMatch: /kiosk\.spec\.ts/, grep: /@both-sizes/, use: { ...chrome, viewport: { width: 1024, height: 1366 }, hasTouch: true } },
     { name: "phone-390x844", testMatch: /table.*\.spec\.ts/, use: { ...chrome, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 } },
     { name: "phone-360x780", testMatch: /table-layout\.spec\.ts/, use: { ...chrome, viewport: { width: 360, height: 780 }, isMobile: true, hasTouch: true } },
     { name: "phone-430x932", testMatch: /table-layout\.spec\.ts/, use: { ...chrome, viewport: { width: 430, height: 932 }, isMobile: true, hasTouch: true } },

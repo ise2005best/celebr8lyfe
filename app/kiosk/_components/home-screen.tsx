@@ -40,7 +40,7 @@ export function HomeScreen({ featured, onOrder, onBuild, onVip, onSoon, onFeatur
       {featured && (
         <section className="relative shrink-0 overflow-hidden rounded-xl landscape:min-h-0 landscape:flex-1">
           <button type="button" onClick={onFeatured} className="block h-full w-full text-left" aria-label={`About ${featured.item.name}`}>
-            <Photo photo={featured.item.photo} name={featured.item.name} width={1440} priority className="aspect-16/10 w-full landscape:aspect-auto landscape:h-full" />
+            <Photo photo={featured.item.photo} name={featured.item.name} width={1440} priority className="aspect-16/10 w-full tablet-portrait:aspect-[2/1] landscape:aspect-auto landscape:h-full" />
             <div className="absolute inset-x-0 bottom-0 h-3/4 bg-linear-to-t from-black via-black/70 to-transparent" />
           </button>
           <div className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col gap-2.5 p-8">

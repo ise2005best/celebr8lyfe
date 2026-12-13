@@ -45,14 +45,14 @@ export function MenuScreen({
 
       <section className="min-w-0 flex-1 px-7 pb-44 pt-6">
         <h2 className="mb-6 text-3xl font-semibold tracking-tight">{title}</h2>
-        <div className="grid grid-cols-2 gap-x-5 gap-y-8 landscape:grid-cols-3 landscape:min-[1600px]:grid-cols-4">
+        <div className="grid grid-cols-2 gap-x-5 gap-y-8 tablet-portrait:grid-cols-3 landscape:grid-cols-3 landscape:min-[1600px]:grid-cols-4">
           {items.map((item) => (
             <article key={item.id} className="flex flex-col">
               <button type="button" onClick={() => onOpen(item)} className="group relative overflow-hidden rounded-xl text-left active:scale-[0.99]">
                 <Photo photo={item.photo} name={item.name} station={item.station} width={720} className="aspect-square w-full transition group-active:brightness-90" />
                 {item.isStaffPick && <span className="absolute left-3 top-3 rounded-lg bg-black/75 px-2.5 py-1 text-sm font-medium text-gold backdrop-blur">Staff pick</span>}
               </button>
-              <div className="mt-3 flex items-start gap-3">
+              <div className="mt-3 flex items-start gap-3 tablet-portrait:flex-col tablet-portrait:items-stretch">
                 <button type="button" onClick={() => onOpen(item)} className="min-w-0 flex-1 text-left">
                   <h3 className="text-xl font-semibold leading-tight tracking-tight">{item.name}</h3>
                   <p className="mt-1 line-clamp-2 text-base text-muted">{item.description}</p>
@@ -62,7 +62,7 @@ export function MenuScreen({
                   type="button"
                   onClick={() => onAdd(item)}
                   aria-label={`Add ${item.name}`}
-                  className="flex h-14 shrink-0 items-center justify-center rounded-xl bg-gold-soft px-5 text-lg font-semibold text-gold transition active:opacity-75"
+                  className="flex h-14 shrink-0 items-center justify-center rounded-xl bg-gold-soft px-5 text-lg font-semibold text-gold transition active:opacity-75 tablet-portrait:w-full"
                 >
                   Add
                 </button>
