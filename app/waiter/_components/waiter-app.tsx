@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { ConnectionBanner } from "@/components/ui/connection-banner";
+import { PushBanner, stopPushForThisTablet } from "@/components/staff/push-banner";
 import { SoundBanner } from "@/components/staff/sound-banner";
 import { useChimeOnNew } from "@/components/staff/use-alert-sound";
 import { staffSignOut } from "@/app/staff-actions";
@@ -49,6 +50,7 @@ export function WaiterApp({ me, view, menu }: { me: Me; view: WaiterView; menu: 
     <div className="flex h-dvh flex-col">
       <ConnectionBanner online={online} />
       <SoundBanner what="alerts" />
+      <PushBanner />
       <header className="flex items-center gap-4 border-b border-line px-5 py-3">
         <div className="text-lg font-semibold tracking-tight">
           Celebr8<span className="text-gold">Lyfe</span>
@@ -77,7 +79,7 @@ export function WaiterApp({ me, view, menu }: { me: Me; view: WaiterView; menu: 
           <span className="text-sm text-muted">
             {me.name} · {me.role === "manager" ? "Manager" : "Waiter"}
           </span>
-          <button type="button" onClick={() => staffSignOut("waiter").then(() => location.reload())} className="min-h-11 rounded-lg bg-raised px-4 text-sm font-medium">
+          <button type="button" onClick={() => stopPushForThisTablet().then(() => staffSignOut("waiter")).then(() => location.reload())} className="min-h-11 rounded-lg bg-raised px-4 text-sm font-medium">
             Sign out
           </button>
         </div>

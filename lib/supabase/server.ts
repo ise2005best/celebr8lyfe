@@ -1,5 +1,6 @@
 import "server-only";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { after } from "next/server";
 import { env } from "@/lib/env";
 
 let client: SupabaseClient | null = null;
@@ -32,5 +33,21 @@ export async function rpc<T>(fn: string, args: Record<string, unknown>): Promise
     (err as Error & { code?: string }).code = errorCode(error);
     throw err;
   }
+  pushNewAlerts();
   return data as T;
+}
+
+/**
+ * Any database function may raise waiter alerts, so after each call (once the response has gone) the server pushes
+ * any alert not pushed yet. Cheap when there are none: one UPDATE that matches nothing.
+ */
+function pushNewAlerts() {
+  try {
+    after(async () => {
+      const { sendPendingPushes } = await import("@/lib/push");
+      await sendPendingPushes().catch(() => {});
+    });
+  } catch {
+    // Outside a request (scripts, build): nothing to push.
+  }
 }

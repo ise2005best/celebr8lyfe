@@ -195,3 +195,31 @@ export async function servedFromAlert(input: { alertId: string; orderId: string 
     return null;
   });
 }
+
+const pushSchema = z.object({
+  endpoint: z.url().max(1000),
+  keys: z.object({ p256dh: z.string().min(1).max(200), auth: z.string().min(1).max(100) }),
+});
+
+/** W-03: this tablet's push subscription, tied to whoever is signed in on it now. */
+export async function savePush(input: z.input<typeof pushSchema>) {
+  return attempt(async () => {
+    const me = await waiter();
+    const p = parse(pushSchema, input);
+    const { headers } = await import("next/headers");
+    const { savePushSubscription } = await import("@/lib/push");
+    await savePushSubscription(me.staffId, p, (await headers()).get("user-agent"));
+    return null;
+  });
+}
+
+/** Stops pushes to this tablet (on sign-out, so the next person's alerts don't go to the last one). */
+export async function removePush(input: { endpoint: string }) {
+  return attempt(async () => {
+    await waiter();
+    const p = parse(z.object({ endpoint: z.url().max(1000) }), input);
+    const { removePushSubscription } = await import("@/lib/push");
+    await removePushSubscription(p.endpoint);
+    return null;
+  });
+}

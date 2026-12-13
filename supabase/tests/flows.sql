@@ -239,6 +239,11 @@ begin
   perform pg_temp.expect(not verify_staff_pin(manager, '1234'), 'wrong PIN fails');
 end $$;
 
+-- Web push: new alerts wait to be pushed once; push subscriptions are server-only.
+select pg_temp.expect((select count(*) from alerts where pushed_at is null and acknowledged_at is null) > 0, 'new alerts wait to be pushed');
+select pg_temp.expect((select relrowsecurity from pg_class where oid = 'public.push_subscriptions'::regclass), 'push subscriptions have RLS on');
+select pg_temp.expect(not exists (select 1 from pg_policies where tablename = 'push_subscriptions'), 'no browser access to push subscriptions');
+
 -- Realtime pings were sent to the right topics.
 select pg_temp.expect((select count(*) from realtime.sent where topic = 'station:bar') > 0, 'bar station pinged');
 select pg_temp.expect((select count(*) from realtime.sent where topic like 'tab:%') > 0, 'tab topics pinged');
