@@ -5,6 +5,7 @@ import { getMenu } from "@/lib/data/menu";
 import { getStaffFor, getWaiterView } from "@/lib/data/staff";
 import { getStaffSession } from "@/lib/session";
 import { WaiterApp } from "./_components/waiter-app";
+import { Wordmark } from "@/components/ui/wordmark";
 
 export const metadata: Metadata = { title: "Waiter", manifest: "/manifests/waiter.webmanifest", appleWebApp: { capable: true, statusBarStyle: "black-translucent", title: "Waiter" } };
 
@@ -31,9 +32,7 @@ async function WaiterLoader() {
 function Loading() {
   return (
     <div className="flex min-h-dvh items-center justify-center">
-      <div className="text-xl font-semibold tracking-tight">
-        Celebr8<span className="text-gold">Lyfe</span>
-      </div>
+      <Wordmark className="text-[44px]" />
     </div>
   );
 }

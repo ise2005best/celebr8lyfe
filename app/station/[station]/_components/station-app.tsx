@@ -40,7 +40,7 @@ export function StationApp({ station, name, staffName, view }: { station: Statio
       <SoundBanner what="new orders" />
       <header className="flex items-center gap-5 border-b border-line px-6 py-3">
         <Wordmark
-          className="text-lg"
+          className="text-[24px]"
           onClick={() => {
             setPaying(null);
             window.scrollTo({ top: 0, behavior: "smooth" });

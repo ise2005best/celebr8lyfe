@@ -6,6 +6,7 @@ import { Keypad } from "@/components/ui/keypad";
 import { cn } from "@/lib/cn";
 import { staffSignIn } from "@/app/staff-actions";
 import { unlockSound } from "./use-alert-sound";
+import { Wordmark } from "@/components/ui/wordmark";
 
 type Member = { id: string; name: string; role: string };
 
@@ -44,9 +45,7 @@ export function StaffSignIn({ screen, title, staff }: { screen: "waiter" | "bar"
   return (
     <div className="flex min-h-dvh flex-col items-center justify-center gap-10 px-8 py-10 landscape:flex-row landscape:gap-16">
       <div className="w-full max-w-md">
-        <div className="text-lg font-semibold tracking-tight">
-          Celebr8<span className="text-gold">Lyfe</span>
-        </div>
+        <Wordmark className="text-[36px]" />
         <h1 className="mt-2 text-3xl font-semibold tracking-tight">{title}</h1>
         <p className="mt-1 text-muted">Tap your name, then enter your PIN.</p>
         <div className="mt-6 grid grid-cols-2 gap-3">

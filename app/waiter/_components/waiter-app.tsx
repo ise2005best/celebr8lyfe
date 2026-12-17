@@ -54,7 +54,7 @@ export function WaiterApp({ me, view, menu }: { me: Me; view: WaiterView; menu: 
       <PushBanner />
       <header className="flex items-center gap-4 border-b border-line px-5 py-3">
         <Wordmark
-          className="text-lg"
+          className="text-[24px]"
           onClick={() => {
             // Back to the floor: close whatever is open.
             setPanel(null);

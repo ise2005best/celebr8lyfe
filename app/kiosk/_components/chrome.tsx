@@ -11,7 +11,7 @@ export function KioskHeader({ title, onBack, onHome, onStartOver }: { title: str
         <button type="button" onClick={onBack} className="flex h-14 items-center rounded-xl bg-raised px-6 text-lg font-medium active:opacity-75">
           Back
         </button>
-        <Wordmark onClick={onHome} className="min-h-14 text-xl" />
+        <Wordmark onClick={onHome} className="text-[30px]" />
       </div>
       <h1 className="truncate text-center text-2xl font-semibold tracking-tight">{title}</h1>
       <div className="flex justify-end">

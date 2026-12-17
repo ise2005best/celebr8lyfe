@@ -4,6 +4,7 @@ import { RowButton } from "@/components/ui/button";
 import { Photo } from "@/components/ui/photo";
 import { formatNaira } from "@/lib/money";
 import type { Featured } from "@/lib/types";
+import { Wordmark } from "@/components/ui/wordmark";
 
 type Props = {
   featured: Featured | null;
@@ -24,9 +25,7 @@ export function HomeScreen({ featured, onOrder, onBuild, onVip, onSoon, onFeatur
     <div className="flex h-full min-h-0 flex-col gap-7 px-10 pb-10 pt-10 landscape:grid landscape:grid-cols-[1.2fr_1fr] landscape:gap-10">
       <div className="flex min-h-0 flex-col gap-7">
       <div className="flex items-center justify-between">
-        <span className="text-xl font-bold tracking-tight">
-          Celebr8<span className="text-gold">Lyfe</span>
-        </span>
+        <Wordmark className="text-[40px]" />
         <button type="button" onClick={onVip} className="flex h-14 items-center rounded-xl bg-gold-soft px-6 text-base font-medium text-gold active:opacity-75">
           VIP Membership
         </button>

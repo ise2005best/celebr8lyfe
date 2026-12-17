@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Wordmark } from "@/components/ui/wordmark";
 
 // Shared by the home page, /setup and /lounge-only.
 
@@ -33,9 +34,7 @@ export function ScreenList({ title }: { title: string }) {
 export function Welcome() {
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col items-center justify-center gap-4 px-6 text-center">
-      <div className="text-2xl font-semibold tracking-tight">
-        Celebr8<span className="text-gold">Lyfe</span>
-      </div>
+      <Wordmark className="text-[44px]" />
       <p className="text-lg">To order, scan the QR code on your table.</p>
       <p className="text-sm text-muted">Or order at the kiosk by the entrance.</p>
     </main>
