@@ -23,13 +23,30 @@ These were agreed on 8 Dec 2026. Where they differ from `docs/PRD.md` or `docs/A
 - A split bill shows the same shares on the guest's phone and the waiter tablet: what's left, shared among the payers who haven't paid yet (`remainingShares` in `lib/money.ts`).
 - A shared tab is labelled "Table's bill"; a private tab is "Your bill".
 - "Start my own tab instead" asks for confirmation first: new orders go on the guest's own bill, and what's already ordered stays on the table's tab.
-- A guest can remove their own item only while the table's first order is waiting for the waiter. Once an order has gone to the bar or kitchen, Remove is hidden and only staff can take an item off (a void). This replaces "until the station marks it preparing" (`guest_remove_line`, migration `20261210000200`).
+- A guest can remove their own item only while the table's first order is waiting for the waiter. Once an order has gone to the bar or kitchen, only staff can take an item off (a void). This replaces "until the station marks it preparing" (`guest_remove_line`, migration `20261210000200`). Since 17 Dec (Figma) the guest's Remove stays visible on their own items and, once sent, opens a sheet explaining why it can't be removed, with Call waiter.
 - Staff follow the same line: once an order has gone to the bar or kitchen, taking any item off is a manager-approved void, even if the station hasn't started it. The waiter tablet has no plain Remove (`staff_remove_line`, migration `20261210000300`).
 - Waiter alerts chime when they arrive and again every 30 seconds while any are unhandled.
 - When the bar or kitchen taps Start on a table's ticket, the table's waiter gets a "Being prepared" alert naming what was started. It chimes once, without the 30-second reminder, and clears itself at Ready (or Served), or with Got it. Kiosk orders raise none (migration `20261210000700`).
 - New tickets on the bar and kitchen screens chime (three rising notes) and are marked **New** with a gold outline until someone taps Start or Ready.
 - Browsers block sound until the screen is tapped. Staff screens that open already signed in show a gold "Sound is off" bar until someone taps it.
 - Each staff screen (waiter, bar, kitchen) keeps its own sign-in cookie, so signing in or out on one never affects another in the same browser.
+
+## Table QR redesign from the Figma (17 Dec)
+
+- The table QR guest screens follow the Figma file `96LTxU21fpcHUQ1bzdlF9Z` ("Souljier — Homepage Redesign") pixel for pixel at phone width (402 px frames) and tablet width (834 px frames, from 768 px up, the `tab:` variant in `globals.css`). Its desktop (1728) frames aren't built and aren't wanted for now (17 Dec). Where the Figma and the older design rules below disagree, the Figma wins on the table QR. The kiosk and staff screens keep their own design.
+- Sizes are the Figma's own px values. Text is trimmed to cap height and baseline (`trim` utility), as Figma measures it; one-line text that may be cut uses `truncate-trim`, not `truncate`. Building blocks are in `app/t/[token]/_components/ui.tsx`.
+- Type on the table QR: Plus Jakarta Sans (`font-jakarta`) for text, Inter (`font-inter`) for some labels, and the display serif (`font-display`) for page titles. The Figma's serif is Editor's Note, a paid font; Instrument Serif stands in until the licensed files are added. Figures are the font's plain ones, not tabular.
+- The Figma draws small buttons (16–30 px tall). Their tap area reaches past the drawn edge with an invisible `::after`, to at least 40 px.
+- Gold is `#c8a94d` (from the Figma) everywhere.
+- Logo (17 Dec): the No. 8 Reserve badge replaces the Celebr8Lyfe text wordmark on every screen (`public/brand/no8-reserve.svg`, shown by `components/ui/wordmark.tsx`). The client's only copy was a 302 × 167 JPEG, so the SVG is traced from it (shape plus tone layers); swap in the designer's original vector when it arrives. On the table QR it sits left in the header with the table number beside it; the header heights are unchanged. Page text still says Celebr8Lyfe.
+- Header on every table page: logo (home), table number, Call waiter (asks first: "{Waiter} will come to table N"). The bill button is a gold pill bottom right ("₦X • Bill").
+- The table's first order opens a "Waiting for confirmation" page. Confirmed: an "Order confirmed" toast with View bill. Turned down: "We couldn't take that order" with the waiter's reason, Edit order (puts it back in the cart) and Call waiter.
+- The bill says "Confirmed by waiter" for an order a waiter confirmed (`orders.confirmed_at`), "Sent to the bar/kitchen" for later orders, then "Being prepared", "Ready", "Served". Its main button is "Pay now".
+- Joining offers "Shared tab" or "Individual tab", with neither chosen; Join shows what's missing if tapped too early.
+
+## Guests (17 Dec)
+
+- At the table, the name is required and the **phone number is optional**. A number, when given, is still unique and finds the returning guest; a guest without one is a new guest each time and is kept on their tab by their session cookie. They can't collect rewards without a number. Migration `20261217000100` (makes `guests.phone` nullable; `upsert_guest(null, name)` makes a new guest). Until it's applied on Supabase, a name-only join asks for a number. The kiosk still asks for a phone number.
 
 ## PWA (started 13 Dec)
 
@@ -76,7 +93,7 @@ These were agreed on 8 Dec 2026. Where they differ from `docs/PRD.md` or `docs/A
 - **Look and feel:** a calm, product-grade interface, not a marketing page.
   - Type: Geist Sans for everything, with tight tracking on large headings. Use Geist Mono or tabular figures for prices, order numbers and timers. Exception (agreed 10 Dec): page headers on the table QR ("Menu" and the other sub-page titles) use Instrument Serif (`font-display`), slightly larger. Don't spread it to body text or buttons.
   - Back buttons are a left-arrow icon (`IconArrowLeft`), not the word "Back".
-  - The Celebr8Lyfe wordmark in every screen's header is a button back to that screen's start (`components/ui/wordmark.tsx`), agreed 13 Dec: kiosk home (cart kept), table home, the waiter floor (closes any open panel), the top of the bar or kitchen board. Not on the kiosk payment screen.
+  - The logo in every screen's header is a button back to that screen's start (`components/ui/wordmark.tsx`), agreed 13 Dec: kiosk home (cart kept), table home, the waiter floor (closes any open panel), the top of the bar or kitchen board. Not on the kiosk payment screen.
   - Create Your Drink uses the 2D SVG glass (`components/ordering/glass.tsx`): a glass per base (tall, tumbler for whisky, coupe for tequila), blended colour bands, liquid surface, ice, bubbles. A three.js 3D glass was tried on 10 Dec and the owner preferred the 2D one; don't reintroduce 3D unless asked.
   - Shapes: modest corner radius, generous spacing, clear hierarchy, very little decoration. Photography carries the mood.
   - Buttons (agreed 9 Dec, second round): solid blocks, no outlines, no icons, `rounded-xl` (about 12px), never pills. The main action is filled gold with black text (`primary`), other choices that lead somewhere use the soft gold tint (`tint`), and utility controls (Back, steppers, keypad, seats) are neutral grey blocks (`secondary`). Choice menus are full-width `RowButton`s: large left-aligned label with a short hint below. On the kiosk home the four options stack vertically and share the space left on screen. Icons are only for state (a tick on a chosen option or a paid order), never decoration.

@@ -9,11 +9,11 @@ Automated runs used a dev server on a Mac, system Chrome, and the sample Supabas
 
 ## How to run the automated tests
 
-| What | Command | Result on 10 Dec |
+| What | Command | Result on 17 Dec |
 | --- | --- | --- |
 | Money and Create Your Drink rules (unit) | `yarn test` | 21 passed |
-| Database rules (SQL, on a scratch local Postgres built from the migrations and seed; never touches Supabase) | `yarn db:check` | 88 passed |
-| Kiosk, table QR, waiter tablet and stations in a browser (Playwright) | `yarn e2e` | 58 passed in 2.9 min |
+| Database rules (SQL, on a scratch local Postgres built from the migrations and seed; never touches Supabase) | `yarn db:check` | 90 passed |
+| Kiosk, table QR, waiter tablet and stations in a browser (Playwright) | `yarn e2e` | 60 passed in 3.6 min |
 | Report of the last browser run, with screenshots and traces of any failure | `yarn e2e:report` | |
 
 Before you run them:
@@ -25,7 +25,8 @@ Before you run them:
   - phone: 390 × 844 (all table tests) and 360 × 780 and 430 × 932 (layout tests);
   - iPad Pro: 1194 × 834 (all staff tests), plus a layout check at 834 × 1194, 1366 × 1024 and 1024 × 1366.
 - **Test data:**
-  - The browser tests use **table 11** for the table story and **table 12** for layout.
+  - The browser tests use **table 11** for the table story, **table 10** for joining with a name only, and **table 12** for layout.
+  - `E2E_SHOTS=<folder> yarn e2e e2e/table-flow.spec.ts` saves a phone screenshot at each step of the table story, for checking against the Figma.
   - Test guests are **Tester One (0800 000 0901)** and **Tester Two (0800 000 0902)** on the guest screens, and **Tester Three (0800 000 0903)** in the staff tests.
   - Table 11 is paid off and closed before and after the run.
   - Test guests are marked as sample data, and `supabase/demo-floor.sql` clears them with the rest.
@@ -91,40 +92,43 @@ Use your own phone. Scan a printed sample QR, or open `/t/sample-table-11` (any 
 ### Opening the page
 
 - [ ] **T-00** A made-up or retired code shows "This table code isn't active". ✅ Automated, passed 10 Dec
-- [ ] **T-01** Scanning opens the table's page with no sign-up: table number, Cocktail of the Month, Menu, Create Your Drink, Book the Lounge. ✅ Automated, passed 10 Dec
+- [ ] **T-01** Scanning opens the table's page with no sign-up: table number, Cocktail of the Month, Menu, Create Your Drink, Book The Lounge, VIP Membership. ✅ Automated, passed 17 Dec
 - [ ] **T-01** Each scan is recorded (a new `qr_scans` row). ✅ Automated, passed 10 Dec
 - [ ] **T-01** Scanning a printed sticker with the phone camera opens the right table. ⬜ Not tested yet
 
 ### Menu and the first order
 
 - [ ] The menu has sticky section tabs. Tapping one jumps there and turns it gold, and the tabs follow as you scroll. ✅ Automated, passed 10 Dec for tapping a tab. ⬜ Tabs following the scroll not tested yet
-- [ ] Tapping an item opens a bottom sheet with a note for the bar ("Less ice"), and Add puts it in the order. ✅ Automated, passed 10 Dec
+- [ ] Tapping an item opens a bottom sheet with a note for the bar ("Less ice"), and Add puts it in the order. On the menu, Add under a photo turns into − 1 +, and the gold order bar shows the count and total. ✅ Automated, passed 17 Dec
 - [ ] The order sheet says a 10% service fee and 5% consumption tax are added to the bill. ✅ Automated, passed 10 Dec
-- [ ] **T-02** The first Send asks for phone and name once, and offers the table's tab or your own. ✅ Automated, passed 10 Dec
+- [ ] **T-02** The first Send asks for a name (phone number optional) once, and offers a Shared tab or an Individual tab, with neither chosen. Tapping Join too early says what's missing. ✅ Automated, passed 17 Dec
+- [ ] **T-02** A guest can join with a name only; a half-typed number is still caught. ✅ Automated, passed 17 Dec (until migration `20261217000100` is on Supabase, the guest is asked to add a number instead, and the test checks that)
 - [ ] **T-02** A returning phone number fills in the name. ⬜ Not tested yet on the table QR (passes on the kiosk, and the SQL check "latest name replaces the old one" passes)
-- [ ] **T-03** The table's first order waits for the waiter: "Your waiter will confirm it". ✅ Automated, passed 10 Dec
-- [ ] Until the waiter confirms: Ready to pay, Order more and Send order are disabled, with a note saying why. ✅ Automated, passed 10 Dec
+- [ ] **T-03** The table's first order opens the "Waiting for confirmation" page, naming the table's waiter. ✅ Automated, passed 17 Dec
+- [ ] **T-03** When the waiter confirms, the waiting page moves on to the menu with an "Order confirmed" toast (View bill). ✅ Automated, passed 17 Dec
+- [ ] **T-03** When the waiter turns it down, "We couldn't take that order" shows their reason, and Edit order puts the items back in the cart. ✅ Automated, passed 17 Dec
+- [ ] Until the waiter confirms: Pay now, Order more and Send order are disabled, with a note saying why. ✅ Automated, passed 17 Dec
 - [ ] The server also refuses a second order before confirmation. ✅ Automated, passed 10 Dec (the button is disabled; the server check is in the code, but no test calls it directly)
 
 ### Live bill
 
-- [ ] **T-04** The floating bill button sits at the bottom right and says "Table's bill" (shared) or "Your bill" (own tab). ✅ Automated, passed 10 Dec
+- [ ] **T-04** The gold bill button sits at the bottom right with the amount ("₦34,500 • Bill"); the sheet is headed "Table's bill" (shared) or "Your bill" (own tab). ✅ Automated, passed 17 Dec
 - [ ] **T-04** The bill shows each item with its status and who ordered it, then Subtotal, Service fee (10%), Consumption tax (5%) and Total. ✅ Automated, passed 10 Dec (amounts checked against `tableCharges`)
-- [ ] **T-03/T-04** When the waiter confirms, the guest's bill changes to "Sent to the bar and kitchen" with no refresh. ✅ Automated, passed 10 Dec (whole step under 1 s on the dev server)
+- [ ] **T-03/T-04** When the waiter confirms, the guest's bill changes to "Confirmed by waiter" with no refresh. ✅ Automated, passed 17 Dec
 - [ ] Live updates arrive within 2 s on the deployed site (Vercel) over mobile data. ⬜ Not tested yet
 
 ### Changes, help and other guests
 
-- [ ] **T-05** While the waiter hasn't confirmed the first order, you can remove your own item. Remove opens a "Remove this item?" dialog showing the item and price; "Keep it" leaves it on the bill, "Remove item" takes it off and the total drops. ✅ Automated, passed 10 Dec
-- [ ] **T-05** Once an order is sent to the bar and kitchen, Remove is gone (ask the waiter instead), and the bar's progress (Preparing) shows live. ✅ Automated, passed 10 Dec
+- [ ] **T-05** While the waiter hasn't confirmed the first order, you can remove your own item. Remove opens "Remove {item}?"; "Keep it" leaves it on the bill, "Remove it" takes it off (struck through, "Removed") and the total drops. ✅ Automated, passed 17 Dec
+- [ ] **T-05** Once an order is sent to the bar and kitchen, Remove explains it can't be removed here ("This has gone to the bar") and offers Call waiter; the item stays. The bar's progress (Being prepared) shows live. ✅ Automated, passed 17 Dec
 - [ ] **T-02** A second phone joins the same tab and sees everyone's items with names ("You" for their own). Their order skips confirmation. ✅ Automated, passed 10 Dec
-- [ ] **T-06** Call table waiter alerts the waiter and changes to "Waiter is on the way". ✅ Automated, passed 10 Dec (alert row checked; there is no waiter screen yet)
-- [ ] **T-02** Rescanning or reloading on the same phone returns to the same tab ("Hi Tester One"). ✅ Automated, passed 10 Dec
+- [ ] **T-06** Call waiter (in the header) asks first ("Chioma will come to table 11"), then alerts the waiter and changes to "Waiter is coming". ✅ Automated, passed 17 Dec
+- [ ] **T-02** Rescanning or reloading on the same phone returns to the same tab ("Welcome back, Tester One"). ✅ Automated, passed 17 Dec
 
 ### Paying
 
-- [ ] **T-07** Ready to pay offers "One person pays" or "Split equally". A split across 3 shows each amount, and the amounts add up to the balance. ✅ Automated, passed 10 Dec
-- [ ] **T-07** Ready to pay stays locked, with "You can pay once everything you've ordered has been served.", until every item is served. ✅ Automated, passed 10 Dec
+- [ ] **T-07** Pay now offers "One person pays" or "Split equally". A split across 3 shows each amount, and the amounts add up to the balance. ✅ Automated, passed 10 Dec
+- [ ] **T-07** Pay now stays locked, with "You can pay once everything you've ordered has been served.", until every item is served. ✅ Automated, passed 10 Dec
 - [ ] **T-07** After the first of 3 payers pays, the guest sees Payer 2 and Payer 3 with what's left shared between them, the same as the waiter tablet. ✅ Automated, passed 10 Dec
 - [ ] **T-07** Call waiter to pay raises a bill request alert that includes "3 payers". ✅ Automated, passed 10 Dec
 - [ ] **T-08** After the POS payments, the guest sees "All paid" and a receipt with the POS references. ✅ Automated, passed 10 Dec
@@ -138,7 +142,7 @@ Use your own phone. Scan a printed sample QR, or open `/t/sample-table-11` (any 
 
 ### Layout on phones
 
-- [ ] Home, menu and Create Your Drink fit 360, 390 and 430 px wide with no sideways scrolling, and every button is at least 40 px tall (44 px tap area). ✅ Automated, passed 10 Dec, all three widths
+- [ ] Home, menu and Create Your Drink fit 360, 390 and 430 px wide with no sideways scrolling, and every button's tap area is at least 40 px tall (the Figma's small buttons reach past their drawn edge). ✅ Automated, passed 17 Dec, all three widths
 - [ ] On a real iPhone and a real Android phone: text size, safe areas (notch, home bar) and the keyboard covering inputs. ⬜ Not tested yet
 - [ ] Readable in low light with the phone's brightness down. ⬜ Not tested yet
 
@@ -255,7 +259,8 @@ All ✅ Automated, passed 10 Dec. These run the real database functions on a scr
 
 - [ ] **Guests:**
   - a returning phone keeps the same guest;
-  - the latest name replaces the old one.
+  - the latest name replaces the old one;
+  - a guest can join with a name only, and guests without a phone are each their own guest (17 Dec).
 - [ ] **QR:**
   - an unknown token is ignored;
   - the scan row records the tab.
