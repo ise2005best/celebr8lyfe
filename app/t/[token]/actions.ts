@@ -57,20 +57,26 @@ export async function lookupName(phone: string) {
 const joinSchema = z.object({
   token,
   name: z.string().trim().min(1).max(40),
-  phone: z.string().min(10).max(16),
+  /** Optional (agreed 17 Dec): a guest may join with a name only. */
+  phone: z.string().max(16).optional(),
   type: z.enum(["shared", "private"]),
   scanId: z.uuid().nullable().optional(),
 });
 
-/** T-02: name and phone once, then join the table's shared tab or start a private one. */
+/** T-02: a name (and a phone number if they like) once, then join the table's shared tab or start a private one. */
 export async function joinTable(input: z.input<typeof joinSchema>) {
   return attempt(async () => {
     const parsed = joinSchema.safeParse(input);
     if (!parsed.success) fail("invalid_input");
-    const phone = toE164(parsed.data.phone);
-    if (!phone) fail("invalid_phone");
+    const given = parsed.data.phone?.replace(/\D/g, "") ?? "";
+    const phone = given ? toE164(given) : null;
+    if (given && !phone) fail("invalid_phone");
     const table = await tableFor(parsed.data.token);
-    const guestId = await rpc<string>("upsert_guest", { p_phone: phone, p_name: parsed.data.name });
+    const guestId = await rpc<string>("upsert_guest", { p_phone: phone, p_name: parsed.data.name }).catch((err: Error) => {
+      // Until migration 20261217000100 is applied, the database still needs a phone number.
+      if (!phone && /null value in column "phone"/.test(err.message)) fail("phone_required");
+      throw err;
+    });
     await setGuestSession(guestId);
     await rpc<string>("join_tab", { p_table_id: table.id, p_guest_id: guestId, p_type: parsed.data.type, p_scan_id: parsed.data.scanId ?? null });
     return null;

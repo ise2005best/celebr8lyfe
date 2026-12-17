@@ -53,6 +53,9 @@ begin
   perform pg_temp.expect(upsert_guest('+2348011110001', 'Adaeze') = ada, 'returning phone keeps the same guest');
   perform pg_temp.expect((select name from guests where id = ada) = 'Adaeze', 'latest name replaces the old one');
   tunde := upsert_guest('+2348011110002', 'Tunde');
+  perform pg_temp.expect(upsert_guest(null, 'Bisi') <> upsert_guest(null, 'Bisi'), 'guests without a phone number are each their own guest');
+  kiosk_guest := upsert_guest(null, ' Chidi ');
+  perform pg_temp.expect((select phone is null and name = 'Chidi' from guests where id = kiosk_guest), 'a guest can join with a name only');
 
   -- Tabs
   perform pg_temp.expect(record_qr_scan('nope', 'dev1') is null, 'unknown QR token is ignored');

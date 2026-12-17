@@ -148,3 +148,16 @@ export async function hasAlertType(type: string): Promise<boolean> {
   const { error } = await db().from("alerts").select("id").eq("type", type).limit(1);
   return !error;
 }
+
+/** Whether the live database lets a guest join without a phone number yet (migration 20261217000100). */
+export async function guestPhoneOptional(): Promise<boolean> {
+  const { data, error } = await db().from("guests").insert({ phone: null, name: "E2E probe", is_sample: true }).select("id").single();
+  if (error) return false;
+  await db().from("guests").delete().eq("id", data.id);
+  return true;
+}
+
+/** Name-only test guests have no phone to find them by: label them sample data by name. */
+export async function markNamedTestGuestsSample(names: string[]) {
+  await db().from("guests").update({ is_sample: true }).is("phone", null).in("name", names);
+}
