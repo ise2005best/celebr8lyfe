@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 
-// Table QR layout at 360, 390 and 430 wide: nothing spills sideways and tap targets stay at least 44 px.
+// Table QR layout at 360, 390 and 430 wide: nothing spills sideways and tap targets stay at least 40 px. The Figma draws
+// small buttons (28 px and less); their tap areas reach past the drawn edge with an invisible ::after.
 
 const TOKEN = "sample-table-12";
 
@@ -20,10 +21,15 @@ for (const screen of ["home", "menu", "drink"] as const) {
         .filter((b) => b.offsetParent !== null && !b.closest(".no-scrollbar"))
         .map((b) => {
           const r = b.getBoundingClientRect();
-          // Include a ::before hit area if the button extends its tap target that way.
-          const before = getComputedStyle(b, "::before");
-          const extra = before.content !== "none" && before.position === "absolute" ? 16 : 0;
-          return { label: b.getAttribute("aria-label") ?? b.textContent?.trim().slice(0, 30), h: r.height + extra };
+          // Include an invisible hit area (a ::before or ::after drawn past the button's edges).
+          let h = r.height;
+          for (const which of ["::before", "::after"]) {
+            const st = getComputedStyle(b, which);
+            if (st.content === "none" || st.position !== "absolute") continue;
+            const top = parseFloat(st.top), bottom = parseFloat(st.bottom);
+            h = Math.max(h, Number.isFinite(top) && Number.isFinite(bottom) ? r.height - top - bottom : r.height + 16);
+          }
+          return { label: b.getAttribute("aria-label") ?? b.textContent?.trim().slice(0, 30), h };
         })
         .filter((b) => b.h < 40),
     );

@@ -3,14 +3,17 @@ import { remainingShares, tableCharges, TABLE_CONSUMPTION_TAX_BPS, TABLE_SERVICE
 import { db } from "@/lib/supabase/server";
 import type { LineStatus, OrderStatus, Station, TableStatus } from "@/lib/types";
 
-export type TableInfo = { id: string; number: number; section: string; status: TableStatus };
+/** waiterName: the table's own waiter, named on the guest's screens ("Tunde will confirm it"). */
+export type TableInfo = { id: string; number: number; section: string; status: TableStatus; waiterName: string | null };
 
 /** The table behind a QR token. The token is random and never contains the table number. */
 export async function getTableByToken(token: string): Promise<TableInfo | null> {
   if (!/^[A-Za-z0-9_-]{6,64}$/.test(token)) return null;
-  const { data, error } = await db().from("tables").select("id, number, section, status").eq("qr_token", token).maybeSingle();
+  const { data, error } = await db().from("tables").select("id, number, section, status, staff:assigned_staff_id(name)").eq("qr_token", token).maybeSingle();
   if (error) throw new Error(error.message);
-  return data ? { id: data.id, number: data.number, section: data.section, status: data.status } : null;
+  if (!data) return null;
+  const waiter = data.staff as unknown as { name: string } | null;
+  return { id: data.id, number: data.number, section: data.section, status: data.status, waiterName: waiter?.name ?? null };
 }
 
 export type TabLine = {
@@ -24,12 +27,15 @@ export type TabLine = {
   station: Station;
   placedBy: string | null;
   mine: boolean;
+  /** The menu item's photo (none for Create Your Drink). */
+  photo: string | null;
   /** The guest can still take it off: they placed it and no station has started it. */
   removable: boolean;
   voidPending: boolean;
 };
 
-export type TabOrder = { id: string; number: number; status: OrderStatus; rejectedReason: string | null; createdAt: string; lines: TabLine[] };
+/** confirmed: a waiter confirmed it (the table's first order); later orders go straight to the stations. */
+export type TabOrder = { id: string; number: number; status: OrderStatus; rejectedReason: string | null; createdAt: string; confirmed: boolean; lines: TabLine[] };
 
 export type TabPayment = { id: string; amountKobo: number; method: string | null; reference: string; paidAt: string | null; payer: string | null };
 
@@ -72,6 +78,7 @@ type LineRow = {
   station: Station;
   placed_by_guest_id: string | null;
   order_line_options: { option_name: string; option_type: string }[];
+  menu_items: { photo_public_id: string | null } | { photo_public_id: string | null }[] | null;
   voids: { status: string }[] | { status: string } | null;
 };
 
@@ -106,7 +113,7 @@ export async function getGuestTab(table: TableInfo, guestId: string): Promise<Ta
     supabase
       .from("orders")
       .select(
-        "id, order_number, status, rejected_reason, created_at, order_lines(id, item_name, quantity, unit_price_kobo, status, notes, station, placed_by_guest_id, created_at, order_line_options(option_name, option_type), voids(status))",
+        "id, order_number, status, rejected_reason, created_at, confirmed_at, order_lines(id, item_name, quantity, unit_price_kobo, status, notes, station, placed_by_guest_id, created_at, order_line_options(option_name, option_type), menu_items(photo_public_id), voids(status))",
       )
       .eq("tab_id", tab.id)
       .order("created_at", { ascending: true }),
@@ -130,7 +137,7 @@ export async function getGuestTab(table: TableInfo, guestId: string): Promise<Ta
   let subtotalKobo = 0;
   const orders: TabOrder[] = (ordersRes.data ?? []).map((o) => {
     const counts = o.status !== "rejected" && o.status !== "cancelled";
-    const lines = ((o.order_lines ?? []) as LineRow[])
+    const lines = ((o.order_lines ?? []) as unknown as LineRow[])
       .map((l): TabLine => {
         const v = Array.isArray(l.voids) ? l.voids[0] : l.voids;
         const mine = l.placed_by_guest_id === guestId;
@@ -146,12 +153,13 @@ export async function getGuestTab(table: TableInfo, guestId: string): Promise<Ta
           station: l.station,
           placedBy: l.placed_by_guest_id ? (names.get(l.placed_by_guest_id) ?? "Guest") : "Your waiter",
           mine,
+          photo: (Array.isArray(l.menu_items) ? l.menu_items[0] : l.menu_items)?.photo_public_id ?? null,
           // Guests can take an item off only while the first order waits for the waiter (agreed 10 Dec).
           removable: mine && l.status === "sent" && o.status === "awaiting_confirmation" && tab.status === "open",
           voidPending: v?.status === "pending",
         };
       });
-    return { id: o.id, number: o.order_number, status: o.status, rejectedReason: o.rejected_reason, createdAt: o.created_at, lines };
+    return { id: o.id, number: o.order_number, status: o.status, rejectedReason: o.rejected_reason, createdAt: o.created_at, confirmed: Boolean(o.confirmed_at), lines };
   });
 
   const payments: TabPayment[] = (paymentsRes.data ?? []).map((p) => ({

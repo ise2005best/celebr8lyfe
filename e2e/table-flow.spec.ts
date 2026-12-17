@@ -1,6 +1,6 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { formatNaira, remainingShares, splitEqually, tableCharges } from "../lib/money";
-import { barStartsPreparing, markTestGuestsSample, openAlerts, openSharedTab, payOnPos, qrScanCount, resetTable, tabBalance, waiterConfirms, waiterServesAll } from "./db";
+import { barStartsPreparing, guestPhoneOptional, markNamedTestGuestsSample, markTestGuestsSample, openAlerts, openSharedTab, payOnPos, qrScanCount, resetTable, tabBalance, waiterConfirms, waiterServesAll } from "./db";
 
 // Table QR (T-01…T-09) as one evening at table 11: two guests share the table's tab, the waiter and bar act
 // through the database (their screens aren't built yet), and the table pays with an equal split.
@@ -34,7 +34,7 @@ test.afterAll(async () => {
   await markTestGuestsSample([ONE.e164, TWO.e164]);
 });
 
-async function join(page: Page, who: typeof ONE, type: "The table's tab" | "My own tab", action: RegExp) {
+async function join(page: Page, who: typeof ONE, type: "Shared tab" | "Individual tab", action: RegExp) {
   await page.locator('input[type="tel"]').fill(who.digits);
   const name = page.getByPlaceholder("First name or nickname");
   await name.fill(who.name);
@@ -43,6 +43,13 @@ async function join(page: Page, who: typeof ONE, type: "The table's tab" | "My o
 }
 
 const billButton = (page: Page) => page.getByRole("button", { name: /live bill/ });
+const orderBar = (page: Page) => page.getByRole("region", { name: "Your order so far" });
+// E2E_SHOTS=<folder> saves a phone screenshot at each step, for checking the screens against the Figma.
+const snap = async (page: Page, name: string) => {
+  if (!process.env.E2E_SHOTS) return;
+  await page.waitForTimeout(400); // let sheets finish rising
+  await page.screenshot({ path: `${process.env.E2E_SHOTS}/${name}.png` });
+};
 // The bill opens in a sheet over the page; the menu stays underneath, so look inside the sheet.
 const bill = (page: Page) => page.getByRole("dialog", { name: /bill/ });
 const addButton = (page: Page, item: string) => page.getByRole("button", { name: `Add ${item}`, exact: true }).first();
@@ -55,10 +62,11 @@ test("T-00 an inactive or made-up code shows a clear message", async ({ page }) 
 test("T-01 scanning opens the table page, with no account, and records the scan", async () => {
   const before = await qrScanCount(TOKEN);
   await one.goto(`/t/${TOKEN}`);
-  await expect(one.getByText(`Table ${TABLE}`)).toBeVisible();
+  await expect(one.getByText(`Table ${TABLE}`).first()).toBeVisible();
   await expect(one.getByText(/Cocktail of the Month/)).toBeVisible();
-  for (const label of ["Menu", "Create Your Drink", "Book the Lounge"]) await expect(one.getByRole("button", { name: new RegExp(label) })).toBeVisible();
+  for (const label of ["Menu", "Create Your Drink", "Book The Lounge", "VIP Membership"]) await expect(one.getByRole("button", { name: new RegExp(label) })).toBeVisible();
   await expect.poll(() => qrScanCount(TOKEN)).toBe(before + 1);
+  await snap(one, "01-home");
 });
 
 test("Menu: a section tab jumps there and turns gold; items open in a sheet; Add puts them in the order", async () => {
@@ -69,33 +77,47 @@ test("Menu: a section tab jumps there and turns gold; items open in a sheet; Add
   await one.evaluate(() => window.scrollTo(0, 0));
   await one.getByRole("button", { name: "About Guinness Martini" }).first().click();
   await expect(one.getByText("Note for the bar")).toBeVisible();
+  await snap(one, "02-drink");
   await one.getByPlaceholder("e.g. no ice, extra spicy").fill("Less ice");
-  await one.getByRole("button", { name: /^Add · ₦16,000/ }).click();
+  await one.getByRole("button", { name: /^Add • ₦16,000/ }).click();
   await addButton(one, "Lagos Waters").click();
-  await expect(one.getByRole("button", { name: /View order/ })).toContainText("₦30,000");
+  // Add turns into − 1 + under the photo.
+  await expect(one.getByRole("button", { name: "One more Lagos Waters" }).first()).toBeVisible();
+  await expect(orderBar(one)).toContainText("₦30,000");
+  await expect(orderBar(one)).toContainText("2 items");
+  await snap(one, "03-menu-cart");
 });
 
 test("T-02/T-03 first send asks for name and phone once, then the first order waits for the waiter", async () => {
   await one.getByRole("button", { name: /View order/ }).click();
   await expect(one.getByText(/10% service fee and 5% consumption tax/)).toBeVisible();
+  await snap(one, "04-cart");
   await one.getByRole("button", { name: "Send order" }).click();
   await expect(one.getByRole("heading", { name: `Join Table ${TABLE}` })).toBeVisible();
-  await join(one, ONE, "The table's tab", /Join and send order/);
-  await expect(one.getByText(/Your waiter will confirm it/)).toBeVisible();
+  // Nothing is chosen at first: tapping Join says what's missing.
+  await one.getByRole("button", { name: /Join and send order/ }).click();
+  await expect(one.getByText("Choose a tab to continue.")).toBeVisible();
+  await expect(one.getByText("Add your name or a nickname.")).toBeVisible();
+  await snap(one, "05-join-hints");
+  await join(one, ONE, "Shared tab", /Join and send order/);
+  await expect(one.getByRole("heading", { name: "Waiting for confirmation" })).toBeVisible();
+  await expect(one.getByText(/will confirm it before it.s made/)).toBeVisible();
+  await snap(one, "06-waiting");
+  await one.getByRole("button", { name: "Back to menu" }).click();
   tabId = (await openSharedTab(TABLE))!.id;
   expect(tabId).toBeTruthy();
 });
 
 test("T-04 live bill: floating button bottom right, items with status and the breakdown", async () => {
   const fab = billButton(one);
-  await expect(fab).toContainText("Table's bill");
+  await expect(fab).toContainText("Bill");
   const box = (await fab.boundingBox())!;
   const vp = one.viewportSize()!;
   expect(box.x + box.width).toBeGreaterThan(vp.width - 40);
   expect(box.y + box.height).toBeGreaterThan(vp.height - 120);
   await fab.click();
-  await expect(one.getByRole("heading", { name: "Table's bill" })).toBeVisible();
-  await expect(one.getByText("Waiting for your waiter to confirm")).toBeVisible();
+  await expect(one.getByRole("heading", { name: /Table.s bill/ })).toBeVisible();
+  await expect(one.getByText("Waiting for your waiter to confirm").first()).toBeVisible();
   const c = tableCharges(30_000_00);
   await expect(one.getByText(formatNaira(c.subtotalKobo)).first()).toBeVisible();
   await expect(one.getByText("Service fee (10%)")).toBeVisible();
@@ -103,10 +125,11 @@ test("T-04 live bill: floating button bottom right, items with status and the br
   await expect(one.getByText("Consumption tax (5%)")).toBeVisible();
   await expect(one.getByText(formatNaira(c.consumptionTaxKobo))).toBeVisible();
   await expect(one.getByText(formatNaira(c.totalKobo)).first()).toBeVisible();
+  await snap(one, "07-bill");
 });
 
-test("Until the waiter confirms: Ready to pay and Order more are locked, and more orders can't be sent", async () => {
-  await expect(one.getByRole("button", { name: "Ready to pay" })).toBeDisabled();
+test("Until the waiter confirms: Pay now and Order more are locked, and more orders can't be sent", async () => {
+  await expect(one.getByRole("button", { name: "Pay now" })).toBeDisabled();
   await expect(one.getByRole("button", { name: "Order more" })).toBeDisabled();
   await one.keyboard.press("Escape");
   await addButton(one, "Guinness Martini").click();
@@ -114,7 +137,7 @@ test("Until the waiter confirms: Ready to pay and Order more are locked, and mor
   await expect(one.getByRole("button", { name: "Send order" })).toBeDisabled();
   await expect(one.getByText(/confirming the table.s first order/)).toBeVisible();
   // Empty the cart again.
-  await one.getByRole("button", { name: "Less" }).click();
+  await one.getByRole("dialog", { name: "Your order" }).getByRole("button", { name: /One less/ }).click();
   await one.keyboard.press("Escape");
 });
 
@@ -122,14 +145,15 @@ test("T-05 while the waiter hasn't confirmed, a guest can remove their own item"
   await billButton(one).click();
   const lagos = bill(one).locator("li", { hasText: "Lagos Waters" });
   await lagos.getByRole("button", { name: "Remove" }).click();
-  const confirm = one.getByRole("alertdialog", { name: "Remove this item?" });
-  await expect(confirm.getByText("Lagos Waters")).toBeVisible();
+  const confirm = one.getByRole("dialog", { name: "Remove Lagos Waters?" });
+  await expect(confirm.getByText(/hasn.t confirmed it yet/)).toBeVisible();
+  await snap(one, "08-remove");
   // "Keep it" closes the dialog and leaves the item on the bill.
   await confirm.getByRole("button", { name: "Keep it" }).click();
   await expect(confirm).toHaveCount(0);
   await expect(lagos.getByText("Removed")).toHaveCount(0);
   await lagos.getByRole("button", { name: "Remove" }).click();
-  await confirm.getByRole("button", { name: "Remove item" }).click();
+  await confirm.getByRole("button", { name: "Remove it" }).click();
   await expect(confirm).toHaveCount(0);
   await expect(lagos.getByText("Removed")).toBeVisible();
   await expect(bill(one).getByText(formatNaira(tableCharges(16_000_00).totalKobo)).first()).toBeVisible();
@@ -140,18 +164,28 @@ test("T-03/T-04 waiter confirms; the guest's bill updates live without a refresh
   await billButton(one).click();
   const started = Date.now();
   expect(await waiterConfirms(tabId)).toBe(1);
-  await expect(one.getByText("Sent to the bar and kitchen")).toBeVisible({ timeout: 20_000 });
+  await expect(bill(one).getByText("Confirmed by waiter").first()).toBeVisible({ timeout: 20_000 });
   const ms = Date.now() - started;
   test.info().annotations.push({ type: "live update", description: `${ms} ms from waiter confirm to the guest's screen (dev server)` });
   await expect(one.getByRole("button", { name: "Order more" })).toBeEnabled();
+  await expect(one.getByRole("status").getByText("Order confirmed")).toBeVisible();
+  await snap(one, "09-confirmed");
 });
 
 test("T-05 once sent, the guest can't remove items; the bar's progress shows live", async () => {
   const martini = bill(one).locator("li", { hasText: "Guinness Martini" });
-  await expect(martini.getByText("Sent", { exact: true })).toBeVisible();
-  await expect(martini.getByRole("button", { name: "Remove" })).toHaveCount(0);
+  await expect(martini.getByText("Confirmed by waiter")).toBeVisible();
+  // Remove now explains why not, and offers to call the waiter, instead of taking it off.
+  await martini.getByRole("button", { name: "Remove" }).click();
+  const tooLate = one.getByRole("dialog", { name: "This has gone to the bar" });
+  await expect(tooLate.getByText(/can.t be removed here/)).toBeVisible();
+  await expect(tooLate.getByRole("button", { name: "Call waiter" })).toBeVisible();
+  await snap(one, "10-too-late");
+  await tooLate.getByRole("button", { name: "Close" }).click();
+  await expect(tooLate).toHaveCount(0);
+  await expect(martini.getByText("Removed")).toHaveCount(0);
   expect(await barStartsPreparing(tabId)).toBeGreaterThan(0);
-  await expect(martini.getByText("Preparing")).toBeVisible({ timeout: 20_000 });
+  await expect(martini.getByText("Being prepared")).toBeVisible({ timeout: 20_000 });
 });
 
 test("T-02 a second guest joins the same tab and sees everyone's items labelled by name", async () => {
@@ -160,42 +194,48 @@ test("T-02 a second guest joins the same tab and sees everyone's items labelled 
   await addButton(two, "Smoky Sunset").click();
   await two.getByRole("button", { name: /View order/ }).click();
   await two.getByRole("button", { name: "Send order" }).click();
-  await join(two, TWO, "The table's tab", /Join and send order/);
-  await expect(two.getByText(/sent to the bar and kitchen/)).toBeVisible(); // later orders skip confirmation
+  await join(two, TWO, "Shared tab", /Join and send order/);
+  await expect(two.getByRole("status").getByText(/Order #\d+ sent/)).toBeVisible(); // later orders skip confirmation
   await billButton(two).click();
   await expect(bill(two).getByText(`with ${ONE.name}`)).toBeVisible();
   await expect(bill(two).locator("li", { hasText: "Guinness Martini" })).toContainText(ONE.name);
   await expect(bill(two).locator("li", { hasText: "Smoky Sunset" })).toContainText("You");
+  await snap(two, "11-bill-shared");
   await two.keyboard.press("Escape");
 });
 
-test("T-06 Call table waiter alerts the table's waiter", async () => {
+test("T-06 Call waiter (in the header) asks first, then alerts the table's waiter", async () => {
   await one.goto(`/t/${TOKEN}`);
-  await one.getByRole("button", { name: /Call table waiter/ }).click();
+  await one.getByRole("button", { name: "Call waiter" }).click();
+  const sheet = one.getByRole("dialog", { name: "Call your waiter?" });
+  await expect(sheet.getByText(`will come to table ${TABLE}`)).toBeVisible();
+  await snap(one, "12-call");
+  await sheet.getByRole("button", { name: /^Call / }).click();
   await expect(one.getByText("Your waiter is on the way.")).toBeVisible();
   await expect.poll(async () => (await openAlerts(tabId, "help")).length).toBe(1);
-  await expect(one.getByRole("button", { name: /Waiter is on the way/ })).toBeVisible();
+  await expect(one.getByRole("button", { name: "Waiter is coming" })).toBeVisible();
 });
 
 test("T-02 rescanning on the same phone returns to the same tab", async () => {
   await one.reload();
-  await expect(one.getByRole("heading", { name: `Hi ${ONE.name}` })).toBeVisible();
-  await expect(billButton(one)).toContainText("Table's bill");
+  await expect(one.getByRole("heading", { name: `Welcome back, ${ONE.name}` })).toBeVisible();
+  await expect(billButton(one)).toContainText("Bill");
 });
 
-test("T-07 Ready to pay stays locked until everything on the bill has been served", async () => {
+test("T-07 Pay now stays locked until everything on the bill has been served", async () => {
   await billButton(one).click();
-  await expect(one.getByRole("button", { name: "Ready to pay" })).toBeDisabled();
-  await expect(one.getByText("You can pay once everything you've ordered has been served.")).toBeVisible();
+  await expect(one.getByRole("button", { name: "Pay now" })).toBeDisabled();
+  await expect(one.getByText(/You can pay once everything you.ve ordered has been served/)).toBeVisible();
   expect(await waiterServesAll(tabId)).toBeGreaterThan(0);
-  await expect(one.getByRole("button", { name: "Ready to pay" })).toBeEnabled({ timeout: 20_000 });
+  await expect(one.getByRole("button", { name: "Pay now" })).toBeEnabled({ timeout: 20_000 });
 });
 
-test("T-07 Ready to pay: equal split across 3, waiter alerted with each amount", async () => {
-  await one.getByRole("button", { name: "Ready to pay" }).click();
+test("T-07 Pay now: equal split across 3, waiter alerted with each amount", async () => {
+  await one.getByRole("button", { name: "Pay now" }).click();
   await one.getByRole("button", { name: "Split equally" }).click();
-  await bill(one).getByRole("button", { name: "More", exact: true }).click();
+  await bill(one).getByRole("button", { name: "More payers" }).click();
   await expect(one.getByText(/3 payers/)).toBeVisible();
+  await snap(one, "13-split");
   await one.getByRole("button", { name: "Call waiter to pay" }).click();
   await expect(one.getByText("Your waiter is bringing the card machine")).toBeVisible();
 
@@ -227,28 +267,81 @@ test("T-08 after the POS payments the guest sees All paid and the receipt", asyn
   await expect(one.getByText(/All paid/)).toBeVisible({ timeout: 20_000 });
   await expect(one.getByText("E2E-POS-1")).toBeVisible();
   await expect(one.getByRole("button", { name: "Start a new order" })).toBeVisible();
+  await snap(one, "14-paid");
 });
 
-test("Start my own tab: explains first, then new orders go on the guest's own bill", async () => {
-  // A fresh shared tab for the table, with one order on it.
+test("A first order the waiter turns down: the guest sees why, and Edit order puts it back in the cart", async () => {
+  // A fresh shared tab for the table; its first order waits for the waiter again.
   await one.getByRole("button", { name: "Start a new order" }).click();
   await addButton(one, "Lagos Waters").click();
   await one.getByRole("button", { name: /View order/ }).click();
   await one.getByRole("button", { name: "Send order" }).click();
-  await expect(one.getByText(/Your waiter will confirm it/)).toBeVisible();
+  await expect(one.getByRole("heading", { name: "Waiting for confirmation" })).toBeVisible();
+  const shared = (await openSharedTab(TABLE))!.id;
+  expect(await waiterConfirms(shared, false)).toBe(1);
+  await expect(one.getByRole("heading", { name: /We couldn.t take that order/ })).toBeVisible({ timeout: 20_000 });
+  await expect(one.getByText(/says: “Out of stock\.” Nothing was added to your bill/)).toBeVisible();
+  await snap(one, "15-rejected");
+  await one.getByRole("button", { name: "Edit order" }).click();
+  await expect(one.getByRole("dialog", { name: "Your order" }).getByText("Lagos Waters")).toBeVisible();
+});
+
+test("Start my own tab: explains first, then new orders go on the guest's own bill", async () => {
+  // Send the edited order again (the cart is open from Edit order); it waits for the waiter as the table's first.
+  await one.getByRole("button", { name: "Send order" }).click();
+  await expect(one.getByRole("heading", { name: "Waiting for confirmation" })).toBeVisible();
   const shared = (await openSharedTab(TABLE))!.id;
   await waiterConfirms(shared);
+  // Confirmed: the waiting page moves on to the menu by itself, with the toast.
+  await expect(one.getByRole("status").getByText("Order confirmed")).toBeVisible({ timeout: 20_000 });
+  await expect(one.getByRole("heading", { name: "Menu" })).toBeVisible();
 
   await billButton(one).click();
   await one.getByRole("button", { name: "Start my own tab instead" }).click();
-  const dialog = one.getByRole("alertdialog");
-  await expect(dialog).toContainText("stays on the table's tab");
+  const dialog = one.getByRole("dialog", { name: "Start your own tab?" });
+  await expect(dialog).toContainText(/stays on the table.s tab/);
   await dialog.getByRole("button", { name: /Stay on the table/ }).click();
   await expect(dialog).toHaveCount(0);
 
   await one.getByRole("button", { name: "Start my own tab instead" }).click();
-  await one.getByRole("alertdialog").getByRole("button", { name: "Start my own tab" }).click();
+  await dialog.getByRole("button", { name: "Start my own tab" }).click();
   await expect(one.getByRole("heading", { name: "Your bill" })).toBeVisible({ timeout: 20_000 });
   await expect(bill(one).getByText("Lagos Waters")).toHaveCount(0); // earlier items stay on the table's tab
   expect(await tabBalance(shared)).toBeGreaterThan(0);
+});
+
+test("T-02 a guest can join with a name only: the phone number is optional", async ({ browser }) => {
+  const NAME_ONLY = "Tester Three";
+  await resetTable(10);
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+  try {
+    const page = await ctx.newPage();
+    await page.goto("/t/sample-table-10");
+    await page.getByRole("button", { name: /Cocktails, drinks and food/ }).click();
+    await addButton(page, "Lagos Waters").click();
+    await page.getByRole("button", { name: /View order/ }).click();
+    await page.getByRole("button", { name: "Send order" }).click();
+    await expect(page.getByText("Phone number (optional)")).toBeVisible();
+    // A half-typed number is still caught.
+    await page.locator('input[type="tel"]').fill("0803");
+    await page.getByPlaceholder("First name or nickname").fill(NAME_ONLY);
+    await page.getByRole("button", { name: /Shared tab/ }).click();
+    await page.getByRole("button", { name: /Join and send order/ }).click();
+    await expect(page.getByText(/Enter the 11-digit phone number/)).toBeVisible();
+    // No number at all is fine.
+    await page.locator('input[type="tel"]').fill("");
+    await page.getByRole("button", { name: /Join and send order/ }).click();
+    if (await guestPhoneOptional()) {
+      await expect(page.getByRole("heading", { name: "Waiting for confirmation" })).toBeVisible();
+      await page.reload(); // the session cookie, not a phone number, brings them back to their tab
+      await expect(page.getByRole("heading", { name: `Welcome back, ${NAME_ONLY}` })).toBeVisible();
+    } else {
+      // The database hasn't had migration 20261217000100 yet: the guest is told plainly what to do.
+      await expect(page.getByText("Please add your phone number to join.")).toBeVisible();
+    }
+  } finally {
+    await ctx.close();
+    await resetTable(10);
+    await markNamedTestGuestsSample([NAME_ONLY]);
+  }
 });

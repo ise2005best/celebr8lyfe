@@ -106,7 +106,7 @@ const lineSchema = z
 
 const sendSchema = z.object({ token, lines: z.array(lineSchema).min(1).max(40) });
 
-export type SentOrder = { orderNumber: number; status: "awaiting_confirmation" | "sent" };
+export type SentOrder = { orderId: string; orderNumber: number; status: "awaiting_confirmation" | "sent" };
 
 /** T-03: the table's first order waits for the waiter; later orders go straight to the bar and kitchen. */
 export async function sendTableOrder(input: z.input<typeof sendSchema>) {
@@ -116,7 +116,7 @@ export async function sendTableOrder(input: z.input<typeof sendSchema>) {
     const { guestId, tab } = await myOpenTab(parsed.data.token);
     // More orders wait until the waiter has confirmed the table's first one (agreed 10 Dec).
     if (tab.awaitingConfirmation) fail("first_order_pending");
-    const order = await rpc<{ order_number: number; status: SentOrder["status"] }>("place_order", {
+    const order = await rpc<{ order_id: string; order_number: number; status: SentOrder["status"] }>("place_order", {
       p: {
         channel: "table",
         guest_id: guestId,
@@ -124,7 +124,7 @@ export async function sendTableOrder(input: z.input<typeof sendSchema>) {
         lines: parsed.data.lines.map((l) => ({ menu_item_id: l.menuItemId, option_ids: l.optionIds, quantity: l.quantity, notes: l.notes })),
       },
     });
-    return { orderNumber: order.order_number, status: order.status };
+    return { orderId: order.order_id, orderNumber: order.order_number, status: order.status };
   });
 }
 

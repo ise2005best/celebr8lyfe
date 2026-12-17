@@ -91,8 +91,9 @@ test("W-02 a guest's first order alerts the waiter, who confirms it; the guest s
   await guest.getByRole("button", { name: "Send order" }).click();
   await guest.locator('input[type="tel"]').fill(GUEST.digits);
   await guest.getByPlaceholder("First name or nickname").fill(GUEST.name);
+  await guest.getByRole("button", { name: /Shared tab/ }).click();
   await guest.getByRole("button", { name: /Join and send order/ }).click();
-  await expect(guest.getByText(/Your waiter will confirm it/)).toBeVisible();
+  await expect(guest.getByRole("heading", { name: "Waiting for confirmation" })).toBeVisible();
 
   const card = alertCard(waiter, new RegExp(`Confirm first order · Table ${TABLE}`));
   await expect(card).toBeVisible({ timeout: 20_000 });
@@ -105,8 +106,10 @@ test("W-02 a guest's first order alerts the waiter, who confirms it; the guest s
   await panel.getByRole("button", { name: "Done" }).click();
   await expect(card).toHaveCount(0);
 
+  // Confirmed: the guest's waiting page moves on to the menu by itself.
+  await expect(guest.getByRole("heading", { name: "Menu" })).toBeVisible({ timeout: 20_000 });
   await guest.getByRole("button", { name: /live bill/ }).click();
-  await expect(guest.getByText("Sent to the bar and kitchen")).toBeVisible({ timeout: 20_000 });
+  await expect(guest.getByText("Confirmed by waiter").first()).toBeVisible({ timeout: 20_000 });
 });
 
 test("B-01/B-02 drinks go to the bar and food to the kitchen, each with only its own items", async () => {
@@ -122,7 +125,7 @@ test("B-03 Start shows Preparing to the guest and tells the waiter; Ready alerts
   await t.getByRole("button", { name: "Start" }).click();
   await expect(t.getByText("Preparing")).toBeVisible({ timeout: 20_000 });
   await expect(t.getByText("New", { exact: true })).toHaveCount(0);
-  await expect(guest.locator("li", { hasText: "Guinness Martini" }).getByText("Preparing")).toBeVisible({ timeout: 20_000 });
+  await expect(guest.locator("li", { hasText: "Guinness Martini" }).getByText("Being prepared")).toBeVisible({ timeout: 20_000 });
 
   const preparing = alertCard(waiter, new RegExp(`Being prepared · Table ${TABLE}`));
   const prepAlerts = await hasAlertType("preparing"); // migration 20261210000700

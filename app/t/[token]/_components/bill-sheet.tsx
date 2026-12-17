@@ -1,47 +1,57 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Button } from "@/components/ui/button";
-import { IconArrowLeft } from "@/components/ui/icons";
-import { Stepper } from "@/components/ui/stepper";
-import type { TabLine, TabView } from "@/lib/data/table";
+import { Photo } from "@/components/ui/photo";
+import type { TabLine, TabOrder, TabView } from "@/lib/data/table";
 import { formatNaira, splitEqually } from "@/lib/money";
 import { cn } from "@/lib/cn";
-import type { LineStatus } from "@/lib/types";
 import { removeMyLine, requestBill, startTab } from "../actions";
+import { QtyBox } from "./drink-sheet";
+import { BackSquare, ConfirmSheet, Handle, Rule, TButton } from "./ui";
 
 type Props = {
   token: string;
   tableNumber: number;
   tab: TabView;
+  /** Opens the call-waiter sheet. */
   onHelp: () => void;
+  /** Calls the waiter straight away (the guest has already been asked). */
+  onHelpNow: () => void;
   onChanged: () => void;
   onOrderMore: () => void;
 };
 
-const LINE_LABEL: Record<LineStatus, string> = {
-  sent: "Sent",
-  preparing: "Preparing",
-  ready: "Ready",
-  served: "Served",
-  collected: "Collected",
-  removed: "Removed",
-  voided: "Voided",
-};
+type Status = { text: string; tone: "gold" | "ok" | "bad" | "muted" } | null;
 
-const LINE_TONE: Partial<Record<LineStatus, string>> = {
-  preparing: "bg-warn/15 text-warn",
-  ready: "bg-ok/15 text-ok",
-};
+const TONE = { gold: "text-gold", ok: "text-confirm", bad: "text-remove", muted: "text-white/50" } as const;
 
-const timeFmt = new Intl.DateTimeFormat("en-NG", { hour: "numeric", minute: "2-digit", timeZone: "Africa/Lagos" });
+/** What a line's status reads as on the guest's bill. */
+function statusOf(line: TabLine, order: TabOrder): Status {
+  if (line.status === "removed" || line.status === "voided") return null;
+  if (order.status === "awaiting_confirmation") return { text: "Waiting for your waiter to confirm", tone: "gold" };
+  if (order.status === "rejected") return { text: "Not accepted", tone: "bad" };
+  if (order.status === "cancelled") return { text: "Cancelled", tone: "muted" };
+  if (line.voidPending) return { text: "Removal pending", tone: "muted" };
+  const place = line.station === "bar" ? "bar" : "kitchen";
+  switch (line.status) {
+    case "sent":
+      return order.confirmed ? { text: "Confirmed by waiter", tone: "ok" } : { text: `Sent to the ${place}`, tone: "ok" };
+    case "preparing":
+      return { text: "Being prepared", tone: "gold" };
+    case "ready":
+      return { text: "Ready", tone: "ok" };
+    default:
+      return { text: line.status === "collected" ? "Collected" : "Served", tone: "muted" };
+  }
+}
 
-/** T-04…T-08: the live bill. Items and their status, remove until started, ready to pay, receipt once paid. */
-export function BillSheet({ token, tableNumber, tab, onHelp, onChanged, onOrderMore }: Props) {
+/** T-04…T-08, as the Figma: the live bill, remove before the waiter confirms, Pay now once everything's served, receipt. */
+export function BillSheet({ token, tableNumber, tab, onHelp, onHelpNow, onChanged, onOrderMore }: Props) {
   const [paying, setPaying] = useState(false);
   const [payers, setPayers] = useState(tab.splitCount && tab.splitCount > 1 ? tab.splitCount : 1);
   const [mode, setMode] = useState<"one" | "split">(tab.splitCount && tab.splitCount > 1 ? "split" : "one");
   const [confirmRemove, setConfirmRemove] = useState<TabLine | null>(null);
+  const [tooLate, setTooLate] = useState<TabLine | null>(null);
   const [askPrivate, setAskPrivate] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
@@ -53,6 +63,8 @@ export function BillSheet({ token, tableNumber, tab, onHelp, onChanged, onOrderM
   const requestedAmounts = tab.splitAmounts ?? [];
   const firstPayer = (tab.splitCount ?? 1) - requestedAmounts.length + 1;
   const canPay = tab.balanceKobo > 0 && !tab.awaitingConfirmation && tab.allServed;
+  const shared = tab.type === "shared";
+  const lines = tab.orders.flatMap((order) => order.lines.map((line) => ({ line, order })));
 
   const run = (fn: () => Promise<{ ok: boolean; message?: string }>, after?: () => void) => {
     setError(null);
@@ -68,294 +80,283 @@ export function BillSheet({ token, tableNumber, tab, onHelp, onChanged, onOrderM
 
   return (
     <div className="flex flex-col">
-      <div className="px-5 pb-3 pt-5">
-        <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-line-strong" />
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <h2 className="text-xl font-semibold tracking-tight">{tab.type === "shared" ? "Table's bill" : "Your bill"}</h2>
-            <p className="mt-0.5 text-sm text-muted">
-              Table {tableNumber} · {tab.type === "shared" ? (tab.others.length ? `with ${tab.others.join(", ")}` : "shared with your table") : "private"}
-            </p>
-          </div>
-          {!settled && (
-            <span className="flex items-center gap-1.5 rounded-lg bg-raised px-2.5 py-1 text-xs text-muted">
-              <span className="h-1.5 w-1.5 rounded-full bg-ok" /> Live
-            </span>
-          )}
-        </div>
+      <Handle className="mt-[14px] tab:mt-[15.5px]" />
+      <div className="pl-[22px] pr-[21px] tab:px-[54px]">
+        <h2 className="trim mt-[11px] font-jakarta text-[20px] font-semibold tab:mt-[25.5px] tab:text-[30px] leading-none text-white">{shared ? "Table’s bill" : "Your bill"}</h2>
+        <p className="mt-[9px] flex items-center gap-[5px] font-jakarta text-[10px] text-white/50 tab:mt-[13px] tab:gap-[10px] tab:text-[20px]">
+          <span className="trim">Table {tableNumber}</span>
+          <span className="size-[2px] rounded-full bg-white/50 tab:size-[4px]" />
+          <span className="trim">{shared ? (tab.others.length ? `with ${tab.others.join(", ")}` : "shared with your table") : "just your orders"}</span>
+        </p>
       </div>
 
-      {settled && (
-        <div className="mx-5 mb-2 rounded-xl bg-ok/12 px-4 py-3.5">
-          <div className="font-semibold text-ok">All paid. Thank you, {tab.me.name}.</div>
-          <p className="mt-0.5 text-sm text-muted">Your receipt is below. Ask your waiter if you&apos;d like a printed copy.</p>
-        </div>
-      )}
+      <div className="ml-[21px] mr-[21px] tab:mx-[50px]">
+        <Rule className="mt-[14.5px] bg-white/20 tab:mt-[18px]" />
 
-      {tab.billRequested && !settled && (
-        <div className="mx-5 mb-2 rounded-xl bg-gold-soft px-4 py-3.5">
-          <div className="font-semibold text-gold">Your waiter is bringing the card machine</div>
-          {requestedAmounts.length > 1 ? (
-            <ul className="tnum mt-1.5 space-y-0.5 text-sm">
-              {requestedAmounts.map((a, i) => (
-                <li key={i} className="flex justify-between">
-                  <span className="text-muted">Payer {firstPayer + i}</span>
-                  <span>{formatNaira(a)}</span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="tnum mt-0.5 text-sm text-muted">To pay: {formatNaira(tab.balanceKobo)}</p>
-          )}
-        </div>
-      )}
+        {settled && (
+          <Notice title={`All paid. Thank you, ${tab.me.name}.`} tone="ok">
+            Your receipt is below. Ask your waiter if you&apos;d like a printed copy.
+          </Notice>
+        )}
+        {tab.billRequested && !settled && (
+          <Notice title="Your waiter is bringing the card machine">
+            {requestedAmounts.length > 1 ? (
+              <ul className="flex flex-col gap-[6px] tab:gap-[10px]">
+                {requestedAmounts.map((a, i) => (
+                  <li key={i} className="flex justify-between">
+                    <span>Payer {firstPayer + i}</span>
+                    <span className="text-white">{formatNaira(a)}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <span>To pay: {formatNaira(tab.balanceKobo)}</span>
+            )}
+          </Notice>
+        )}
 
-      <div className="px-5">
-        {tab.orders.length === 0 && <p className="py-6 text-center text-muted">No orders yet. Your items show up here as soon as you send them.</p>}
-        {tab.orders.map((order) => (
-          <section key={order.id} className="border-t border-line py-3 first:border-t-0">
-            <div className="mb-1.5 flex items-center justify-between text-xs text-muted">
-              <span className="tnum">
-                Order #{order.number} · {timeFmt.format(new Date(order.createdAt))}
-              </span>
-              <OrderStatusLabel status={order.status} reason={order.rejectedReason} />
-            </div>
-            <ul className="flex flex-col">
-              {order.lines.map((line) => (
-                <Line
-                  key={line.id}
-                  line={line}
-                  shared={tab.type === "shared"}
-                  busy={pending}
-                  onRemove={() => {
-                    setError(null);
-                    setConfirmRemove(line);
-                  }}
-                />
-              ))}
-            </ul>
-          </section>
-        ))}
-      </div>
+        {lines.length === 0 && <p className="trim py-[24px] text-center font-jakarta text-[10px] text-white/50 tab:py-[40px] tab:text-[20px]">No orders yet. Your items show up here as soon as you send them.</p>}
+        <ul>
+          {lines.map(({ line, order }) => (
+            <Line
+              key={line.id}
+              line={line}
+              status={statusOf(line, order)}
+              shared={shared}
+              open={confirmRemove?.id === line.id || tooLate?.id === line.id}
+              onRemove={() => {
+                setError(null);
+                if (line.removable) setConfirmRemove(line);
+                else setTooLate(line);
+              }}
+            />
+          ))}
+        </ul>
 
-      {tab.subtotalKobo > 0 && (
-        <div className="tnum mx-5 mt-2 space-y-1.5 border-t border-line pt-3">
-          <Row label="Subtotal" value={formatNaira(tab.subtotalKobo)} />
-          <Row label={`Service fee (${pct(tab.serviceFeeBps)})`} value={formatNaira(tab.serviceFeeKobo)} />
-          <Row label={`Consumption tax (${pct(tab.consumptionTaxBps)})`} value={formatNaira(tab.consumptionTaxKobo)} />
-          <div className="flex justify-between pt-0.5 font-semibold">
-            <span>Total</span>
-            <span>{formatNaira(tab.totalKobo)}</span>
+        {tab.subtotalKobo > 0 && (
+          <div className="flex flex-col gap-[10px] pt-[14px] font-jakarta text-[10px] text-white tab:gap-[20px] tab:pr-[4px] tab:pt-[27px] tab:text-[20px]">
+            <Row label="Subtotal" value={formatNaira(tab.subtotalKobo)} />
+            <Row label={`Service fee (${pct(tab.serviceFeeBps)})`} value={formatNaira(tab.serviceFeeKobo)} />
+            <Row label={`Consumption tax (${pct(tab.consumptionTaxBps)})`} value={formatNaira(tab.consumptionTaxKobo)} />
+            <Row label="Total" value={formatNaira(tab.totalKobo)} strong />
           </div>
-        </div>
-      )}
+        )}
 
-      {tab.payments.length > 0 && (
-        <div className="mx-5 mt-3 border-t border-line pt-3">
-          <h3 className="text-xs font-medium uppercase tracking-wide text-subtle">Payments</h3>
-          <ul className="mt-1.5 space-y-1 text-sm">
+        {tab.payments.length > 0 && (
+          <div className="mt-[16px] flex flex-col gap-[10px] border-t border-white/10 pt-[14px] font-jakarta text-[10px] tab:mt-[27px] tab:gap-[20px] tab:pr-[4px] tab:pt-[27px] tab:text-[20px]">
+            <p className="trim text-white/50">Payments</p>
             {tab.payments.map((p) => (
-              <li key={p.id} className="flex justify-between gap-3">
-                <span className="text-muted">
-                  {p.payer ?? "Paid"} · {p.method ?? "card"} · <span className="tnum">{p.reference}</span>
-                </span>
-                <span className="tnum">{formatNaira(p.amountKobo)}</span>
-              </li>
+              <Row
+                key={p.id}
+                label={
+                  <>
+                    {p.payer ?? "Paid"} · {p.method ?? "card"} · <span>{p.reference}</span>
+                  </>
+                }
+                value={formatNaira(p.amountKobo)}
+              />
             ))}
-          </ul>
-        </div>
-      )}
-
-      <div className="sticky bottom-0 mt-3 flex flex-col gap-3 border-t border-line bg-surface/95 px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4 backdrop-blur">
-        <div className="tnum flex items-baseline justify-between">
-          <span className="text-muted">
-            {tab.paidKobo > 0 ? "Left to pay" : "Total"}
-            <span className="ml-1.5 text-xs text-subtle">incl. service fee and tax</span>
-          </span>
-          <span className="text-2xl font-semibold">{formatNaira(Math.max(0, tab.balanceKobo))}</span>
-        </div>
-
-        {error && <p className="rounded-lg bg-bad/15 px-3 py-2 text-sm text-bad">{error}</p>}
-
-        {settled ? (
-          <Button size="lg" block onClick={() => run(() => startTab({ token, type: tab.type }), onOrderMore)} disabled={pending}>
-            Start a new order
-          </Button>
-        ) : paying ? (
-          <div className="flex flex-col gap-3">
-            {tab.type === "shared" ? (
-              <div className="grid grid-cols-2 gap-2">
-                <Mode active={mode === "one"} onClick={() => setMode("one")} title="One person pays" />
-                <Mode
-                  active={mode === "split"}
-                  onClick={() => {
-                    setMode("split");
-                    setPayers((p) => Math.max(2, p));
-                  }}
-                  title="Split equally"
-                />
-              </div>
-            ) : (
-              <p className="text-sm text-muted">This is your own tab, so you pay for your orders only.</p>
-            )}
-            {mode === "split" && tab.type === "shared" && (
-              <div className="flex items-center justify-between rounded-xl bg-raised px-4 py-3">
-                <span className="text-sm">How many people?</span>
-                <Stepper value={payers} onChange={setPayers} min={2} max={30} label="Number of payers" />
-              </div>
-            )}
-            {amounts.length > 1 && (
-              <p className="tnum text-sm text-muted">
-                {amounts.length} payers · {formatNaira(amounts[0])} each
-                {amounts[amounts.length - 1] !== amounts[0] && ` (last pays ${formatNaira(amounts[amounts.length - 1])})`}
-              </p>
-            )}
-            <div className="flex gap-2.5">
-              <Button variant="secondary" size="lg" onClick={() => setPaying(false)} className="w-14 shrink-0 px-0" aria-label="Back">
-                <IconArrowLeft className="h-5 w-5" />
-              </Button>
-              <Button size="lg" block disabled={pending} onClick={() => run(() => requestBill({ token, payers: count }), () => setPaying(false))}>
-                {pending ? "Calling your waiter…" : "Call waiter to pay"}
-              </Button>
-            </div>
-            <p className="text-center text-xs text-subtle">Your waiter brings the card machine. Card, transfer or USSD.</p>
           </div>
-        ) : (
-          <div className="flex flex-col gap-2.5">
-            <Button
-              size="lg"
-              block
-              disabled={!canPay}
-              onClick={() => setPaying(true)}
-            >
-              {tab.billRequested ? "Change how we pay" : "Ready to pay"}
-            </Button>
-            {tab.awaitingConfirmation ? (
-              <p className="-mt-1 text-center text-xs text-subtle">You can order more and pay once your waiter confirms your first order.</p>
-            ) : (
-              tab.balanceKobo > 0 &&
-              !tab.allServed && <p className="-mt-1 text-center text-xs text-subtle">You can pay once everything you&apos;ve ordered has been served.</p>
-            )}
-            <div className="grid grid-cols-2 gap-2.5">
-              <Button variant="secondary" size="md" onClick={onHelp} disabled={tab.helpPending}>
-                {tab.helpPending ? "Waiter is on the way" : "Call table waiter"}
-              </Button>
-              <Button variant="tint" size="md" onClick={onOrderMore} disabled={tab.awaitingConfirmation}>
-                Order more
-              </Button>
-            </div>
-            {tab.type === "shared" && (
-              <button
-                type="button"
-                className="min-h-11 text-sm text-muted underline-offset-4 active:underline"
-                onClick={() => setAskPrivate(true)}
-                disabled={pending}
-              >
-                Start my own tab instead
-              </button>
-            )}
-          </div>
+        )}
+
+        {shared && !settled && !paying && (
+          <button type="button" onClick={() => setAskPrivate(true)} disabled={pending} className="relative mt-[16px] flex self-start font-jakarta text-[10px] text-white/50 underline underline-offset-2 after:absolute after:-inset-x-2 after:-inset-y-[18px] tab:mt-[27px] tab:text-[20px] tab:after:-inset-y-[12px]">
+            <span className="trim">Start my own tab instead</span>
+          </button>
         )}
       </div>
 
-      {confirmRemove && (
-        <div className="fixed inset-0 z-[65] flex animate-fade items-end justify-center bg-black/70 p-4 sm:items-center" role="alertdialog" aria-modal="true" aria-labelledby="remove-title">
-          <div className="w-full max-w-[26rem] animate-rise rounded-xl border border-line bg-surface p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
-            <h3 id="remove-title" className="text-lg font-semibold tracking-tight">
-              Remove this item?
-            </h3>
-            <div className="mt-3 flex items-baseline gap-3 rounded-lg bg-raised px-3 py-2.5">
-              <span className="tnum text-muted">{confirmRemove.quantity}×</span>
-              <span className="min-w-0 flex-1 font-medium">{confirmRemove.name}</span>
-              <span className="tnum text-sm">{formatNaira(confirmRemove.unitPriceKobo * confirmRemove.quantity)}</span>
-            </div>
-            <p className="mt-3 text-sm text-muted">It comes off the bill and won&apos;t be made. To have it again, add it to a new order.</p>
-            {error && <p className="mt-3 rounded-lg bg-bad/15 px-3 py-2 text-sm text-bad">{error}</p>}
-            <div className="mt-5 flex flex-col gap-2">
-              <Button
-                variant="danger"
-                size="lg"
-                block
-                disabled={pending}
-                onClick={() => run(() => removeMyLine({ token, lineId: confirmRemove.id }), () => setConfirmRemove(null))}
-              >
-                {pending ? "Removing…" : "Remove item"}
-              </Button>
-              <Button variant="secondary" size="lg" block onClick={() => setConfirmRemove(null)}>
-                Keep it
-              </Button>
-            </div>
-          </div>
+      <div className="sticky bottom-0 mt-[20px] bg-bg pb-[max(6px,env(safe-area-inset-bottom))] tab:mt-[43px] tab:pb-[max(14px,env(safe-area-inset-bottom))]">
+        <Rule />
+        <div className="flex items-baseline justify-between pl-[22px] pr-[21px] pt-[21.5px] tab:pl-[43px] tab:pr-[50px] tab:pt-[24px]">
+          <span className="flex items-baseline gap-[5px] tab:gap-[9px]">
+            <span className="trim font-jakarta text-[16px] font-semibold text-white tab:text-[30px]">{tab.paidKobo > 0 ? "Left to pay" : "Total"}</span>
+            <span className="trim font-jakarta text-[10px] text-white/50 tab:text-[20px]">incl. service fee and tax</span>
+          </span>
+          <span className="trim font-jakarta text-[16px] font-medium text-white tab:text-[30px]">{formatNaira(Math.max(0, tab.balanceKobo))}</span>
         </div>
-      )}
+        <Rule className="mt-[21px] tab:mt-[30.5px]" />
 
-      {askPrivate && (
-        <div className="fixed inset-0 z-[65] flex animate-fade items-end justify-center bg-black/70 p-4 sm:items-center" role="alertdialog" aria-modal="true" aria-labelledby="private-title">
-          <div className="w-full max-w-[26rem] animate-rise rounded-xl border border-line bg-surface p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
-            <h3 id="private-title" className="text-lg font-semibold tracking-tight">
-              Start your own tab?
-            </h3>
-            <ul className="mt-3 space-y-2.5 text-sm">
-              <li className="flex gap-2.5">
-                <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-gold" />
-                <span>Anything you order from now on goes on <span className="font-semibold">your own bill</span>, and you pay for it yourself.</span>
-              </li>
-              <li className="flex gap-2.5">
-                <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-gold" />
-                <span>
-                  What&apos;s already been ordered <span className="font-semibold">stays on the table&apos;s tab</span>
-                  {tab.balanceKobo > 0 && <span className="tnum"> ({formatNaira(tab.balanceKobo)} so far)</span>}, to be paid with the table.
-                </span>
-              </li>
-              <li className="flex gap-2.5">
-                <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-gold" />
-                <span>You&apos;ll only see your own tab after this.</span>
-              </li>
-            </ul>
-            <div className="mt-5 flex flex-col gap-2">
-              <Button
-                size="lg"
-                block
-                disabled={pending}
-                onClick={() => run(() => startTab({ token, type: "private" }), () => setAskPrivate(false))}
-              >
-                {pending ? "Starting your tab…" : "Start my own tab"}
-              </Button>
-              <Button variant="ghost" size="lg" block onClick={() => setAskPrivate(false)}>
-                Stay on the table&apos;s tab
-              </Button>
-            </div>
-          </div>
+        <div className="flex flex-col pl-[22px] pr-[21px] pt-[9.5px] tab:pl-[43px] tab:pr-[50px] tab:pt-[22px]">
+          {error && !confirmRemove && <p className="trim mb-[9px] font-jakarta text-[10px] leading-[14px] text-remove tab:mb-[15px] tab:text-[20px] tab:leading-[25px]">{error}</p>}
+
+          {settled ? (
+            <TButton className="h-[30px] w-full tab:h-[50px]" onClick={() => run(() => startTab({ token, type: tab.type }), onOrderMore)} disabled={pending}>
+              Start a new order
+            </TButton>
+          ) : paying ? (
+            <>
+              {shared ? (
+                <div className="flex gap-[9px] tab:gap-[14px]">
+                  <TButton tone={mode === "one" ? "gold" : "dark"} aria-pressed={mode === "one"} className="h-[30px] flex-1 tab:h-[50px]" onClick={() => setMode("one")}>
+                    One person pays
+                  </TButton>
+                  <TButton
+                    tone={mode === "split" ? "gold" : "dark"}
+                    aria-pressed={mode === "split"}
+                    className="h-[30px] flex-1 tab:h-[50px]"
+                    onClick={() => {
+                      setMode("split");
+                      setPayers((p) => Math.max(2, p));
+                    }}
+                  >
+                    Split equally
+                  </TButton>
+                </div>
+              ) : (
+                <p className="trim font-jakarta text-[10px] text-white/50 tab:text-[20px]">This is your own tab, so you pay for your orders only.</p>
+              )}
+              {mode === "split" && shared && (
+                <div className="mt-[11px] flex items-center tab:mt-[20px]">
+                  <span className="trim flex-1 font-jakarta text-[10px] text-white tab:text-[20px]">How many people?</span>
+                  <QtyBox label="Fewer payers" onClick={() => setPayers((p) => Math.max(2, p - 1))} disabled={payers <= 2}>
+                    -
+                  </QtyBox>
+                  <span className="trim w-[34px] text-center font-jakarta text-[10px] text-white tab:w-[48px] tab:text-[20px]" aria-label="Number of payers">
+                    {payers}
+                  </span>
+                  <QtyBox label="More payers" onClick={() => setPayers((p) => Math.min(30, p + 1))}>
+                    +
+                  </QtyBox>
+                </div>
+              )}
+              {amounts.length > 1 && (
+                <p className="trim mt-[11px] font-jakarta text-[10px] text-white/50 tab:mt-[20px] tab:text-[20px]">
+                  {amounts.length} payers · {formatNaira(amounts[0])} each
+                  {amounts[amounts.length - 1] !== amounts[0] && ` (last pays ${formatNaira(amounts[amounts.length - 1])})`}
+                </p>
+              )}
+              <div className="mt-[11px] flex items-center gap-[12px] tab:mt-[20px] tab:gap-[14px]">
+                <BackSquare onClick={() => setPaying(false)} />
+                <TButton className="h-[30px] flex-1 tab:h-[50px]" disabled={pending} onClick={() => run(() => requestBill({ token, payers: count }), () => setPaying(false))}>
+                  {pending ? "Calling your waiter…" : "Call waiter to pay"}
+                </TButton>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="flex flex-wrap gap-x-[9px] gap-y-[11px] tab:flex-nowrap tab:gap-x-0">
+                <TButton tone="dark" className="h-[30px] flex-1 tab:order-1 tab:h-[50px] tab:w-[145px] tab:flex-none" onClick={onOrderMore} disabled={tab.awaitingConfirmation}>
+                  Order more
+                </TButton>
+                <TButton tone="dark" className="h-[30px] flex-1 tab:order-3 tab:ml-[15px] tab:h-[50px] tab:w-[132px] tab:flex-none" onClick={onHelp} disabled={tab.helpPending}>
+                  {tab.helpPending ? "Waiter is coming" : "Call waiter"}
+                </TButton>
+                <TButton className="h-[30px] w-full tab:order-2 tab:ml-[14px] tab:h-[50px] tab:w-auto tab:flex-1" disabled={!canPay} onClick={() => setPaying(true)}>
+                  {tab.billRequested ? "Change how we pay" : "Pay now"}
+                </TButton>
+              </div>
+            </>
+          )}
         </div>
-      )}
+        <p className="trim mt-[8px] px-[22px] text-center font-jakarta text-[7px] text-white/50 tab:mt-[11px] tab:text-[12px]">
+          {paying
+            ? "Your waiter brings the card machine. Card, transfer or USSD."
+            : !settled && tab.awaitingConfirmation
+              ? "You can order more and pay once your waiter confirms your first order."
+              : !settled && tab.balanceKobo > 0 && !tab.allServed
+                ? "You can pay once everything you’ve ordered has been served."
+                : "You pay at the end, from your live bill."}
+        </p>
+      </div>
+
+      <ConfirmSheet
+        open={Boolean(confirmRemove)}
+        onClose={() => setConfirmRemove(null)}
+        title={`Remove ${confirmRemove?.name ?? "this item"}?`}
+        body="Your waiter hasn’t confirmed it yet, so it comes straight off your bill."
+        error={confirmRemove ? error : null}
+        actions={[
+          {
+            label: pending ? "Removing…" : "Remove it",
+            tone: "outline",
+            disabled: pending,
+            onClick: () => confirmRemove && run(() => removeMyLine({ token, lineId: confirmRemove.id }), () => setConfirmRemove(null)),
+          },
+          { label: "Keep it", tone: "gold", onClick: () => setConfirmRemove(null) },
+        ]}
+      />
+
+      <ConfirmSheet
+        open={Boolean(tooLate)}
+        onClose={() => setTooLate(null)}
+        title={tooLate ? tooLateTitle(tooLate) : ""}
+        body={tooLate ? `${tooLate.name} ${tooLate.status === "sent" ? `has gone to the ${tooLate.station === "bar" ? "bar" : "kitchen"}` : tooLate.status === "ready" ? "is ready" : "is being prepared"}, so it can’t be removed here. Call your waiter and they’ll check with the manager.` : ""}
+        actions={[
+          {
+            label: tab.helpPending ? "Waiter is coming" : "Call waiter",
+            tone: "gold",
+            disabled: tab.helpPending,
+            onClick: () => {
+              setTooLate(null);
+              onHelpNow();
+            },
+          },
+          { label: "Close", tone: "outline", onClick: () => setTooLate(null) },
+        ]}
+      />
+
+      <ConfirmSheet
+        open={askPrivate}
+        onClose={() => setAskPrivate(false)}
+        title="Start your own tab?"
+        body={`New orders go on your own bill, and you pay for them yourself. What’s already ordered stays on the table’s tab${tab.balanceKobo > 0 ? ` (${formatNaira(tab.balanceKobo)} so far)` : ""}, to be paid with the table.`}
+        error={askPrivate ? error : null}
+        actions={[
+          { label: pending ? "Starting your tab…" : "Start my own tab", tone: "gold", disabled: pending, onClick: () => run(() => startTab({ token, type: "private" }), () => setAskPrivate(false)) },
+          { label: "Stay on the table’s tab", tone: "outline", onClick: () => setAskPrivate(false) },
+        ]}
+      />
     </div>
   );
 }
 
+function tooLateTitle(line: TabLine) {
+  const place = line.station === "bar" ? "bar" : "kitchen";
+  if (line.status === "sent") return `This has gone to the ${place}`;
+  if (line.status === "ready") return "This is ready";
+  return `The ${place} has started this`;
+}
+
 const pct = (bps: number) => `${(bps / 100).toLocaleString("en-NG", { maximumFractionDigits: 2 })}%`;
 
-function Line({ line, shared, busy, onRemove }: { line: TabLine; shared: boolean; busy: boolean; onRemove: () => void }) {
+/** One bill line: photo, name, quantity, who ordered it, status; price and Remove on the right. */
+function Line({ line, status, shared, open, onRemove }: { line: TabLine; status: Status; shared: boolean; open: boolean; onRemove: () => void }) {
   const gone = line.status === "removed" || line.status === "voided";
+  const live = !gone && !line.voidPending && line.mine && line.status !== "served" && line.status !== "collected" && status?.tone !== "bad" && status?.text !== "Cancelled";
+  const extra = [line.options.join(" · "), line.notes && `Note: ${line.notes}`].filter(Boolean).join(" · ");
   return (
-    <li className={cn("py-2", gone && "opacity-45")}>
-      <div className="flex items-start gap-3">
-        <span className="tnum w-6 shrink-0 text-muted">{line.quantity}×</span>
-        <div className="min-w-0 flex-1">
-          <div className={cn("font-medium leading-snug", gone && "line-through")}>{line.name}</div>
-          {line.options.length > 0 && <div className="text-xs text-muted">{line.options.join(" · ")}</div>}
-          {line.notes && <div className="text-xs text-muted">Note: {line.notes}</div>}
-          <div className="mt-1 flex min-h-6 flex-wrap items-center gap-1.5 text-xs">
-            <span className={cn("rounded-md px-1.5 py-0.5", LINE_TONE[line.status] ?? "bg-raised text-muted")}>{LINE_LABEL[line.status]}</span>
-            {line.voidPending && <span className="rounded-md bg-raised px-1.5 py-0.5 text-muted">Removal pending</span>}
-            {shared && <span className="text-subtle">{line.mine ? "You" : line.placedBy}</span>}
+    <li className="border-b border-white/10 pb-[13px] pt-[16px] tab:pb-[26px] tab:pr-[16px] tab:pt-[23px]">
+      <div className="flex items-start">
+        <Photo photo={line.photo} name={line.name} station={line.station} width={160} className={cn("size-[50px] shrink-0 rounded-[10px] tab:size-[70px] tab:rounded-[20px]", gone && "grayscale")} />
+        <div className="ml-[15px] min-w-0 flex-1 pt-[10px] tab:ml-[25px] tab:pt-[9px]">
+          <p className={cn("trim truncate-trim font-jakarta text-[12px] font-semibold tab:text-[24px]", gone ? "text-white/50 line-through" : "text-white")}>{line.name}</p>
+          <div className="mt-[15.5px] flex items-center gap-[7px] whitespace-nowrap tab:mt-[18px] tab:gap-[14px]">
+            <span className="trim font-jakarta text-[10px] text-white/50 tab:text-[20px]">X{line.quantity}</span>
+            {shared && (
+              <span className="flex h-[13px] min-w-[33px] items-center justify-center rounded-[2px] bg-field px-[5px] font-jakarta text-[8px] text-white tab:h-[20px] tab:min-w-[62px] tab:rounded-[4px] tab:px-[10px] tab:text-[12px]">
+                <span className="trim">{line.mine ? "You" : (line.placedBy ?? "Guest")}</span>
+              </span>
+            )}
+            {status && <span className={cn("trim truncate-trim font-inter text-[10px] tab:text-[20px]", TONE[status.tone])}>{status.text}</span>}
           </div>
+          {extra && <p className="trim mt-[8px] truncate-trim font-jakarta text-[8px] text-white/50 tab:mt-[14px] tab:text-[14px]">{extra}</p>}
         </div>
-        <div className="flex shrink-0 flex-col items-end">
-          <span className={cn("tnum text-sm", gone && "line-through")}>{formatNaira(line.unitPriceKobo * line.quantity)}</span>
-          {line.removable && (
-            <button type="button" onClick={onRemove} disabled={busy} className="-mr-2 mt-0.5 h-11 rounded-lg px-2 text-sm text-muted active:bg-raised">
-              Remove
-            </button>
+        <div className="ml-[8px] flex shrink-0 flex-col items-end pt-[7px] tab:ml-[16px] tab:pt-[10px]">
+          <span className={cn("trim font-jakarta text-[10px] tab:text-[20px]", gone ? "text-white/50 line-through" : "text-white")}>{formatNaira(line.unitPriceKobo * line.quantity)}</span>
+          {gone ? (
+            <span className="trim mt-[23px] font-jakarta text-[10px] text-white/50 tab:mt-[21.5px] tab:text-[20px]">{line.status === "voided" ? "Voided" : "Removed"}</span>
+          ) : (
+            live && (
+              <button
+                type="button"
+                onClick={onRemove}
+                aria-label={`Remove ${line.name}`}
+                className={cn("relative mt-[23px] flex font-jakarta text-[10px] after:absolute after:-inset-x-3 after:-inset-y-[18px] tab:mt-[21.5px] tab:text-[20px] tab:after:-inset-y-[12px]", open ? "text-remove" : "text-white/50")}
+              >
+                <span className="trim">Remove</span>
+              </button>
+            )
           )}
         </div>
       </div>
@@ -363,32 +364,20 @@ function Line({ line, shared, busy, onRemove }: { line: TabLine; shared: boolean
   );
 }
 
-function OrderStatusLabel({ status, reason }: { status: TabView["orders"][number]["status"]; reason: string | null }) {
-  if (status === "awaiting_confirmation") return <span className="text-gold">Waiting for your waiter to confirm</span>;
-  if (status === "rejected") return <span className="text-bad">Not accepted{reason ? `: ${reason}` : ""}</span>;
-  if (status === "cancelled") return <span>Cancelled</span>;
-  if (status === "completed") return <span>Done</span>;
-  return <span>Sent to the bar and kitchen</span>;
-}
-
-function Mode({ active, onClick, title }: { active: boolean; onClick: () => void; title: string }) {
+function Notice({ title, tone = "gold", children }: { title: string; tone?: "gold" | "ok"; children: React.ReactNode }) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-pressed={active}
-      className={cn("min-h-12 rounded-xl border px-3 text-sm font-semibold transition", active ? "border-gold bg-gold-soft text-gold" : "border-transparent bg-raised")}
-    >
-      {title}
-    </button>
+    <div className={cn("mt-[16px] rounded-[10px] bg-card px-[15px] py-[14px] ring-1 ring-inset tab:mt-[24px] tab:rounded-[20px] tab:px-[22px] tab:py-[22px]", tone === "ok" ? "ring-confirm" : "ring-gold-line")}>
+      <p className={cn("trim font-jakarta text-[12px] font-semibold tab:text-[24px]", tone === "ok" ? "text-confirm" : "text-gold")}>{title}</p>
+      <div className="mt-[10px] font-jakarta text-[10px] leading-[14px] text-white/80 tab:mt-[15px] tab:text-[20px] tab:leading-[25px]">{children}</div>
+    </div>
   );
 }
 
-function Row({ label, value }: { label: string; value: string }) {
+function Row({ label, value, strong }: { label: React.ReactNode; value: string; strong?: boolean }) {
   return (
-    <div className="flex justify-between text-sm text-muted">
-      <span>{label}</span>
-      <span>{value}</span>
+    <div className={cn("flex justify-between gap-3", strong && "font-semibold")}>
+      <span className="trim">{label}</span>
+      <span className="trim">{value}</span>
     </div>
   );
 }

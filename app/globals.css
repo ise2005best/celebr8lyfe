@@ -7,6 +7,8 @@
 */
 /* Portrait screens about 3:4 (iPads), as opposed to the tall 9:16 kiosk screens. */
 @custom-variant tablet-portrait (@media (orientation: portrait) and (min-aspect-ratio: 2/3));
+/* Table QR on a tablet: the Figma's 834 px frames (17 Dec). Phones stay on the 402 px design below this width. */
+@custom-variant tab (@media (min-width: 768px));
 
 @theme {
   --color-bg: #0a0a0a;
@@ -18,15 +20,24 @@
   --color-fg: #f7f6f3;
   --color-muted: #a3a3a3;
   --color-subtle: #6e6e6e;
-  --color-gold: #c9a84c;
-  --color-gold-soft: rgb(201 168 76 / 0.14);
+  --color-gold: #c8a94d;
+  --color-gold-soft: rgb(200 169 77 / 0.14);
+  /* Figma (17 Dec): card fill, field fill, the thin gold edge on cards and chips, and two status colours. */
+  --color-card: #141311;
+  --color-field: #1e1e1e;
+  --color-gold-line: rgb(200 169 77 / 0.28);
+  --color-confirm: #86d3a0;
+  --color-remove: #ff9283;
   --color-ok: #3fcf8e;
   --color-warn: #f5a524;
   --color-bad: #f15b5b;
 
   --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
-  --font-display: var(--font-instrument-serif), ui-serif, Georgia, serif;
+  /* The Figma's serif is "Editor's Note" (a paid font). Instrument Serif stands in until its files are added. */
+  --font-display: "Editor's Note", var(--font-instrument-serif), ui-serif, Georgia, serif;
+  --font-jakarta: var(--nf-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --font-inter: var(--nf-inter), ui-sans-serif, system-ui, sans-serif;
 
   --ease-snap: cubic-bezier(0.2, 0.9, 0.3, 1);
   --animate-rise: rise 220ms var(--ease-snap);
@@ -83,6 +94,20 @@ body {
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
+}
+
+/* Figma measures text from the top of the capitals to the baseline. Trimming the line box the same way lets the
+   spacing below match the Figma's numbers exactly. */
+@utility trim {
+  text-box: trim-both cap alphabetic;
+}
+
+/* One line with "…", for trimmed text: clips a little past the box so descenders (g, y) still show. */
+@utility truncate-trim {
+  overflow: clip;
+  overflow-clip-margin: 4px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 @utility tnum {
