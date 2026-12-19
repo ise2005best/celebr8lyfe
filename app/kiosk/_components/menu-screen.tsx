@@ -28,19 +28,21 @@ export function MenuScreen({
 
   return (
     <div className="flex min-h-full">
-      <nav className="sticky top-0 flex h-[calc(100dvh-6rem)] w-[13rem] shrink-0 flex-col gap-1.5 overflow-y-auto border-r border-line px-3 py-5 no-scrollbar">
-        {menu.bestSellers.length > 0 && <RailButton active={category === BEST} onClick={() => setCategory(BEST)} label="Best sellers" />}
-        {menu.sections.map((s) => (
-          <RailButton key={s.id} active={category === s.id} onClick={() => setCategory(s.id)} label={s.name} />
-        ))}
+      {/* With the real menu's 19 sections the rail scrolls: Create Your Drink leads it so it's always in sight, and the
+          bottom padding lets the last sections scroll clear of the Review order bar. */}
+      <nav className="sticky top-0 flex h-[calc(100dvh-6rem)] w-[13rem] shrink-0 flex-col gap-1.5 overflow-y-auto border-r border-line px-3 pb-44 pt-5 no-scrollbar">
         <button
           type="button"
           onClick={onBuild}
-          className="mt-3 flex min-h-[4.5rem] flex-col justify-center rounded-xl bg-gold-soft px-4 text-left active:opacity-75"
+          className="mb-3 flex min-h-[4.5rem] shrink-0 flex-col justify-center rounded-xl bg-gold-soft px-4 text-left active:opacity-75"
         >
           <span className="text-base font-semibold leading-tight text-gold">Create Your Drink</span>
           <span className="mt-0.5 text-sm text-muted">Build your own</span>
         </button>
+        {menu.bestSellers.length > 0 && <RailButton active={category === BEST} onClick={() => setCategory(BEST)} label="Best sellers" />}
+        {menu.sections.map((s) => (
+          <RailButton key={s.id} active={category === s.id} onClick={() => setCategory(s.id)} label={s.name} />
+        ))}
       </nav>
 
       <section className="min-w-0 flex-1 px-7 pb-44 pt-6">
