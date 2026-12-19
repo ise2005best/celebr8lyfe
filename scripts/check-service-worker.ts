@@ -22,7 +22,7 @@ await page.waitForFunction(() => navigator.serviceWorker.controller !== null, nu
 console.log("1. service worker in control");
 await page.reload(); // caches the signed-in bar screen
 await page.getByRole("button", { name: "Sign out" }).waitFor();
-await page.waitForFunction(async () => ((await (await caches.open("c8-pages-v1")).match(location.href))?.text() ?? Promise.resolve("")).then((t) => t.includes("Sign out")), null, { timeout: 15_000 });
+await page.waitForFunction(async () => ((await (await caches.open("c8-pages-v2")).match(location.href))?.text() ?? Promise.resolve("")).then((t) => t.includes("Sign out")), null, { timeout: 15_000 });
 
 // 2. Reload with no connection: the last good bar screen, not the browser's error page.
 await ctx.setOffline(true);

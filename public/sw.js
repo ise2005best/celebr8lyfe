@@ -10,7 +10,7 @@
  *
  * Bump VERSION to drop old caches after a change to what is cached.
  */
-const VERSION = "v1";
+const VERSION = "v2";
 const STATIC = `c8-static-${VERSION}`; // /_next/static: content-hashed, never changes
 const PAGES = `c8-pages-${VERSION}`; // the last good copy of each screen
 const MEDIA = `c8-media-${VERSION}`; // photos, icons and manifests
@@ -215,7 +215,7 @@ self.addEventListener("push", (event) => {
     data = { body: event.data ? event.data.text() : "" };
   }
   event.waitUntil(
-    self.registration.showNotification(data.title || "Celebr8Lyfe", {
+    self.registration.showNotification(data.title || "No. 8 Reserve", {
       body: data.body || "",
       tag: data.tag,
       renotify: Boolean(data.tag),

@@ -33,7 +33,7 @@ export function Home({ tableNumber, guestName, featured, onMenu, onBuild, onBook
           `Welcome back, ${guestName}`
         ) : (
           <>
-            Welcome to Celebr<span className="text-gold">8</span>Lyfe
+            Welcome to No. <span className="text-gold">8</span> Reserve
           </>
         )}
       </h1>

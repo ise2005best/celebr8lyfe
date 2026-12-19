@@ -32,7 +32,7 @@ export function HomeScreen({ featured, onOrder, onBuild, onVip, onSoon, onFeatur
       </div>
 
       <div>
-        <h1 className="text-[3rem] font-semibold leading-[1.05] tracking-[-0.03em]">Welcome to Celebr8Lyfe</h1>
+        <h1 className="text-[3rem] font-semibold leading-[1.05] tracking-[-0.03em]">Welcome to No. 8 Reserve</h1>
         <p className="mt-2 text-xl text-muted">Order here, pay on your phone, and we&apos;ll have it ready.</p>
       </div>
 

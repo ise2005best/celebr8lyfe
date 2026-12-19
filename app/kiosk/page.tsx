@@ -27,7 +27,7 @@ async function KioskLoader() {
 function KioskSplash() {
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-4">
-      <div className="text-2xl font-semibold tracking-tight">Celebr8Lyfe</div>
+      <div className="text-2xl font-semibold tracking-tight">No. 8 Reserve</div>
       <div className="h-1 w-24 overflow-hidden rounded-full bg-raised">
         <div className="h-full w-1/2 animate-pulse rounded-full bg-fg" />
       </div>

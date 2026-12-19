@@ -12,10 +12,10 @@ const jakarta = Plus_Jakarta_Sans({ variable: "--nf-jakarta", subsets: ["latin"]
 const inter = Inter({ variable: "--nf-inter", subsets: ["latin"], weight: ["400", "500", "600"] });
 
 export const metadata: Metadata = {
-  title: { default: "Celebr8Lyfe", template: "%s · Celebr8Lyfe" },
-  description: "Order, track your tab and pay at Celebr8Lyfe.",
-  applicationName: "Celebr8Lyfe",
-  appleWebApp: { capable: true, statusBarStyle: "black-translucent", title: "Celebr8Lyfe" },
+  title: { default: "No. 8 Reserve", template: "%s · No. 8 Reserve" },
+  description: "Order, track your tab and pay at No. 8 Reserve.",
+  applicationName: "No. 8 Reserve",
+  appleWebApp: { capable: true, statusBarStyle: "black-translucent", title: "No. 8 Reserve" },
 };
 
 export const viewport: Viewport = {
