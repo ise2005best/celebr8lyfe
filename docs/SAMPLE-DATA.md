@@ -1,10 +1,10 @@
 # Sample data and logins (M1)
 
-Everything you need to run, test or demo M1: where each screen lives, the staff PINs, and what the sample menu, tables, guests and demo floor contain.
+Everything you need to run, test or demo M1: where each screen lives, the staff PINs, the menu, and what the sample tables, guests and demo floor contain.
 
 **All of it is fake.** Every row has `is_sample = true` and is deleted before the 31 Dec launch. The sample PINs below must not survive into launch: real staff get their own names and PINs.
 
-Sources: `supabase/seed.sql` (people, tables, menu) and `supabase/demo-floor.sql` (live activity). If this page and those files disagree, the files are right; please fix this page.
+Sources: `supabase/seed.sql` (people, tables, Create Your Drink), `supabase/menu.sql` (the real menu) and `supabase/demo-floor.sql` (live activity). If this page and those files disagree, the files are right; please fix this page.
 
 ## Screens
 
@@ -15,7 +15,7 @@ Sources: `supabase/seed.sql` (people, tables, menu) and `supabase/demo-floor.sql
 | Waiter tablet | `/waiter` | Waiters and the manager |
 | Bar screen | `/station/bar` | Bar staff and the manager |
 | Kitchen screen | `/station/kitchen` | Kitchen staff and the manager |
-| Manager dashboard | `/dashboard` | Not built yet (M2) |
+| Manager dashboard | `/dashboard` | Not built yet (M3, after launch) |
 
 Locally the app runs at `http://localhost:3000` (`yarn dev`).
 
@@ -91,40 +91,43 @@ Avoid them while tests are running.
 
 ## Menu
 
-Prices are per serving, in naira. Food goes to the kitchen; everything else goes to the bar.
+The menu is the lounge's real one (No. 8 Reserve food and drinks menu, received 17 Dec), loaded by `supabase/menu.sql` with `is_sample = false`. It replaced the sample menu. Food goes to the kitchen; everything else, cigars and shisha included, goes to the bar.
 
-| Section | Station | Items |
-| --- | --- | --- |
-| Signature Cocktails | Bar | Guinness Martini 16,000 · Lagos Waters 14,000 · Smoky Sunset 15,000 · Green Confetti 14,000 · Mango Margarita 15,000 |
-| Classic Cocktails | Bar | Gin & Tonic 11,000 · Aged Old Fashioned 18,000 · Martini 13,000 · Whisky Sour 13,000 |
-| Mocktails | Bar | Mint Lemonade 7,000 · Orange & Peach Iced Tea 7,000 · Fruit Punch 7,500 · Zobo Spritz 6,500 |
-| Fresh Juices | Bar | Fresh Pineapple Juice 5,000 · Fresh Watermelon Juice 5,000 · Tiger Nut Drink 5,500 |
-| Straight Servings (50 ml) | Bar | Singleton 15 22,000 · Singleton 18 35,000 · Lagavulin 12 30,000 · Oban 14 28,000 · Talisker 10 26,000 · Johnnie Walker Gold Label 30,000 · Johnnie Walker Blue Label 75,000 · Don Julio 1942 65,000 |
-| Beer & Stout | Bar | Guinness Foreign Extra 4,000 · Star Lager 3,500 · Heineken 4,000 |
-| Small Chops | Kitchen | Small Chops Platter 12,000 · Beef Suya 9,500 · Peppered Gizzard 8,000 |
-| Grills | Kitchen | Grilled Chicken Wings 12,000 · Asun 11,000 · Grilled Croaker 22,000 |
-| Mains | Kitchen | Smoky Party Jollof & Chicken 14,000 · Fried Rice & Turkey 15,000 · Gizdodo 10,000 |
+Prices are as printed. Pages that print prices in thousands ("All prices are in thousand Naira") are converted: 20 is ₦20,000, 24.5 is ₦24,500. Spirits, wines and champagnes are by the bottle.
 
-- **Best sellers, in order:**
-  1. Guinness Martini
-  2. Lagos Waters
-  3. Aged Old Fashioned
-  4. Smoky Sunset
-  5. Mango Margarita
-  6. Beef Suya
-- **Staff picks:** Guinness Martini, Aged Old Fashioned, Zobo Spritz, Small Chops Platter.
-- **Photos:**
-  - Most drinks use photos from the lounge's own site, reused as sample content only.
-  - Items without a photo (Fruit Punch, Zobo Spritz, Tiger Nut Drink, Star Lager, Heineken and all the food) show a placeholder.
+| Section | Station | Items | Prices (₦) |
+| --- | --- | --- | --- |
+| Signature Cocktails | Bar | 7: Smokey Rose, Elderflower Spritz, Lavender Falls, Las Gidi Baddie, Cinna Boss, Phoenix, Oba | 23,500–26,000 |
+| Classic Cocktails | Bar | 9: Negroni, Aperol Spritz, Moscow Mule, Caipiroska, Whiskey Sour, Old Fashioned, Gin Basil, Tom Collins, Blue Hawaiian | 20,000 |
+| Tequila Cocktails | Bar | 3: Margarita, Paloma, Jungle Bird | 20,000–23,000 |
+| Martinis | Bar | 3: Dirty, Baileys Espresso, Pornstar | 20,000 |
+| Shots | Bar | 3: B52, B54, Blowjob | 15,000 |
+| Mocktails & Soft Drinks | Bar | 5: Chapman, Monique, Sheri, Juice Pitcher, Soda or Energy Drink | 10,000–12,000 |
+| Starters | Kitchen | 12, with Suya as three items (Beef, Chicken, Prawn) | 10,500–25,500 |
+| Platters | Kitchen | 5 | 40,000–250,000 |
+| Sides | Kitchen | 6 | 8,500–10,500 |
+| Sauces | Kitchen | 3 | 5,000 |
+| Desserts | Kitchen | 2 | 17,500–20,500 |
+| Whiskey | Bar | 15 bottles: Johnnie Walker, Singleton and the Special Releases | 136,250–1,250,000 |
+| Tequila | Bar | 7 bottles: Casamigos, Don Julio | 225,000–875,000 |
+| Gin, Vodka & Rum | Bar | 6 bottles | 80,000–312,500 |
+| Liqueurs | Bar | 3 bottles of Baileys | 75,500 |
+| Champagne | Bar | 4 bottles | 400,000–1,750,000 |
+| Red Wine | Bar | 9 bottles | 204,250–1,858,500 |
+| Rosé & White Wine | Bar | 7 bottles | 133,500–616,750 |
+| Cigars & Shisha | Bar | 14 cigars and shisha | 24,600–35,000 |
+
+- **Best sellers (placeholders until the owner chooses):** 1. Negroni, 2. Jungle Bird, 3. Old Fashioned, 4. Paloma, 5. Margarita, 6. Beef Suya. The automated tests use these.
+- **Staff picks:** none yet.
+- **Photos:** bottles and drinks with a matching photo on the lounge's own site use it (most whiskies, Don Julio 1942, Tanqueray No. Ten, Whiskey Sour, Old Fashioned, Margarita, Dirty Martini). Everything else shows a placeholder until photos are added to Cloudinary.
 
 ### Cocktail of the Month
 
 | Months | Drink | Headline |
 | --- | --- | --- |
-| December 2026 | Guinness Martini | "Dark, creamy and ice cold: stout meets Black Label and cold brew." |
-| January 2027 | Smoky Sunset | "Smoke, blood orange and a slow warm finish." |
+| December 2026 | Margarita (placeholder pick, marked sample) | "Tequila, orange liqueur and lime. Ask your server for this month's flavours." |
 
-The kiosk picks the drink by today's date in Lagos, so January's drink appears on 1 Jan without anyone changing it.
+There's none for January yet; with none, the home screens leave the card out.
 
 ### Create Your Drink
 
@@ -165,7 +168,7 @@ A guest's identity is their phone number. A returning number with a new name rep
 | Seyi | +234 800 000 0105 | Not a member |
 | Ifeoma | +234 800 000 0106 | Gold, 3,100 points |
 
-Membership is dummy data for the demo. From launch it shows "Coming soon" with no points, until M3.
+Membership is dummy data for the demo. Real points start at launch (M2).
 
 **Test guests** are made by the automated tests. They're marked as sample data, and `demo-floor.sql` clears their activity.
 
@@ -185,17 +188,17 @@ For trying screens by hand, any made-up number in the same `0800 000 09xx` range
 - QR scans and audit entries;
 - today's order numbers.
 
-It then stages a busy evening. Run it on demo morning so the timers look fresh. It refuses to run once real menu content is loaded.
+It then stages a busy evening with real menu items. Run it on demo morning so the timers look fresh, after `menu.sql`. It refuses to run once real staff exist (the lounge is live).
 
 | Where | Waiter | What's happening | Bill so far (₦) |
 | --- | --- | --- | --- |
-| Table 3 | Tobi | Ada and Tunde share a tab. 2 Lagos Waters being made at the bar. A Beef Suya is waiting in the kitchen ("Extra yaji, onions on the side"). A Guinness has been served. Tunde added his own drink (Tequila, Mango, Chilli rim) 6 minutes ago. | 46,300 + 4,630 service + 2,315 tax = **53,245** |
-| Table 5 | Tobi | Kelechi's first order is waiting for the waiter to confirm: Mango Margarita and Grilled Chicken Wings. | 27,000 + 2,700 + 1,350 = **31,050** |
-| Table 8 | Chioma | Zainab and Seyi have everything served. They've asked for the bill, split 2 ways. | 54,500 + 5,450 + 2,725 = **62,675** (31,337.50 each) |
-| Table 10 (VIP) | Chioma | Ifeoma has a private tab. Singleton 18 is ready to take over ("Neat, water on the side"), Asun is cooking, and she's asked for help. | 46,000 + 4,600 + 2,300 = **52,900** |
-| Kiosk | — | Zainab paid by card for 2 Guinness Martinis, now ready for pickup at the bar. | 32,000 + 589 service charge = **32,589**, paid |
-| Kiosk | — | Tunde chose pay at the bar for 2 Guinness, so the bar sees them marked **Unpaid**. | 8,000, unpaid |
-| Kiosk | — | Seyi paid by transfer for Smoky Party Jollof & Chicken plus a Fresh Pineapple Juice, to be taken to table 2. | 19,000 + 391 = **19,391**, paid |
+| Table 3 | Tobi | Ada and Tunde share a tab. 2 Jungle Birds being made at the bar. A Beef Suya is waiting in the kitchen ("Extra yaji, onions on the side"). A Chapman has been served. Tunde added his own drink (Tequila, Mango, Chilli rim) 6 minutes ago. | 79,800 + 7,980 service + 3,990 tax = **91,770** |
+| Table 5 | Tobi | Kelechi's first order is waiting for the waiter to confirm: Margarita and Turkey Wings. | 42,500 + 4,250 + 2,125 = **48,875** |
+| Table 8 | Chioma | Zainab and Seyi have everything served (2 Old Fashioned, Mosaic Plantain Croquette, Monique). They've asked for the bill, split 2 ways. | 64,000 + 6,400 + 3,200 = **73,600** (36,800 each) |
+| Table 10 (VIP) | Chioma | Ifeoma has a private tab. A bottle of Singleton 18 Years is ready to take over ("Glasses for four, water on the side"), Prawn Suya is cooking, and she's asked for help. | 575,000 + 57,500 + 28,750 = **661,250** |
+| Kiosk | — | Zainab paid by card for 2 Negronis, now ready for pickup at the bar. | 40,000 + 711 service charge = **40,711**, paid |
+| Kiosk | — | Tunde chose pay at the bar for 2 Chapmans, so the bar sees them marked **Unpaid**. | 20,000, unpaid |
+| Kiosk | — | Seyi paid by transfer for Jollof Rice plus a Sheri, to be taken to table 2. | 20,500 + 414 = **20,914**, paid |
 
 What each screen shows after the reset:
 
@@ -203,8 +206,8 @@ What each screen shows after the reset:
 | --- | --- |
 | Tobi's waiter tablet | Table 5's order to confirm |
 | Chioma's waiter tablet | Table 8's bill request and table 10's help call |
-| Bar | Table 3's drinks, table 10's ready whisky, Zainab's pickup and Tunde's unpaid beers |
-| Kitchen | Table 3's suya, table 10's Asun and Seyi's jollof |
+| Bar | Table 3's drinks, table 10's ready whisky, Zainab's pickup and Tunde's unpaid Chapmans |
+| Kitchen | Table 3's suya, table 10's prawn suya and Seyi's jollof |
 
 ## Triggering alerts
 
@@ -220,9 +223,9 @@ The easiest setup is two windows side by side: a phone-sized one on `/t/sample-t
 | Alert | How to trigger it | What clears it |
 | --- | --- | --- |
 | **Confirm first order** | On a free table's QR page, add items and send the first order. | **Review order**, then Confirm and send (or Reject with a reason) |
-| **New order** | Once a table's first order is confirmed, add more items from the guest's phone and send them. They go straight to the bar and kitchen, and the alert says who added what ("Table 5: Kelechi added 1 × Heineken"). | **Got it**, or it goes by itself once that order is served |
+| **New order** | Once a table's first order is confirmed, add more items from the guest's phone and send them. They go straight to the bar and kitchen, and the alert says who added what ("Table 5: Kelechi added 1 × Chapman"). | **Got it**, or it goes by itself once that order is served |
 | **Ready to serve** | Once a table order is confirmed, tap **Ready** on its ticket on `/station/bar` or `/station/kitchen`. Kiosk orders for a table also raise it; kiosk drinks collected at the bar don't. Drinks and food get separate alerts. | **Served** on the alert, or **Served** on the item in the table panel. Either marks the items served for the guest and clears the alert |
-| **Being prepared** | Once a table order is confirmed, tap **Start** on its ticket on `/station/bar` or `/station/kitchen`. The alert says what was started ("Bar started 1 × Guinness Martini"). It chimes once, with no 30-second reminder. Kiosk orders don't raise it. | **Got it**, or it goes by itself at **Ready** (the Ready to serve alert takes over) |
+| **Being prepared** | Once a table order is confirmed, tap **Start** on its ticket on `/station/bar` or `/station/kitchen`. The alert says what was started ("Bar started 1 × Negroni"). It chimes once, with no 30-second reminder. Kiosk orders don't raise it. | **Got it**, or it goes by itself at **Ready** (the Ready to serve alert takes over) |
 | **Help needed** | On the table QR, tap **Call table waiter** (home screen or bill). The guest's button then reads "Waiter is on the way" until the alert is cleared. | **On my way** |
 | **Bill requested** | On the table QR, open the bill, tap **Ready to pay**, pick one payer or a split, then **Call waiter to pay**. The guest can't do this until the first order is confirmed. | **Take payment**, then record each POS payment. It clears once the tab is paid in full. |
 | **Pay at the bar** | On `/kiosk`, at checkout tap **Pay at the bar** (beside Continue to payment), or **Pay at the bar instead** on the payment screen. | **Mark paid**, here or with Paid on POS on the bar screen |
@@ -253,7 +256,8 @@ For a tray that's already full, run `supabase/demo-floor.sql`:
   | ₦2,000 | ₦31 |
   | ₦5,000 | ₦178 |
   | ₦19,000 | ₦391 |
-  | ₦32,000 | ₦589 |
+  | ₦20,500 | ₦414 |
+  | ₦40,000 | ₦711 |
   | ₦150,000 or more | ₦2,000 |
 
 - **Pay at the bar** and table payments have no Paystack service charge.
@@ -273,8 +277,9 @@ Paystack stays in test mode for M1.
 
 | When | What to run (Supabase SQL editor) |
 | --- | --- |
-| Empty database, after the migrations | `supabase/seed.sql` (once) |
+| Empty database, after the migrations | `supabase/seed.sql` (once), then `supabase/menu.sql` |
+| The menu changes before launch | `supabase/menu.sql` again: it rebuilds the menu from the file |
 | Before a demo or a test session | `supabase/demo-floor.sql` |
-| Before launch (by Mon 28 Dec) | Delete every row with `is_sample = true`, then load the lounge's real menu, prices, photos, Cocktail of the Month, Create Your Drink options and staff. The delete script isn't written yet; `seed.sql` mentions a `supabase/delete-sample-rows.sql` that doesn't exist. |
+| Before launch (by Mon 28 Dec) | Delete every row with `is_sample = true`, then add menu photos, the Cocktail of the Month, best sellers, Create Your Drink options and staff (the real menu is already in). The delete script isn't written yet; `seed.sql` mentions a `supabase/delete-sample-rows.sql` that doesn't exist. |
 
 After launch, an item with missing content is hidden, never shown as a sample.

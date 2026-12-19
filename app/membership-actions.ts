@@ -12,7 +12,7 @@ const LADDER = [
   { name: "Black", points: 8000 },
 ];
 
-/** M1: sample members only (membership is dummy until M3). Returns first name, level and points. */
+/** M1: sample members only (membership is dummy until real points start at launch, M2). Returns first name, level and points. */
 export async function lookupMember(phone: string) {
   return attempt<MemberView | null>(async () => {
     const e164 = toE164(phone);

@@ -7,7 +7,7 @@ import { formatLocal, toE164 } from "@/lib/phone";
 import { cn } from "@/lib/cn";
 import { lookupMember, type MemberView } from "@/app/membership-actions";
 
-// K-10 / L-01: VIP membership and rewards. Dummy data at the demo; a "Coming soon" preview from launch until M3.
+// K-10 / L-01: VIP membership and rewards. Dummy data at the demo; real points from launch (M2).
 export const TIERS = [
   { name: "Classic", points: "0+", perks: ["Earn 1 point per ₦1,000 spent", "Birthday drink on us", "Member-only events"] },
   { name: "Gold", points: "2,000+", perks: ["Everything in Classic", "Skip the queue at the bar", "10% off bottles", "Priority bookings"] },

@@ -1,11 +1,13 @@
 # The Experience Hub — Product Requirements (PRD)
 
-Updated 10 Dec 2026 with the decisions made while building M1. They are folded into the sections below, and listed with their dates in the Decisions log at the end.
+**Frozen on 19 Dec 2026.** This is the agreed scope, matching the client version attached to the agreement as Schedule 1. Any change after this date is a change request under clause 6.2 of the agreement: quoted, approved in writing, then added to the Decisions log with its date.
+
+Updated 19 Dec 2026 for the contract: inventory, reservations and real membership points are added and ready on Tue 22 Dec (M2); the manager dashboard follows after launch (M3); WhatsApp messages and printing are out. Every decision is folded into the sections below and listed with its date in the Decisions log at the end.
 
 
 ## Overview
 
-The Experience Hub is one ordering and service system for Celebr8Lyfe, built as a progressive web app (PWA). Guests order from a kiosk or their table, and staff see and serve orders on tablets and screens. The manager dashboard follows in Milestone 2. The system ships in three milestones. The MVP carries about 65% of the work and is demonstrated to stakeholders on dummy data on Mon 14 Dec 2026. The restaurant launches with the system on Thu 31 Dec 2026, and handover is Fri 12 Feb 2027.
+The Experience Hub is one ordering and service system for Celebr8Lyfe, built as a progressive web app (PWA). Guests order from a kiosk or their table, and staff see and serve orders on tablets and screens. Inventory, reservations and membership points follow in Milestone 2, and the manager dashboard in Milestone 3, after launch. The MVP was demonstrated to stakeholders on dummy data on Mon 14 Dec 2026. M1 and M2 are ready on Tue 22 Dec, staff are trained on Wed 23 Dec (and Thu 24 Dec if needed), and the restaurant launches with the system on Thu 31 Dec 2026. Maintenance runs for 4 months after the last milestone is accepted, and handover takes place during its first month.
 
 Problem. At busy hours guests wait to order and to pay, undecided guests stick to what they know, and apart from POS payment records the lounge collects no guest data, so regulars go unrecognised.
 
@@ -24,19 +26,20 @@ Success measures (targets to confirm with the lounge in discovery)
 | Share of orders placed through the kiosk and table QR | Orders by channel in reports |
 | Time from order sent to order served | Order timestamps |
 | Time from bill request to table closed | Table timestamps |
-| Guests opting in to WhatsApp per month | Opt-in count |
+| Members earning points per month | Points ledger (M2) |
 | Average spend per table | Sales reports |
 
 ## Users and roles
 
-Four roles use the system. Staff sign in; guests never create a password. Manager and admin are one role: the manager has full control, and our team's support logins use the same role.
+Five roles use the system. Staff sign in; guests never create a password. Manager and admin are one role: the manager has full control, including adding and removing staff, and our team's support logins use the same role.
 
 | Role | Uses | Can do | Signs in |
 | --- | --- | --- | --- |
-| Guest | Kiosk, table QR on their phone | Browse, order, build a drink, pay at the kiosk by scan or transfer, open or join a tab, split a shared tab, view the bill, ask for help, request the bill, opt in to WhatsApp (M3) | No: identified by phone number |
-| Waiter | Waiter tablet | See tables and tabs, confirm first orders, get ready and help alerts, order for guests, key table bills and pay-at-the-bar orders into the POS and confirm them, request voids, close tables | Yes: PIN on a shared tablet |
-| Bar and kitchen | Station screens | See their station's orders, mark Ready or Collected | Station login, stays signed in |
-| Manager (also admin) | Waiter tablet with manager PIN (M1); dashboard (M2) | Everything a waiter can, plus approve voids; from M2 the menu, prices, Cocktail of the Month, Create Your Drink options, staff, tables, reports, settings and user management | Yes: manager PIN (M1); email, password and second factor (M2) |
+| Guest | Kiosk, table QR on their phone | Browse, order, build a drink, pay at the kiosk by scan or transfer, open or join a tab, split a shared tab, view the bill, ask for help, request the bill, earn membership points (M2) | No: identified by phone number |
+| Waiter | Waiter tablet | See tables and tabs, confirm first orders, get ready and help alerts, order for guests, key table bills and pay-at-the-bar orders into the POS and confirm them, request voids, close tables; add and view stock and set low-stock levels (M2) | Yes: PIN on a shared tablet |
+| Bar and kitchen | Station screens | See their station's orders, mark Ready or Collected; see low-stock alerts (M2) | Station login, stays signed in |
+| Reservation manager | Reservations screen (M2) | Book, edit and cancel reservations and give each a table; nothing else | Yes: PIN |
+| Manager (also admin) | Waiter tablet with manager PIN (M1); dashboard (M3) | Everything a waiter can, plus approve voids; from M3 the menu, prices, Cocktail of the Month, Create Your Drink options, adding and removing staff and their PINs, table assignment, recipes and ingredients, membership rules, reports and settings | Yes: manager PIN (M1); email, password and second factor (M3) |
 
 There is no dashboard in the MVP. Our team loads the menu and content, and the manager approves voids on a waiter tablet.
 
@@ -48,18 +51,18 @@ Each milestone is a working release. Build starts Mon 7 Dec 2026. The team stays
 | --- | --- | --- | --- | --- |
 | Discovery | 4 – 7 Dec 2026 | Mon 7 Dec | — | Requirements, brand, table layout, POS routine for table bills, the lounge's Paystack business account, contract and deposit |
 | M1 · MVP | 7 – 13 Dec | Demo Mon 14 Dec | About 65% | Stakeholder demo on dummy data. Kiosk, table QR, waiter tablet, bar and kitchen screens, installed as PWAs. Ordering, shared and private tabs, split tabs, live bill, Call table waiter. Self-service kiosk payment through Paystack (in test mode for the demo) with a pay-at-the-bar fallback; staff-confirmed POS payments for table bills; voids with manager PIN. Create Your Drink, Cocktail of the Month, VIP membership and rewards on dummy data |
-| Launch prep | 15 – 30 Dec | — | Included in M1 | Staff education on the M1 screens; real menu, prices, photos, Cocktail of the Month and Create Your Drink options loaded (content sheet due Mon 21 Dec); Paystack live; POS routine set up |
+| Launch prep | 15 – 30 Dec | — | Included in M1 | Real menu and prices loaded (received 17 Dec); best sellers, Cocktail of the Month and Create Your Drink options from the lounge by Mon 21 Dec; a moodboard for the menu photo shoot from our team, and the photos from the lounge by Tue 29 Dec; staff training Wed 23 Dec (and Thu 24 Dec if needed); rehearsal 29 – 30 Dec; Paystack live; POS routine set up |
 | Restaurant launch | — | Thu 31 Dec | — | Guests order and pay on the system; our team on site |
-| M2 · Manager dashboard | 15 Dec – 13 Jan | Thu 14 Jan 2027 | About 20% | Menu, prices and availability, photos and stories, best sellers and staff picks, Cocktail of the Month scheduling, Create Your Drink options, live floor view, void approvals, staff and tables, sales reports; short dashboard training for managers |
-| M3 · Experience, loyalty and printing | 18 Jan – 3 Feb | Thu 4 Feb | About 15%, with handover | Membership and rewards with real points, WhatsApp opt-in and follow-up, Book an Experience, Store Services, receipt and ticket printing on the chosen printer models. Testing of the whole system 28 Jan – 3 Feb, right before M3 closes |
-| Handover | 8 – 12 Feb | Fri 12 Feb | Included above | Logins, guides and support handed over; short refresher on M3 features. Contingency to 26 Feb if needed |
+| M2 · Inventory, reservations and membership | 15 – 21 Dec | Tue 22 Dec 2026 | About 20% | Inventory (stock by ingredient from each item's recipe, low-stock alerts on the bar and kitchen screens, sold out on the menus), the reservations screen and the Reserved table status, membership with real points from launch. Until M3, our team adds staff (including the reservation manager) and sets the membership rules. Staff training on M1 and M2 on 23 – 24 Dec |
+| M3 · Manager dashboard | After launch | To be set | About 15% | Menu, prices and availability, photos and stories, best sellers and staff picks, Cocktail of the Month scheduling, Create Your Drink options, live floor view, void approvals, adding and removing staff, table assignment, recipes and ingredients, membership rules, table QR stats, daily sales and payments summary; dashboard training for managers. Book an Experience, once its details are agreed. Testing of the whole system before M3 closes |
+| Maintenance | 4 months from completion | — | Included above | Fixes, updates and support. Handover (source code, accounts, guides) takes place during the first month |
 
 Content in the MVP
 
-The 14 Dec MVP is a stakeholder demo of how the system will look and work, so it runs entirely on dummy content (rows flagged is_sample). Real content is needed before the restaurant launch on 31 Dec: the lounge sends its content sheet by Mon 21 Dec, and our team loads it and deletes every sample row by Mon 28 Dec.
+The 14 Dec MVP is a stakeholder demo of how the system will look and work, so it runs entirely on dummy content (rows flagged is_sample). Real content is needed before the restaurant launch on 31 Dec. The real menu arrived on 17 Dec; the best sellers, Cocktail of the Month and Create Your Drink options are due Mon 21 Dec, and the menu photos, shot to our moodboard, Tue 29 Dec. Our team loads them and deletes every sample row before launch.
 
 - Dummy at the demo, real at launch: menu, drinks, prices and photos; Cocktail of the Month; Create Your Drink bases, flavours and add-ons.
-- VIP membership and rewards: dummy at the demo; from launch a “Coming soon” preview with no points until real points start in M3.
+- VIP membership and rewards: dummy at the demo; real points from launch (M2).
 - After launch, any item missing from the sheet is hidden, never shown as a sample.
 
 Out of scope
@@ -67,7 +70,11 @@ Out of scope
 - Cash payments in the system.
 - Connecting the system to the POS. For table bills, staff key the amount into the POS and confirm it on the tablet.
 - Card entry inside our app. Card details are only ever typed on Paystack's hosted checkout.
-- Receipts on WhatsApp. Receipts are shown on screen and, from M3, printed.
+- WhatsApp messages of any kind: opt-in, follow-up, review requests and membership invites.
+- Printing: receipts and order tickets. Receipts are shown on screen only.
+- Store Services: its kiosk page stays “Coming soon”.
+- Sales reports beyond the daily sales and payments summary and the table QR stats.
+- Reissuing a table's QR code from the dashboard. Our team reissues one on request.
 - An app-store app. Every screen is a PWA.
 
 ## Built as a PWA
@@ -80,7 +87,7 @@ Every screen is a progressive web app from one codebase: opened by a link or QR 
 | Waiter tablet | iPad Pro, 11" (834 × 1194) or 13" (1024 × 1366), either orientation. Installed to the home screen; sound and vibration for alerts, and web push notifications so alerts arrive while the screen is off |
 | Bar and kitchen | iPad Pro layout, mainly landscape; installed full screen, always on |
 | Table QR | Opens straight in the phone's browser from the QR code; nothing to install, no account. Designed for phones 360–430 px wide |
-| Manager dashboard (M2) | Opens in any browser; installable on a laptop or tablet |
+| Manager dashboard (M3) | Opens in any browser; installable on a laptop or tablet |
 
 PWA requirements
 
@@ -97,18 +104,18 @@ Requirements are grouped by screen. Each has an ID for tracking, an acceptance t
 
 | ID | Requirement | Acceptance | M |
 | --- | --- | --- | --- |
-| K-01 | Home screen opens by default: “Welcome to Celebr8Lyfe”, a Cocktail of the Month card (photo, name, short line) and four buttons: Order Now, Create Your Drink, Book an Experience, Store Services | No welcome or attract screen. The four options stack in the lower two-thirds of the screen, within reach of a standing guest, with tap targets of 72 px or more. After 45 s idle the kiosk asks “Still there?”, and at 60 s it empties the order and returns home. Cocktail of the Month: dummy at the demo, set by our team for launch, scheduled from the dashboard in M2 | 1 |
-| K-02 | Menu shows best sellers first, then the full menu by section | Fixed list: dummy at the demo, set by our team for launch; ranked by sales with staff picks pinned from M2 | 1 |
+| K-01 | Home screen opens by default: “Welcome to No. 8 Reserve”, a Cocktail of the Month card (photo, name, short line) and four buttons: Order Now, Create Your Drink, Book an Experience, Store Services | No welcome or attract screen. The four options stack in the lower two-thirds of the screen, within reach of a standing guest, with tap targets of 72 px or more. After 45 s idle the kiosk asks “Still there?”, and at 60 s it empties the order and returns home. Cocktail of the Month: dummy at the demo, set by our team for launch, scheduled from the dashboard in M3 | 1 |
+| K-02 | Menu shows best sellers first, then the full menu by section | Fixed list: dummy at the demo, set by our team for launch; ranked by sales with staff picks pinned from M3 | 1 |
 | K-03 | Drink page: photo, description, ingredients, story, price, add to cart | Add to cart in one tap from menu or page | 1 |
-| K-04 | Quick checkout: name and phone number (both required; the name is free text, any first name or nickname, not a unique username), seat (table number or “at the bar”) | Checkout in under 2 taps after the cart; a returning guest is recognised by phone and their name is filled in | 1 |
+| K-04 | Quick checkout: phone number (optional since 19 Dec: Skip moves on), name (required; free text, any first name or nickname, not a unique username), seat (table number or “at the bar”) | Checkout in under 2 taps after the cart; a returning guest is recognised by phone and their name is filled in | 1 |
 | K-05 | Payment screen: items, a service charge line covering the payment fee, and the total, with two ways to pay side by side. Pay on your phone (main option): a QR code opens Paystack checkout on the guest's phone for card, transfer or USSD. Transfer from your bank app: a one-time account number, bank and account name for this order only | Both belong to one Paystack payment; whichever completes first marks the order Paid and closes the other. No staff step. Paystack test mode for the demo, live from launch; until the test keys arrive, a built-in simulator stands in, labelled “Demo mode · no real payment” | 1 |
-| K-06 | Paid confirmation: order number, “with the bar”, receipt on screen (service charge shown); the guest's phone shows the same after a scan payment | Kiosk switches within 2 s of Paystack's confirmation; returns home after 15 s. Receipt printed from M3 | 1, 3 |
+| K-06 | Paid confirmation: order number, “with the bar”, receipt on screen (service charge shown); the guest's phone shows the same after a scan payment | Kiosk switches within 2 s of Paystack's confirmation; returns home after 15 s | 1 |
 | K-07 | Payment screen timing and errors: held for 5 minutes, then “Still paying?” before cancelling; transfer account shows its countdown; a wrong transfer amount is explained with the other options offered | A guest mid-transfer is never sent home; a payment made after the guest walks away still releases the order | 1 |
 | K-08 | Fallback: “Pay at the bar instead” sends the order to the bar marked Unpaid, with no service charge | Shown always; offered automatically when Paystack or the internet is unavailable | 1 |
-| K-09 | Create Your Drink: base, extra flavours, add-ons, each priced; the glass fills as choices are made; running total | The glass matches the base and fills with each choice's colour (see Look and feel). Disallowed combinations are greyed out with the reason (“Doesn't go with Lime”), and the server checks them again. The bar sees every selection. Dummy options at the demo, real options loaded for launch, edited in the dashboard from M2 | 1 |
-| K-10 | VIP membership and rewards: levels, benefits and points | Dummy data at the demo; “Coming soon” preview with no points from launch; member recognised by phone with real points from M3 | 1, 3 |
-| K-11 | Book an Experience and Store Services pages | M1 shows a “Coming soon” page for each. From M3, a booking request reaches the dashboard | 1, 3 |
-| K-12 | WhatsApp opt-in: “Get your rewards on WhatsApp” opens WhatsApp with a pre-filled message | Opt-in recorded only when the guest sends the message | 3 |
+| K-09 | Create Your Drink: base, extra flavours, add-ons, each priced; the glass fills as choices are made; running total | The glass matches the base and fills with each choice's colour (see Look and feel). Disallowed combinations are greyed out with the reason (“Doesn't go with Lime”), and the server checks them again. The bar sees every selection. Dummy options at the demo, real options loaded for launch, edited in the dashboard from M3 | 1 |
+| K-10 | VIP membership and rewards: levels, benefits and points | Dummy data at the demo; from launch, members are recognised by phone and earn real points (M2); our team sets the levels and points rules until the dashboard (M3) | 1, 2 |
+| K-11 | Book an Experience and Store Services pages | A “Coming soon” page for each at launch. Book an Experience is built in M3 once its details are agreed (D-10); Store Services is out of scope | 1, 3 |
+| K-12 | Dropped on 19 Dec 2026: no WhatsApp opt-in | — | — |
 | K-13 | Kiosk locked: guests cannot leave the app | Installed PWA in kiosk lockdown; staff exit needs a PIN | 1 |
 
 ### Table QR (guest's phone)
@@ -116,16 +123,16 @@ Requirements are grouped by screen. Each has an ID for tracking, an acceptance t
 | ID | Requirement | Acceptance | M |
 | --- | --- | --- | --- |
 | T-01 | Scanning a table QR opens that table's page; home shows a Cocktail of the Month banner and Menu, Create Your Drink, Book the Lounge | No app download, no account | 1 |
-| T-02 | Guest enters their name and phone number once, at their first Send (name is free text, not a unique username), and joins the table's tab or starts their own | A returning phone number fills in the name. Rescanning on the same phone returns to the same tab; the name labels their items on a shared tab | 1 |
+| T-02 | Guest enters their name (free text, not a unique username) and, optionally, their phone number once, at their first Send, and joins the table's tab or starts their own | A returning phone number fills in the name; a guest without one is new each time and can't collect points. Rescanning on the same phone returns to the same tab; the name labels their items on a shared tab | 1 |
 | T-03 | Cart, then Send order; first order on a table waits for waiter confirmation, later orders go straight to stations | Status shows “Waiting for your waiter to confirm”, then “Sent to the bar and kitchen”. Until the waiter confirms, guests at that table can't send more orders or pay; the server enforces this, not just the screen | 1 |
 | T-04 | Live bill: floating button at bottom right on every page, running total; tap for items and each item's status | Labelled “Table's bill” on a shared tab and “Your bill” on a private one. The bill lists Subtotal, Service fee, Consumption tax and Total. Updates within 2 s of any change | 1 |
 | T-05 | Remove your own item while the table's first order waits for the waiter | Once an order has gone to the bar or kitchen, Remove is hidden and the server refuses it; only staff can take the item off, by a void | 1 |
 | T-06 | Call table waiter button alerts the table's waiter | Alert reaches the waiter tablet within 2 s | 1 |
 | T-07 | Ready to pay. Shared tab: one person pays all, or split equally across a chosen number of payers. Private tab: pays own bill | Only once everything on the tab has been served, and the table's first order is confirmed. Waiter is alerted with each amount. Splits include the service fee and tax; the remainder goes to the last payer. After each payment, the guest and the waiter both see what's left shared among the payers still to pay | 1 |
-| T-08 | Receipt shown on the tab after payment; printed from M3 | “All paid” with the receipt and POS references, still there after a reload. “Start a new order” opens a fresh tab. No receipt sent on WhatsApp | 1, 3 |
-| T-09 | Create Your Drink, membership and rewards, as K-09 and K-10 | As K-09 and K-10 | 1, 3 |
+| T-08 | Receipt shown on the tab after payment | “All paid” with the receipt and POS references, still there after a reload. “Start a new order” opens a fresh tab. No receipt sent on WhatsApp | 1 |
+| T-09 | Create Your Drink, membership and rewards, as K-09 and K-10 | As K-09 and K-10 | 1, 2 |
 | T-11 | “Start my own tab instead” from the table's bill | A confirmation explains first: new orders go on the guest's own bill, and what's already ordered stays on the table's tab | 1 |
-| T-10 | WhatsApp opt-in, as K-12 | As K-12 | 3 |
+| T-10 | Dropped on 19 Dec 2026, as K-12 | — | — |
 
 ### Waiter tablet
 
@@ -140,7 +147,11 @@ Requirements are grouped by screen. Each has an ID for tracking, an acceptance t
 | W-05 | Order on behalf of a guest | Order is tagged to the table and tab chosen | 1 |
 | W-06 | Take table payment: amount shown large; staff key it into the POS, then tap Paid and enter the POS reference; split payments taken one by one | Only once everything on the tab has been served. Table closes only at zero balance | 1 |
 | W-07 | Unpaid kiosk orders (pay-at-the-bar fallback): list with amount and order number; staff take payment on the POS and tap Paid | Marked Paid with the POS reference before or at collection, from the waiter tablet or the bar screen (the bar ticket shows Unpaid with the amount) | 1 |
-| W-08 | Request a void with a reason; manager approves on the tablet with a manager PIN (M1) or in the dashboard (M2) | Item leaves the bill only after approval. Applies to every item once its order has gone to the bar or kitchen, even before the station starts it; there is no plain Remove for staff. A waiter's PIN is refused; a signed-in manager approves without a PIN | 1 |
+| W-08 | Request a void with a reason; manager approves on the tablet with a manager PIN (M1) or in the dashboard (M3) | Item leaves the bill only after approval. Applies to every item once its order has gone to the bar or kitchen, even before the station starts it; there is no plain Remove for staff. A waiter's PIN is refused; a signed-in manager approves without a PIN | 1 |
+| W-09 | Inventory: add stock of each ingredient (a delivery or a recount) and view stock levels, with low and sold-out items marked | As I-01 and I-04 | 2 |
+| W-10 | Set each ingredient's own low-stock level | As I-03 | 2 |
+| W-11 | Reserved tables show the booked time and guest name; the waiter marks the guests as arrived, which opens the table | As R-04 and R-06 | 2 |
+| W-12 | Reservation alert: when one of the waiter's tables is reserved, the waiter is notified with the table number, date and time, guest name, party size and notes; also when that reservation is changed or cancelled | A table with no assigned waiter alerts every waiter. Until table assignment is in the dashboard (M3), our team sets each table's waiter | 2 |
 
 ### Bar and kitchen screens
 
@@ -149,41 +160,59 @@ Requirements are grouped by screen. Each has an ID for tracking, an acceptance t
 | B-01 | Orders split by station: drinks to bar, food to kitchen; each sees only its own | An order with both appears on both, each with its own items | 1 |
 | B-02 | Order cards show table or order number, items, notes and Create Your Drink selections | No recipes shown | 1 |
 | B-03 | Ready (alerts waiter) and Collected (kiosk guest picks up at the bar) | Status updates everywhere within 2 s. An optional Start tap shows the item as Preparing to the guest and waiter, and alerts the waiter (W-03a). Tickets are in order of arrival, with a timer that turns amber at 8 minutes and red at 15. A new ticket chimes and is marked New until it is started. If the browser has sound blocked, the screen asks for one tap to turn it on | 1 |
-| B-04 | Printed ticket per order as backup | Prints even if a screen is off | 3 |
+| B-04 | Dropped on 19 Dec 2026: no printed tickets | — | — |
+| B-05 | Low-stock alerts: when an ingredient reaches its low-stock level, the bar and kitchen screens chime and show an alert naming it and how much is left, and again when it runs out | Stays until stock is added (I-03, I-04) | 2 |
 
-### Manager dashboard (M2)
-
-| ID | Requirement | Acceptance | M |
-| --- | --- | --- | --- |
-| D-01 | Menu control: menu sections, items, prices, availability, photos, stories, ingredients | Change shows on all screens within 5 s; photos uploaded to Cloudinary | 2 |
-| D-02 | Approve or decline voids | Waiter notified of the decision | 2 |
-| D-03 | Best sellers and staff picks | Pins override ranking | 2 |
-| D-04 | Cocktail of the Month scheduling | Switches automatically on the scheduled date | 2 |
-| D-05 | Create Your Drink setup: bases, flavours, add-ons, prices, disallowed combinations | Kiosk and QR reflect changes | 2 |
-| D-06 | Live floor view: open tables, tabs, totals | Matches waiter tablets | 2 |
-| D-07 | Staff and tables: assignment, plus reissue a table's QR and print its new sticker | Waiter sees only assigned tables by default; the old QR stops working on reissue | 2 |
-| D-08 | Sales reports by day, item, menu section, channel and hour, plus an end-of-day payments summary | Export to CSV; payments summary checks against the POS settlement | 2 |
-| D-09 | Table QR stats per table and date range: scans, unique scanners, scan-to-tab and scan-to-order rates, orders and revenue | Figures match qr_scans, tabs and payments; export to CSV | 2 |
-| D-10 | Bookings inbox: confirm, decline, deposit status | Guest sees status | 3 |
-| D-11 | Members and rewards: levels, points rules, member list | Points visible per member | 3 |
-
-### WhatsApp and membership
+### Manager dashboard (M3)
 
 | ID | Requirement | Acceptance | M |
 | --- | --- | --- | --- |
-| L-01 | Membership screens (level, points, rewards) | Dummy data at the demo; from launch a “Coming soon” preview with no points or member data shown to guests | 1 |
-| L-02 | Membership recognised by phone number; points per paid order to the payer | Points accrue on payment, not on order | 3 |
-| L-03 | Guest-initiated WhatsApp opt-in opens a 24-hour window | Stored with time and phone number | 3 |
-| L-04 | One follow-up 1–2 hours after payment, per payer: thank-you, review link, other experiences, membership invite | Sent inside the window; never more than one per payer per visit | 3 |
-| L-05 | One-tap review page | Reviews visible in the dashboard | 3 |
+| D-01 | Menu control: menu sections, items, prices, availability, photos, stories, ingredients | Change shows on all screens within 5 s; photos uploaded to Cloudinary | 3 |
+| D-02 | Approve or decline voids | Waiter notified of the decision | 3 |
+| D-03 | Best sellers and staff picks | Pins override ranking | 3 |
+| D-04 | Cocktail of the Month scheduling | Switches automatically on the scheduled date | 3 |
+| D-05 | Create Your Drink setup: bases, flavours, add-ons, prices, disallowed combinations | Kiosk and QR reflect changes | 3 |
+| D-06 | Live floor view: open tables, tabs, totals | Matches waiter tablets | 3 |
+| D-07 | Staff and tables: the admin adds and removes staff and sets their role and PIN, and assigns waiters to tables | A removed staff member can no longer sign in; a waiter sees only their assigned tables by default. Reissuing a table's QR is out of scope | 3 |
+| D-08 | Daily sales and an end-of-day payments summary | Payments summary checks against the POS settlement. Detailed reports by item, section, channel and hour are out of scope | 3 |
+| D-09 | Table QR stats per table and date range: scans, unique scanners, scan-to-tab and scan-to-order rates, orders and revenue | Figures match qr_scans, tabs and payments; export to CSV | 3 |
+| D-10 | Book an Experience requests from the kiosk: details to be agreed with the lounge and added here before work starts | To be agreed | 3 |
+| D-11 | Members and rewards: levels, points rules, member list | Points visible per member; until M3 our team sets the rules | 3 |
+| D-12 | Recipes and ingredients: add ingredients and their units, and set each item's recipe | Stock deductions follow the new recipe from the next order; until M3 our team enters recipes | 3 |
 
-### Printing (M3)
+### Inventory (M2)
+
+Stock is counted by ingredient. Each drink, dish and Create Your Drink choice has a recipe: its ingredients and measures (for example 50 ml gin, 25 ml Campari, 1 orange slice). An item sold whole, such as a bottle of wine or a can of soda, is its own ingredient, one per sale. The lounge sends the recipes; our team enters them until the dashboard (D-12). Recipes are never shown on the station screens.
 
 | ID | Requirement | Acceptance | M |
 | --- | --- | --- | --- |
-| P-01 | Receipt printer at the kiosk and bar: prints kiosk and table receipts | Receipt matches the on-screen receipt | 3 |
-| P-02 | Ticket printers at bar and kitchen: one ticket per order per station | As B-04 | 3 |
-| P-03 | Printer models chosen and tested in M3 (80 mm thermal, network or USB, ESC/POS compatible) | Models confirmed with the lounge before purchase | 3 |
+| I-01 | Waiters add stock of each ingredient (a delivery or a recount) and view stock levels on the waiter tablet | Each change records who made it and when. An item without a recipe is never limited | 2 |
+| I-02 | Each order takes its recipes' ingredients off stock when it reaches the bar or kitchen, Create Your Drink choices included; an approved void or a removed item puts them back | A count never goes below zero | 2 |
+| I-03 | Each ingredient has its own low-stock level (for example 2 bottles of one gin, 24 cans of a soda), set by a waiter on the waiter tablet | When an ingredient reaches its level, the bar and kitchen screens show an alert naming it and how much is left; it stays until stock is added | 2 |
+| I-04 | Sold out: when an ingredient can't cover one more of an item, that item shows as sold out on the kiosk and table menus and can't be added; a Create Your Drink choice is greyed out the same way | Shows on every screen within 5 s; the item comes back when stock is added | 2 |
+
+### Reservations (M2)
+
+| ID | Requirement | Acceptance | M |
+| --- | --- | --- | --- |
+| R-01 | A reservations screen for the reservation manager only, who signs in with their own PIN | Other roles can't open it | 2 |
+| R-02 | Book a reservation: guest name, phone number, party size, date and time, notes, and a table | A table can't be booked twice for overlapping times | 2 |
+| R-03 | Edit or cancel a reservation | Changes show to all staff within 2 s | 2 |
+| R-04 | Reserved status: from the moment it's booked, the table shows as Reserved, with the time and guest name, on the waiter tablet and the other staff screens | Clears when the guests arrive and are marked seated, when the reservation is cancelled, or 1 hour after the booked time if nobody arrives (marked no-show) | 2 |
+| R-06 | Table QR on a reserved table: the page says the table is reserved, and nobody can order or open a tab there; a physical reserved tag sits on the table as well | Once a waiter or the reservation manager marks the guests seated, the table QR works as usual | 2 |
+| R-05 | Day view: the day's reservations in time order, with their tables | Opens on today; other days by date | 2 |
+
+### Membership
+
+| ID | Requirement | Acceptance | M |
+| --- | --- | --- | --- |
+| L-01 | Membership screens (level, points, rewards) | Dummy data at the demo; from launch each member sees their own level and points (M2) | 1, 2 |
+| L-02 | Membership recognised by phone number; points per paid order to the payer | Points accrue on payment, not on order | 2 |
+| L-03 – L-05 | Dropped on 19 Dec 2026: WhatsApp opt-in, follow-up and review page | — | — |
+
+### Printing
+
+Dropped on 19 Dec 2026: receipts and tickets are not printed, so P-01 – P-03 and B-04 are out of scope. Receipts are shown on screen.
 
 ## Look and feel
 
@@ -259,30 +288,28 @@ Payments
 - Every payment records amount, service charge, method, channel (Paystack or POS), status (Awaiting payment, Paid, Failed, Cancelled), reference and who or what confirmed it.
 - A kiosk order is released to stations only on Paid, except a pay-at-the-bar order, which goes to the bar marked Unpaid.
 - Shared tab: one person pays all, or the balance splits equally across a chosen number of payers. Private tab: the owner pays. Both ship in M1.
-- From M2, the end-of-day summary shows POS and Paystack payments separately, to check against the POS settlement and the Paystack settlement (paid out the next working day).
+- From M3, the end-of-day summary shows POS and Paystack payments separately, to check against the POS settlement and the Paystack settlement (paid out the next working day).
 
 Voids
 
-- A waiter requests a void with a reason; the item stays on the bill until a manager approves (manager PIN on the tablet in M1, dashboard from M2).
+- A waiter requests a void with a reason; the item stays on the bill until a manager approves (manager PIN on the tablet in M1, dashboard from M3).
 - Declined voids return to the waiter with the manager's note. All voids are logged.
 
-Receipts and WhatsApp
+Receipts and messages
 
-- Receipts are shown on the kiosk screen or the guest's tab, and printed from M3. Never on WhatsApp.
-- WhatsApp (M3) is permission-based: a guest opts in only by sending the pre-filled message themselves. A phone number given at checkout is not consent to message.
-- The follow-up is one message per payer, 1–2 hours after payment, inside the 24-hour window the guest opened.
-- Lounge-initiated messages outside a window (birthdays, promotions) are an optional campaign, not part of the core flow.
+- Receipts are shown on the kiosk screen or the guest's tab. They are not printed or sent on WhatsApp.
+- The system sends guests no messages. A phone number given at checkout is not consent to message.
 
 Loyalty
 
 - Members are recognised by phone number; no sign-up form.
-- Points go to whoever paid, for the amount they paid (service charge excluded), on payment. Membership is dummy at the demo and a preview with no points from launch; real points start in M3.
+- Points go to whoever paid, for the amount they paid (service charge excluded), on payment. Membership is dummy at the demo; real points start at launch (M2).
 
 Content
 
 - The build and the 14 Dec stakeholder demo run on dummy content (rows flagged is_sample).
 - The lounge sends the real menu, prices, photos, Cocktail of the Month and Create Your Drink options by Mon 21 Dec; our team loads them and deletes all sample rows by Mon 28 Dec, ahead of the 31 Dec launch.
-- From M2 the manager edits all content in the dashboard.
+- From M3 the manager edits all content in the dashboard.
 
 ## Order lifecycle
 
@@ -299,18 +326,13 @@ The MVP has one payment integration, Paystack, for self-service kiosk payment. T
 | Service | Used for | How | M |
 | --- | --- | --- | --- |
 | Supabase | Database, live updates, logins | Core platform from day one; M1 uses seeded dummy data | 1 |
-| Cloudinary | Drink and Cocktail of the Month photos | Dummy images in M1; signed uploads from the dashboard in M2. Screens request resized, compressed versions, which the PWA caches for offline use | 1 |
+| Cloudinary | Drink and Cocktail of the Month photos | Dummy images in M1; signed uploads from the dashboard in M3. Screens request resized, compressed versions, which the PWA caches for offline use | 1 |
 | Paystack | Kiosk payment | A Next.js server action creates one transaction per kiosk order: its checkout link is shown as the QR, and a Pay with Transfer charge gives the one-time account. A Next.js route receives the webhook and marks the order Paid. Needs the lounge's own Paystack business account | 1 |
-| WhatsApp Business Platform (Meta Cloud API, direct) | Opt-in, follow-up, membership invite | A Next.js route receives the guest's opt-in message; QStash calls back 1–2 hours after payment to send one reply inside the 24-hour window. Needs a dedicated business number and Meta business verification | 3 |
-| Upstash QStash | Delayed WhatsApp follow-ups | Publishes a delayed call to a Next.js route; retries on failure | 3 |
-| PrintNode with thermal printers | Receipts and order tickets | Next.js sends print jobs to a small client on a lounge computer; printer models chosen in M3 | 3 |
 
 Fallbacks
 
 - Paystack unavailable: the kiosk offers Pay at the bar; orders go to the bar marked Unpaid. A missed webhook is caught by checking the transaction status by reference.
 - Internet drops: the PWAs keep working from cache and queue actions until the connection returns.
-- Printer offline: screens remain the source of truth; reprint from the order.
-- WhatsApp unavailable: nothing blocks ordering or payment; follow-ups retry, then drop after the window closes.
 
 ## Data model
 
@@ -329,7 +351,7 @@ Enums
 
 | Enum | Values |
 | --- | --- |
-| staff_role | waiter, bar, kitchen, manager (manager includes admin rights) |
+| staff_role | waiter, bar, kitchen, manager (manager includes admin rights), reservations (M2) |
 | table_status | free, open, bill_requested |
 | tab_type | shared, private |
 | tab_status | open, closed |
@@ -341,7 +363,7 @@ Enums
 | payment_method | card, transfer, ussd |
 | payment_status | awaiting, paid, failed, cancelled |
 | void_status | pending, approved, declined |
-| alert_type | confirm_order, ready, help, bill_request, unpaid_kiosk, void_request |
+| alert_type | confirm_order, ready, help, bill_request, unpaid_kiosk, void_request, low_stock (M2), reservation (M2) |
 | drink_option_type | base, flavour, add_on |
 
 ```
@@ -398,7 +420,7 @@ tables (M1)
 | assigned_staff_id | uuid | fk → staff, nullable |
 | created_at | timestamptz |  |
 
-Why the QR uses a token and not the table number: a link like /t/5 can be changed by hand to /t/6, letting anyone order onto another table's tab from anywhere. A random token can't be guessed. If a QR photo gets shared, the manager reissues the token and reprints that one sticker; the old link stops working while the table, its number and its history stay the same.
+Why the QR uses a token and not the table number: a link like /t/5 can be changed by hand to /t/6, letting anyone order onto another table's tab from anywhere. A random token can't be guessed. If a QR photo gets shared, our team reissues the token and reprints that one sticker (there is no reissue button: it was dropped on 19 Dec); the old link stops working while the table, its number and its history stay the same.
 
 qr_scans (M1) — one row per scan, for table QR stats
 
@@ -421,7 +443,6 @@ guests (M1)
 | id | uuid | pk |
 | phone | text | unique, E.164 (+234…); the guest's identity |
 | name | text | required; free text, not unique (any first name or nickname). Shown on the tab, waiter tablet and alerts; the latest name entered for a phone replaces the old one |
-| whatsapp_opt_in_at | timestamptz | nullable (M3) |
 | created_at | timestamptz |  |
 
 ### Tabs
@@ -479,7 +500,7 @@ menu_items (M1)
 | is_sample | boolean | true for dummy rows; deleted before launch |
 | created_at | timestamptz |  |
 
-drink_options — Create Your Drink choices (M1: dummy at the demo, real from launch; edited in the dashboard from M2)
+drink_options — Create Your Drink choices (M1: dummy at the demo, real from launch; edited in the dashboard from M3)
 
 | Column | Type | Notes |
 | --- | --- | --- |
@@ -501,7 +522,7 @@ drink_option_rules — blocked combinations (M1)
 
 Each row is one pair of options that can't go in the same drink. For example, a row for Lime and Cream means that once a guest picks Lime, Cream greys out (and the other way round), because citrus curdles cream. The check runs both ways, so each pair is stored once. The server checks the rules again when the order is sent, so a blocked drink can never reach the bar.
 
-featured_drinks — Cocktail of the Month (M1: dummy at the demo, set by our team for launch; scheduled from the dashboard in M2)
+featured_drinks — Cocktail of the Month (M1: dummy at the demo, set by our team for launch; scheduled from the dashboard in M3)
 
 | Column | Type | Notes |
 | --- | --- | --- |
@@ -561,7 +582,7 @@ This is the record of what went into each Create Your Drink. A normal menu item 
 - The bar screen lists these rows under the drink, so the bartender knows exactly what to make.
 - The live bill and receipt can show the breakdown.
 - Names and prices are copied at ordering, so a later price change or rename never alters a past bill.
-- From M2, reports count which bases and flavours are picked most.
+- From M3, reports count which bases and flavours are picked most.
 
 Each option appears once per drink (the key is the line plus the option); a double is an Extra shot add-on, not the base twice.
 
@@ -641,7 +662,7 @@ audit_log (M1)
 
 ### Membership and loyalty
 
-members (M1 dummy for the demo; live in M3)
+members (M1 dummy for the demo; live in M2)
 
 | Column | Type | Notes |
 | --- | --- | --- |
@@ -653,7 +674,7 @@ members (M1 dummy for the demo; live in M3)
 | is_sample | boolean |  |
 | joined_at | timestamptz |  |
 
-points_ledger (M3)
+points_ledger (M2)
 
 | Column | Type | Notes |
 | --- | --- | --- |
@@ -664,55 +685,54 @@ points_ledger (M3)
 | reason | text |  |
 | created_at | timestamptz |  |
 
-### M3 additions
+### M2 additions
 
-bookings
+ingredients
 
 | Column | Type | Notes |
 | --- | --- | --- |
 | id | uuid | pk |
-| guest_id | uuid | fk → guests |
-| experience | text |  |
-| starts_at | timestamptz |  |
+| name | text | for example “Tanqueray gin”, “Lime”, “Coca-Cola can” |
+| unit | text | ml, g or piece |
+| stock | numeric | in its unit; never below zero |
+| low_stock_at | numeric | nullable; the level that raises a low-stock alert |
+| created_at | timestamptz |  |
+
+recipe_lines — one row per ingredient in a recipe
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| id | uuid | pk |
+| menu_item_id | uuid | fk → menu_items, nullable |
+| drink_option_id | uuid | fk → drink_options, nullable (a Create Your Drink choice); exactly one of the two is set |
+| ingredient_id | uuid | fk → ingredients |
+| quantity | numeric | in the ingredient's unit |
+
+stock_movements
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| id | uuid | pk |
+| ingredient_id | uuid | fk → ingredients |
+| change | numeric | positive when stock is added, negative when an order takes it |
+| reason | text | delivery, recount, order, void |
+| order_line_id | uuid | fk → order_lines, nullable |
+| staff_id | uuid | fk → staff, nullable (the waiter who added stock) |
+| created_at | timestamptz |  |
+
+reservations
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| id | uuid | pk |
+| table_id | uuid | fk → tables |
+| guest_name | text |  |
+| phone | text | E.164, nullable |
 | party_size | integer |  |
-| status | text | requested, confirmed, declined, cancelled |
-| deposit_status | text | none, pending, paid |
-| notes | text |  |
-| created_at | timestamptz |  |
-
-reviews
-
-| Column | Type | Notes |
-| --- | --- | --- |
-| id | uuid | pk |
-| guest_id | uuid | fk → guests |
-| payment_id | uuid | fk → payments, nullable |
-| rating | smallint | 1–5 |
-| comment | text | nullable |
-| created_at | timestamptz |  |
-
-whatsapp_messages
-
-| Column | Type | Notes |
-| --- | --- | --- |
-| id | uuid | pk |
-| guest_id | uuid | fk → guests |
-| payment_id | uuid | fk → payments; one follow-up per payer per visit (unique) |
-| status | text | scheduled, sent, failed, expired |
-| scheduled_for | timestamptz |  |
-| sent_at | timestamptz | nullable |
-| provider_message_id | text | nullable |
-
-print_jobs
-
-| Column | Type | Notes |
-| --- | --- | --- |
-| id | uuid | pk |
-| printer | text | PrintNode printer id |
-| kind | text | receipt, ticket |
-| order_id | uuid | fk → orders, nullable |
-| payment_id | uuid | fk → payments, nullable |
-| status | text | queued, printed, failed |
+| starts_at | timestamptz |  |
+| status | text | booked, seated, cancelled, no_show |
+| notes | text | nullable |
+| created_by_staff_id | uuid | fk → staff |
 | created_at | timestamptz |  |
 
 ### Relationships
@@ -746,9 +766,9 @@ print_jobs
 | guests | members | one to zero or one | members.guest_id |
 | members | points_ledger | one to many | points_ledger.member_id |
 | payments | points_ledger | one to many | points_ledger.payment_id |
-| guests | bookings, reviews, whatsapp_messages | one to many | guest_id on each |
-| payments | reviews, whatsapp_messages, print_jobs | one to many | payment_id on each |
-| orders | print_jobs | one to many | print_jobs.order_id |
+| menu_items, drink_options | recipe_lines | one to many | recipe_lines.menu_item_id or drink_option_id |
+| ingredients | recipe_lines, stock_movements | one to many | ingredient_id on each |
+| tables | reservations | one to many | reservations.table_id |
 
 Store Services is left out until its contents are confirmed in discovery.
 
@@ -760,16 +780,15 @@ One Next.js app serves all five screens as PWA routes and runs the server logic;
 
 | Layer | Choice |
 | --- | --- |
-| App | Next.js (App Router) and TypeScript, one codebase. Routes: /kiosk, /t/[token], /waiter, /station/[bar or kitchen], /dashboard (M2) |
+| App | Next.js (App Router) and TypeScript, one codebase. Routes: /kiosk, /t/[token], /waiter, /station/[bar or kitchen], /dashboard (M3) |
 | PWA | Serwist service worker: installable, offline cache, queued actions, web push for waiter alerts |
 | Server logic | Next.js server actions and route handlers: orders, tabs, splits, payment creation and confirmation, voids, webhooks |
 | Hosting | Vercel Pro (Hobby is non-commercial) |
 | Database | Supabase Postgres, with row-level security so each guest, waiter and station sees only its own data |
 | Live updates | Supabase Realtime broadcast: the server sends a short “changed” ping on a topic (a tab, table, station, the floor or the menu), and each screen listening refetches its data from the server. Screens also refetch after a reconnect, when the screen wakes, and every 15–20 s as a safety net |
-| Logins | M1: staff PINs checked by the database, then a signed, HttpOnly cookie identifies the staff member; guests get a signed cookie after joining a tab. Browsers never read the database directly: every table denies them, and the server acts after checking the cookie. Manager email login with a second factor in M2 |
+| Logins | M1: staff PINs checked by the database, then a signed, HttpOnly cookie identifies the staff member; guests get a signed cookie after joining a tab. Browsers never read the database directly: every table denies them, and the server acts after checking the cookie. Manager email login with a second factor in M3 |
 | Payments | Paystack for kiosk payment: hosted checkout shown as a QR, Pay with Transfer accounts, signed webhooks |
-| Media | Cloudinary for drink and Cocktail of the Month photos: dummy images in M1, uploads from the dashboard in M2; resized and compressed per screen |
-| Delayed jobs | Upstash QStash for the WhatsApp follow-up 1–2 hours after payment (M3) |
+| Media | Cloudinary for drink and Cocktail of the Month photos: dummy images in M1, uploads from the dashboard in M3; resized and compressed per screen |
 | Monitoring | Sentry for errors, uptime alerts |
 | Kiosk devices | 21.5" or 27" portrait touchscreens with the kiosk PWA in lockdown |
 | Testing | Unit tests (money, drink rules), SQL checks of the database rules, and Playwright browser tests of the kiosk and table QR at each screen size; see docs/TESTING.md |
@@ -788,7 +807,7 @@ The system has to keep working on a packed Friday night with patchy internet.
 | Availability | Vercel Pro and Supabase Pro in production: no sleeping or pausing; daily database backups kept 7 days |
 | Capacity | At least 40 open tables and 300 orders an hour without slowdown (confirm peak numbers in discovery) |
 | Security | Row-level security on every table; staff roles checked in server actions; PINs for tablets; manager PIN for voids; manager email login uses a second factor; all traffic over HTTPS; table QR tokens can be rotated |
-| Privacy | Collect only a name (any first name or nickname) and phone number; WhatsApp only after the guest opts in; guests can ask to be removed; aligned with Nigeria's data protection law |
+| Privacy | Collect only a name (any first name or nickname) and, optionally, a phone number; no messages sent to guests; guests can ask to be removed; aligned with Nigeria's data protection law |
 | Payments | No card data touches our system: cards are typed only on Paystack's hosted checkout. Webhooks verified by signature and processed once per reference. Every POS payment records amount, method, POS reference and who confirmed it |
 | Devices | Portrait touchscreen kiosk (1080 × 1920 and 1440 × 2560), iPad Pro for waiters and stations, guest phones 360–430 px wide on current Chrome and Safari. Every screen is tested at these sizes |
 | Accessibility | Tap targets at least 44 px (72 px or more on the kiosk); text readable in low light; high-contrast black and white with a gold accent |
@@ -802,12 +821,11 @@ A milestone is signed off when its acceptance test passes in the lounge with rea
 | --- | --- | --- | --- |
 | Discovery | 4 – 7 Dec 2026 | — | Requirements agreed, Paystack business account application started by the lounge, POS routine for table bills agreed, content sheet template sent, deposit received |
 | M1 · MVP | 7 Dec – demo Mon 14 Dec 2026 | About 65% | Stakeholders see the full flow on dummy data. A kiosk guest pays by scanning the QR or by transfer (Paystack test mode), with the service charge shown, and the order reaches the bar with no staff step; pay at the bar works as the fallback. A table opens shared and private tabs, orders, sees the live bill, splits equally and pays on the POS. Create Your Drink, Cocktail of the Month and membership work on dummy data. Waiter and station screens handle every alert, voids need a manager PIN, and the apps install as PWAs and survive a 60-second Wi-Fi drop |
-| Launch prep | 15 – 30 Dec | — | Every role trained on its M1 screen; real content loaded and sample rows deleted by Mon 28 Dec; Paystack live; full rehearsal on 29 – 30 Dec |
+| Launch prep | 15 – 30 Dec | — | Every role trained on its screens on 23 Dec (and 24 Dec if needed); real content loaded and sample rows deleted before launch; Paystack live; full rehearsal on 29 – 30 Dec |
 | Restaurant launch | Thu 31 Dec | — | Guests order and pay on the system; our team on site |
-| M2 · Manager dashboard | 15 Dec – live Thu 14 Jan 2027 | About 20% | The manager runs menu, prices, Cocktail of the Month, Create Your Drink options, floor view, voids, staff and reports without our help |
-| M3 · Experience, loyalty and printing | 18 Jan – live Thu 4 Feb | About 15%, with handover | Membership and rewards earn real points; WhatsApp opt-in and follow-up, bookings and Store Services work end to end; receipts and tickets print on the chosen printers. Whole-system testing (28 Jan – 3 Feb) passed before sign-off |
-| Handover | 8 – 12 Feb, done Fri 12 Feb | — | Logins, guides and support handed over; refresher on M3 features |
-| Contingency | 15 – 26 Feb | — | Only if needed |
+| M2 · Inventory, reservations and membership | 15 – 21 Dec, ready Tue 22 Dec 2026 | About 20% | Orders take their recipes' ingredients off stock; waiters add stock and set low-stock levels, and the bar and kitchen see low-stock alerts; sold-out items can't be ordered; the reservation manager books tables and staff see them as Reserved; members earn real points on payment from launch |
+| M3 · Manager dashboard | After launch, live date to be set | About 15% | The manager runs menu, prices, Cocktail of the Month, Create Your Drink options, floor view, voids, staff and table assignment, recipes, membership rules, table QR stats and the daily sales and payments summary without our help. Whole-system testing passed before sign-off |
+| Maintenance and handover | 4 months from completion | — | Source code, accounts (Supabase, Vercel, Cloudinary, Sentry) and guides handed over during the first month |
 
 ## Open questions and risks
 
@@ -817,23 +835,24 @@ Open questions
 - Does the lounge already have a Paystack business account, and can it be verified before 31 Dec? Not sure yet. The demo runs in Paystack test mode; if the account isn't live by launch, the kiosk uses pay at the bar.
 - Will the lounge absorb Paystack's fees or add them to the kiosk total? Decided: added as a service charge on kiosk payments (see Payments rules).
 - How many POS terminals for table bills, and where? Not sure yet; needed before the 31 Dec launch.
-- Printer models, count and placement? Not sure yet; decided in M3.
 - Peak load: tables, guests and orders per hour on the busiest night (31 Dec will be one).
-- Who at the lounge fills the content sheet (menu, photos, stories, Create Your Drink options) by Mon 21 Dec?
-- Who owns the WhatsApp business number and Meta account (M3)?
+- When does the manager dashboard go live (M3 date)?
+- Book an Experience: which experiences, what a guest fills in, whether a deposit is taken, and who confirms? Agreed before M3 work on it starts.
+- When does the lounge send the recipes (ingredients and measures for each tracked item)? Inventory needs them to work.
 
 Risks
 
 | Risk | Effect | Mitigation |
 | --- | --- | --- |
 | The MVP has one build week for about 65% of the work | Demo slips or looks rough | Scope locked on 7 Dec; whole team on the MVP; dummy data so nothing waits on content; anything unfinished moves to M2 without moving the date |
-| Launch night is New Year's Eve | The first real night is one of the busiest | Staff trained 15 – 30 Dec; rehearsal 29 – 30 Dec; team on site; paper ordering kept as backup |
-| Content sheet late or incomplete (due Mon 21 Dec) | Gaps on the menu at launch | Template sent on 7 Dec; missing items hidden, never shown as samples |
-| Launch runs without the dashboard (M2 is 14 Jan) | Menu changes between 31 Dec and 14 Jan need our team | Our team makes content changes on request until M2 goes live |
+| Launch night is New Year's Eve | The first real night is one of the busiest | Staff trained 23 – 24 Dec; rehearsal 29 – 30 Dec; team on site; paper ordering kept as backup |
+| Best sellers, Cocktail of the Month or photos late (due 21 and 29 Dec) | Placeholders on the menu at launch | Placeholders stay until the lounge chooses; items without a photo show a neutral placeholder |
+| Inventory, reservations and membership have one week (M2 is due 22 Dec), and stock by ingredient needs every recipe | Some of it isn't ready for the contract presentation; stock is wrong for items with missing recipes | Reservations and membership first; items without a recipe aren't limited until theirs is entered; anything unfinished is ready before launch |
+| Launch runs without the dashboard (M3 is after launch) | Menu, Cocktail of the Month and staff changes need our team | Our team makes content changes on request until M3 goes live |
 | Paystack account not verified by 31 Dec | Kiosk can't take live payments at launch | Demo in test mode; pay at the bar until the account is live |
 | Paystack or the internet down at the kiosk | Guests can't pay at the kiosk | Pay at the bar offered automatically; missed webhooks caught by status check |
 | Guests unsure about scan-to-pay, or dislike the service charge | Slower checkout, or more pay-at-the-bar orders | Three-step instructions beside the QR; transfer option next to it; charge shown clearly before payment |
-| Staff key the wrong amount into the POS (table bills) | Payments don't match bills | Amount shown large on the tablet; Paid needs the POS reference; end-of-day summary from M2 |
+| Staff key the wrong amount into the POS (table bills) | Payments don't match bills | Amount shown large on the tablet; Paid needs the POS reference; end-of-day summary from M3 |
 | Internet drops | Orders stall | PWA offline cache and queue, backup 4G router |
 | Scope added mid-build | Dates slip | Change log; new items go to a later milestone |
 
@@ -877,3 +896,10 @@ Decisions made after the PRD was first agreed. Where they differ from earlier te
 | 17 Dec | At the table the phone number is optional; the name is still required. Without a number, the guest's session keeps them on their tab, and there are no rewards | T-02 |
 | 17 Dec | Table QR tablet layout (834 px Figma frames) built; desktop frames not needed for now | T-01…T-08 |
 | 17 Dec | The No. 8 Reserve logo replaces the Celebr8Lyfe text wordmark on every screen (a vector traced from the client's image until the original arrives) | K-01, T-01, W-01 |
+| 17 Dec | The lounge's real menu (No. 8 Reserve, 124 items) replaces the sample menu, from `supabase/menu.sql`. Prices printed in thousands are converted; best sellers and the Cocktail of the Month are placeholders until the owner chooses | K-02, T-03, D-01 |
+| 19 Dec | Scope agreed for the contract: inventory, reservations and real membership points are added (M3); WhatsApp messages, printing and table QR statistics are dropped; the admin adds and removes staff; M1 and the dashboard are ready on 22 Dec, staff training is 23 – 24 Dec, and handover is in the first month of the 4-month maintenance | Scope by milestone, I-01…I-04, R-01…R-05, D-07, D-08, D-10, L-03…L-05, Printing |
+| 19 Dec | Waiters set each item's low-stock level; Create Your Drink bases are counted too. A table is Reserved from the moment it's booked and released 1 hour after the booked time if nobody arrives; its table QR says it's reserved. The dashboard drops the live floor view, table assignment and QR reissue | I-02…I-04, R-04, R-06, D-06, D-07 |
+| 19 Dec | Milestones swapped: inventory, reservations and real membership points are M2, ready on 22 Dec with M1; the manager dashboard is M3, after launch. Until M3, our team adds staff and sets membership rules | Scope by milestone, Milestones and acceptance, all requirement IDs |
+| 19 Dec | Back in scope: Book an Experience (M3, details to agree), table QR stats, live floor view and table assignment (dashboard, M3). Stock is counted by ingredient from each item's recipe. Reissuing table QR codes stays out | Out of scope, K-11, D-06, D-07, D-09, D-10, D-12, I-01…I-04 |
+| 19 Dec | The phone number is optional at the kiosk too, as at the table: Skip on the phone step; a guest without one can't collect points. Create Your Drink leads the kiosk menu's category list, which now scrolls with the real menu | K-04 |
+| 19 Dec | PRD frozen: further scope changes go through a change request (agreement clause 6.2) | Whole PRD |

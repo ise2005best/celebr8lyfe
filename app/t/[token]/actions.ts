@@ -34,7 +34,7 @@ async function myOpenTab(rawToken: string) {
   return { table, guestId: session.guestId, tab };
 }
 
-/** Every QR page open is recorded with an anonymous device id (feeds the table stats in M2). */
+/** Every QR page open is recorded with an anonymous device id (feeds the table QR stats in the dashboard, M3). */
 export async function recordScan(rawToken: string) {
   return attempt(async () => {
     const parsed = token.safeParse(rawToken);

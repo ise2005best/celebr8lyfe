@@ -1,6 +1,6 @@
 # Testing the M1 screens
 
-This is the test list for the M1 demo screens: kiosk, table QR, waiter tablet and stations. Staff PINs, table links, the sample menu and the demo floor are in [SAMPLE-DATA.md](SAMPLE-DATA.md). Each check has a box to tick once you've tried it yourself. Next to each one:
+This is the test list for the M1 demo screens: kiosk, table QR, waiter tablet and stations. Staff PINs, table links, the menu and the demo floor are in [SAMPLE-DATA.md](SAMPLE-DATA.md). Each check has a box to tick once you've tried it yourself. Next to each one:
 
 - **✅ Automated, passed 10 Dec**: Claude ran it on 10 Dec 2026 and it passed.
 - **⬜ Not tested yet**: nobody has run it. It needs a person, real hardware, or a screen that isn't built yet.
@@ -172,7 +172,7 @@ The automated test plays one evening at table 12: a guest's phone, the waiter ta
 
 - [ ] **W-01** Tables by section, coloured by status: grey Free, green Open, amber Bill requested. Each open table shows its balance, guests, time open, and badges for Confirm order, Help and items ready. ✅ Automated, passed 10 Dec
 - [ ] **W-01** "My tables" shows only your tables; "All tables" shows the whole floor. ✅ Automated, passed 10 Dec (My tables is the default for a waiter)
-- [ ] **W-02a** After the first order is confirmed, a guest adding an item sends it straight to the bar, and the waiter gets "New order · Table 12: Tester Three added 1 × Heineken" and a New order badge on the tile. Got it clears it. ✅ Automated, passed 10 Dec
+- [ ] **W-02a** After the first order is confirmed, a guest adding an item sends it straight to the bar, and the waiter gets "New order · Table 12: Tester Three added 1 × Chapman" and a New order badge on the tile. Got it clears it. ✅ Automated, passed 10 Dec
 - [ ] **W-03/W-04** New alerts chime and stay in the tray until someone handles them; an unhandled alert chimes again every 30 s. ⬜ Not tested yet (sound needs a person listening)
 - [ ] Alerts about a table that has since paid and closed disappear by themselves. ⬜ Not tested yet (seen on screen on 10 Dec)
 

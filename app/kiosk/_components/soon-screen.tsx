@@ -13,7 +13,7 @@ const COPY = {
   },
 };
 
-/** K-11 placeholders until M3. */
+/** K-11 placeholders: Book an Experience until M3 (details to be agreed); Store Services stays out of scope. */
 export function SoonScreen({ what, onBack, onOrder }: { what: "experience" | "store"; onBack: () => void; onOrder: () => void }) {
   const { title, body } = COPY[what];
   return (

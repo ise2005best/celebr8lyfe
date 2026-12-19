@@ -12,7 +12,7 @@ One ordering and service system for Celebr8Lyfe, a lounge in Lagos. A single Nex
 | Table QR (guest's own phone) | `/t/[token]` | Guests | M1 |
 | Waiter tablet | `/waiter` | Waiters, manager | M1 |
 | Bar and kitchen screens | `/station/[bar or kitchen]` | Bar and kitchen staff | M1 |
-| Manager dashboard | `/dashboard` | Manager (also admin) | M2 |
+| Manager dashboard | `/dashboard` | Manager (also admin) | M3 |
 
 ## Timeline and current focus
 
@@ -20,10 +20,10 @@ One ordering and service system for Celebr8Lyfe, a lounge in Lagos. A single Nex
 | --- | --- | --- |
 | M1 · MVP | 7 – 13 Dec 2026, stakeholder demo Mon 14 Dec | Kiosk, table QR, waiter, stations. Runs on dummy data; Paystack in test mode |
 | Restaurant launch | Thu 31 Dec 2026 | M1 screens with real content, Paystack live |
-| M2 · Manager dashboard | 15 Dec – 14 Jan 2027 | Menu, Cocktail of the Month, Create Your Drink options, floor view, voids, staff, reports, QR stats |
-| M3 · Experience, loyalty, printing | 18 Jan – 4 Feb 2027 | Real membership points, WhatsApp opt-in and follow-up, bookings, Store Services, printing |
+| M2 · Inventory, reservations, membership | 15 – 22 Dec 2026, with M1 (staff training 23 – 24 Dec) | Stock by ingredient from each item's recipe, with low-stock alerts and sold out; a reservations screen and Reserved table status; real membership points from launch. Our team adds staff, enters recipes and sets membership rules until M3 |
+| M3 · Manager dashboard | After launch, date to be set | Menu, Cocktail of the Month, Create Your Drink options, live floor view, voids, staff and table assignment, recipes and ingredients, membership rules, daily sales and payments summary, table QR stats; Book an Experience once its details are agreed. No QR reissue. Then 4 months of maintenance, with handover in the first |
 
-**Build M1 first.** Don't start M2 or M3 features unless asked. M1 must be demo-ready on dummy data by 14 Dec. If something won't make it, flag it; it moves to M2 and the date stays.
+**Current focus: M2, due Tue 22 Dec with M1.** M1 was demonstrated on 14 Dec. Don't start M3 (the dashboard) unless asked. If something in M2 won't make it by 22 Dec, flag it; it must still be ready before the 31 Dec launch.
 
 ## Stack
 
@@ -38,8 +38,6 @@ One ordering and service system for Celebr8Lyfe, a lounge in Lagos. A single Nex
 | Auth | Supabase Auth: staff PIN on shared tablets, email login with a second factor for managers |
 | Payments | Paystack (kiosk only): hosted checkout link shown as a QR, plus Pay with Transfer one-time accounts, confirmed by webhook |
 | Images | Cloudinary; store the `public_id`, build sized URLs per screen |
-| Delayed jobs (M3) | Upstash QStash |
-| Printing (M3) | PrintNode with 80 mm ESC/POS thermal printers |
 | Monitoring | Sentry |
 
 ## Suggested layout
@@ -52,10 +50,9 @@ app/
   t/[token]/                # M1, table QR
   waiter/                   # M1
   station/[station]/        # M1
-  dashboard/                # M2
+  dashboard/                # M3
   api/
     paystack/webhook/       # signed webhook, idempotent
-    qstash/whatsapp/        # M3
 lib/
   supabase/                 # server and browser clients; service role is server only
   paystack/                 # create transaction, Pay with Transfer charge, verify, fee calc
@@ -64,6 +61,7 @@ lib/
 supabase/
   migrations/               # schema source of truth
   seed.sql                  # dummy data, every row is_sample = true
+  menu.sql                  # the real menu (is_sample = false), replaces the sample menu
 docs/PRD.md
 ```
 
@@ -96,29 +94,29 @@ docs/PRD.md
 - **Webhook:** verify `x-paystack-signature`, an HMAC-SHA512 of the raw body signed with the secret key. Log each event to `payment_events` with a unique `provider_event_key`, and process it **at most once**. If a webhook is missed, recover by verifying the transaction by reference.
 - **Table bills and pay-at-the-bar orders:** there is no POS integration. Staff key the amount into the lounge's POS, then tap Paid and enter the POS reference (`channel = 'pos'`, `confirmed_by_staff_id` set).
 - **Card details never touch our system.** No cash in the system.
-- Membership points (M3) go to the payer, on payment, on the amount paid excluding the service charge.
+- Membership points (M2, from launch) go to the payer, on payment, on the amount paid excluding the service charge.
 
 ### Voids
 
-- A waiter requests a void with a reason. The item stays on the bill until a manager approves it, by manager PIN on the tablet in M1 or from the dashboard in M2. Every void is written to `audit_log`.
+- A waiter requests a void with a reason. The item stays on the bill until a manager approves it, by manager PIN on the tablet in M1 or from the dashboard in M3. Every void is written to `audit_log`.
 
 ### Guests and privacy
 
-- A guest enters a **name (free text, not unique) and a phone number** (E.164, unique). The phone number is the guest's identity. If a returning phone number gives a new name, the latest name replaces the old one.
-- Collect nothing else. WhatsApp messages (M3) go only to a guest who has opted in themselves by sending the pre-filled message. A phone number alone is not consent.
-- Receipts appear on screen (and are printed from M3). **Never send receipts on WhatsApp.**
+- A guest enters a **name (free text, not unique) and, optionally, a phone number** (E.164, unique), at the table and the kiosk (19 Dec). The phone number, when given, is the guest's identity; a guest without one can't collect points. If a returning phone number gives a new name, the latest name replaces the old one.
+- Collect nothing else. The system sends guests no messages (WhatsApp was dropped on 19 Dec). A phone number alone is not consent.
+- Receipts appear on screen only: no printing (dropped 19 Dec). **Never send receipts on WhatsApp.**
 
 ### Table QR
 
 - QR codes link to `/t/{qr_token}`, a random unique token. **Never put the table number in the link.** A token can be reissued, which kills the old sticker.
-- Every QR page open writes a row to `qr_scans`, with an anonymous `device_id` stored in the browser. These rows feed the table stats (M2, D-09).
+- Every QR page open writes a row to `qr_scans`, with an anonymous `device_id` stored in the browser. These rows feed the table QR stats (D-09, M3).
 
 ### Content and dummy data
 
 - Seed data sets `is_sample = true` on every row. All sample rows are deleted before the 31 Dec launch.
 - After launch, an item with missing content is hidden, never shown as a sample.
-- Membership shows dummy data at the demo, then a "Coming soon" preview with no points from launch until M3.
-- What the sample rows contain (staff PINs, tables and QR links, menu, guests, demo floor) is listed in `docs/SAMPLE-DATA.md`. Update it when you change `supabase/seed.sql` or `supabase/demo-floor.sql`.
+- Membership shows dummy data at the demo, then real points from launch (M2).
+- What the sample rows contain (staff PINs, tables and QR links, menu, guests, demo floor) is listed in `docs/SAMPLE-DATA.md`. Update it when you change `supabase/seed.sql`, `supabase/menu.sql` or `supabase/demo-floor.sql`.
 
 ## Data model
 
@@ -129,13 +127,12 @@ Source of truth: `supabase/migrations`. Full column lists and notes are in the P
 
 Tables:
 - **M1:** `staff`, `tables`, `qr_scans`, `guests`, `tabs`, `tab_guests`, `menu_sections`, `menu_items`, `drink_options`, `drink_option_rules`, `featured_drinks`, `orders`, `order_lines`, `order_line_options`, `voids`, `payments`, `payment_events`, `alerts`, `audit_log`, `members` (dummy until M3).
-- **M3:** `points_ledger`, `bookings`, `reviews`, `whatsapp_messages`, `print_jobs`. Store Services has no table yet.
+- **M2:** `points_ledger`, `ingredients`, `recipe_lines`, `stock_movements`, `reservations`. Store Services has no table.
 
 Key constraints:
 - `payments`: exactly one of `tab_id` or `order_id` (check constraint); `reference` is unique.
 - `order_line_options`: primary key is (`order_line_id`, `drink_option_id`), so each option appears once per drink.
 - `voids.order_line_id` is unique.
-- `whatsapp_messages.payment_id` is unique: one follow-up per payer per visit.
 - A Create Your Drink line has `menu_item_id = null`. Its choices are in `order_line_options`.
 
 Enums:
@@ -166,7 +163,6 @@ Expected environment variables (names indicative):
 - `PAYSTACK_SECRET_KEY`, `NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY`
 - `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`
 - `SENTRY_DSN`
-- M3: `QSTASH_TOKEN`, `WHATSAPP_TOKEN`, `PRINTNODE_API_KEY`
 
 ## Realtime and PWA behaviour
 
@@ -181,7 +177,7 @@ Expected environment variables (names indicative):
 - Black and gold, high contrast, readable in low light. Tap targets at least 44 px.
 - Kiosk home: no attract screen; a Cocktail of the Month card plus four buttons (Order Now, Create Your Drink, Book an Experience, Store Services).
 - Table QR: a floating live-bill button at the bottom right of every page.
-- Station screens show items, notes and Create Your Drink selections. **No recipes.**
+- Station screens show items, notes and Create Your Drink selections. **No recipes.** Recipes exist only to count stock (M2).
 - Display times in Africa/Lagos. `order_number` is a daily sequence shown to guests (for example #24).
 
 ## Out of scope (don't build)
@@ -189,7 +185,10 @@ Expected environment variables (names indicative):
 - Cash handling.
 - POS integration.
 - Card entry inside our app.
-- Receipts on WhatsApp.
+- Receipts on WhatsApp, and WhatsApp messages of any kind.
+- Printing receipts or tickets.
+- Store Services: "Coming soon" only.
+- Reissuing table QR codes from the dashboard.
 - A native or app-store app.
 - The "Discover Your Drink" quiz.
 - Recipes on station screens.
