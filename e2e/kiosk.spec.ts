@@ -1,12 +1,13 @@
 import { expect, test, type Page } from "@playwright/test";
 import { formatNaira, kioskServiceCharge } from "../lib/money";
-import { finishTestKioskOrders, markTestGuestsSample } from "./db";
+import { finishTestKioskOrders, guestPhoneOptional, markNamedTestGuestsSample, markTestGuestsSample } from "./db";
 import { fillKioskName } from "./kiosk-helpers";
 
 // Kiosk (K-01…K-13). Tests tagged @both-sizes also run at 1440×2560; the rest at 1080×1920.
 // Payments use the built-in simulator (Paystack test keys aren't set yet).
 
 const TESTER = { digits: "08000000901", e164: "+2348000000901", name: "Tester One" };
+const NAME_ONLY = "Kiosk Tester Two";
 
 async function typePhone(page: Page, digits: string) {
   for (const d of digits) await page.getByRole("button", { name: d, exact: true }).click();
@@ -22,7 +23,8 @@ async function checkout(page: Page, name: string, digits: string, seat: "At the 
 
 test.afterAll(async () => {
   await markTestGuestsSample([TESTER.e164]);
-  await finishTestKioskOrders([TESTER.e164]);
+  await finishTestKioskOrders([TESTER.e164], [NAME_ONLY]);
+  await markNamedTestGuestsSample([NAME_ONLY]);
 });
 
 test("K-01 home: Cocktail of the Month and four options, no attract screen @both-sizes", async ({ page }) => {
@@ -108,6 +110,37 @@ test("K-04 returning guest: phone number fills in the name", async ({ page }) =>
   // The name step is already answered, so the guest goes straight to choosing a seat.
   await expect(page.getByRole("button", { name: `Your name: ${TESTER.name}. Change` })).toBeVisible();
   await expect(page.getByPlaceholder("First name or nickname")).toHaveCount(0);
+});
+
+test("K-04 the phone number is optional: Skip it, or finish a half-typed one", async ({ page }) => {
+  await page.goto("/kiosk");
+  await page.getByRole("button", { name: /Order Now/ }).click();
+  await page.getByRole("button", { name: "Add Negroni" }).click();
+  await page.getByRole("button", { name: /Review order/ }).click();
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await expect(page.getByText("(optional)")).toBeVisible();
+
+  // A half-typed number has to be finished or cleared before the order can go.
+  await typePhone(page, "0803");
+  await expect(page.getByRole("button", { name: "Skip", exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: /^Your name:/ }).click();
+  await fillKioskName(page, NAME_ONLY);
+  await page.getByRole("button", { name: "At the bar", exact: true }).click();
+  await expect(page.getByText("Finish the 11-digit number, or clear it to skip.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Pay at the bar", exact: true })).toBeDisabled();
+
+  // Cleared and skipped: a name and a seat are enough.
+  await page.getByRole("button", { name: /^Your phone number: 0803/ }).click();
+  await page.getByRole("button", { name: "Clear", exact: true }).click();
+  await page.getByRole("button", { name: "Skip", exact: true }).click();
+  await expect(page.getByRole("button", { name: /^Your phone number: Skipped/ })).toBeVisible();
+  await page.getByRole("button", { name: "Pay at the bar", exact: true }).click();
+  if (await guestPhoneOptional()) {
+    await expect(page.getByText("Your order number")).toBeVisible();
+  } else {
+    // The database hasn't had migration 20261217000100 yet: the guest is told plainly what to do.
+    await expect(page.getByText("Please add your phone number to continue.")).toBeVisible();
+  }
 });
 
 test("K-05 transfer payment marks the order paid", async ({ page }) => {

@@ -337,7 +337,7 @@ test("T-02 a guest can join with a name only: the phone number is optional", asy
       await expect(page.getByRole("heading", { name: `Welcome back, ${NAME_ONLY}` })).toBeVisible();
     } else {
       // The database hasn't had migration 20261217000100 yet: the guest is told plainly what to do.
-      await expect(page.getByText("Please add your phone number to join.")).toBeVisible();
+      await expect(page.getByText("Please add your phone number to continue.")).toBeVisible();
     }
   } finally {
     await ctx.close();

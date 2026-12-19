@@ -19,14 +19,19 @@ const lineSchema = z
 
 const orderSchema = z.object({
   name: z.string().trim().min(1).max(40),
-  phone: z.string().min(10).max(16),
+  /** Optional (agreed 19 Dec), as at the table: a guest may order with a name only. */
+  phone: z.string().max(16).optional(),
   seat: z.union([z.literal("bar"), z.string().regex(/^\d{1,3}$/)]),
   payAtBar: z.boolean(),
   lines: z.array(lineSchema).min(1).max(40),
 });
 
+function fail(code: string): never {
+  throw Object.assign(new Error(code), { code });
+}
+
 function invalid(): never {
-  throw Object.assign(new Error("Invalid input"), { code: "invalid_input" });
+  fail("invalid_input");
 }
 
 /** K-04: a returning guest is recognised by phone and their name is filled in. */
@@ -48,17 +53,22 @@ export type PlacedKioskOrder = {
   paymentUnavailable: boolean;
 };
 
-/** Places a kiosk order. Paid first, then made: it reaches the stations only once paid (or pay at the bar). */
+/** Places a kiosk order (K-04: the phone number is optional). Paid first, then made: it reaches the stations only once paid (or pay at the bar). */
 export async function placeKioskOrder(input: z.input<typeof orderSchema>) {
   return attempt<PlacedKioskOrder>(async () => {
     await requireLoungeDevice(); // kiosk actions run only on the lounge's kiosk
     const parsed = orderSchema.safeParse(input);
     if (!parsed.success) invalid();
     const { name, seat, payAtBar, lines } = parsed.data;
-    const phone = toE164(parsed.data.phone);
-    if (!phone) invalid();
+    const given = parsed.data.phone?.replace(/\D/g, "") ?? "";
+    const phone = given ? toE164(given) : null;
+    if (given && !phone) fail("invalid_phone");
 
-    const guestId = await rpc<string>("upsert_guest", { p_phone: phone, p_name: name });
+    const guestId = await rpc<string>("upsert_guest", { p_phone: phone, p_name: name }).catch((err: Error) => {
+      // Until migration 20261217000100 is applied, the database still needs a phone number.
+      if (!phone && /null value in column "phone"/.test(err.message)) fail("phone_required");
+      throw err;
+    });
     const order = await rpc<{ order_id: string; order_number: number; total_kobo: number }>("place_order", {
       p: {
         channel: "kiosk",

@@ -34,7 +34,7 @@ const MESSAGES: Record<string, string> = {
   invalid_input: "Please check the details and try again.",
   first_order_pending: "Your waiter is confirming the table's first order. You can send more as soon as it's confirmed.",
   invalid_phone: "Enter a Nigerian mobile number, like 0803 123 4567.",
-  phone_required: "Please add your phone number to join.",
+  phone_required: "Please add your phone number to continue.",
   table_not_found: "This table code isn't active. Please ask a member of our team.",
 };
 

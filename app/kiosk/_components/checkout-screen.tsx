@@ -19,9 +19,9 @@ type Props = {
 };
 
 /**
- * K-04 quick checkout, one question at a time: the phone number on a big keypad (a returning guest's name fills in
- * by itself), then the name on a big on-screen keyboard, then one tap for where you're sitting. Only the question
- * being answered is open; tap an answered one to change it.
+ * K-04 quick checkout, one question at a time: the phone number on a big keypad (optional since 19 Dec: Skip moves on;
+ * a returning guest's name fills in by itself), then the name on a big on-screen keyboard, then one tap for where
+ * you're sitting. Only the question being answered is open; tap an answered one to change it.
  */
 export function CheckoutScreen({ cart, tables, onPlaced }: Props) {
   const [digits, setDigits] = useState("");
@@ -38,7 +38,9 @@ export function CheckoutScreen({ cart, tables, onPlaced }: Props) {
 
   const phone = toE164(digits);
   const welcomeBack = known && known.phone === phone ? known.name : null;
-  const ready = Boolean(phone && name.trim() && seat);
+  // The number is optional, but a half-typed one has to be finished or cleared.
+  const phoneOk = digits.length === 0 || Boolean(phone);
+  const ready = Boolean(phoneOk && name.trim() && seat);
 
   // Recognise a returning guest as soon as the number is complete: their name fills in and that step is done.
   useEffect(() => {
@@ -73,7 +75,7 @@ export function CheckoutScreen({ cart, tables, onPlaced }: Props) {
     if (!ready || pending) return;
     setError(null);
     start(async () => {
-      const res = await placeKioskOrder({ name: name.trim(), phone: phone!, seat: seat!, payAtBar, lines: cartToOrderLines(cart.lines) });
+      const res = await placeKioskOrder({ name: name.trim(), phone: phone ?? undefined, seat: seat!, payAtBar, lines: cartToOrderLines(cart.lines) });
       if (!res.ok) {
         setError(res.message);
         return;
@@ -92,8 +94,8 @@ export function CheckoutScreen({ cart, tables, onPlaced }: Props) {
   return (
     <div className="flex min-h-full flex-col gap-8 px-10 py-8">
       <section>
-        <Label n={1} done={Boolean(phone) && active !== "phone"}>
-          Your phone number
+        <Label n={1} done={phoneOk && active !== "phone"}>
+          Your phone number <span className="font-normal text-muted">(optional)</span>
         </Label>
         {active === "phone" ? (
           <div className="mt-4 grid grid-cols-[1fr_auto] items-start gap-8">
@@ -101,7 +103,12 @@ export function CheckoutScreen({ cart, tables, onPlaced }: Props) {
               <div className={cn("flex min-h-[5.5rem] items-center rounded-xl border bg-surface px-5", phone ? "border-gold/60" : "border-gold/30")}>
                 {digits ? <span className={digitStyle}>{formatLocal(digits)}</span> : <span className={cn(digitStyle, "text-subtle")}>0800 000 0000</span>}
               </div>
-              <p className="mt-3 text-base text-muted">So we can call your order. We never share it.</p>
+              <p className="mt-3 text-base text-muted">Add it to earn membership points and be recognised next time. We never share it.</p>
+              {digits.length === 0 && (
+                <Button variant="tint" size="xl" className="mt-6 w-full" onClick={() => setActive(name.trim() ? null : "name")}>
+                  Skip
+                </Button>
+              )}
             </div>
             <Keypad
               className="w-[18rem]"
@@ -112,10 +119,11 @@ export function CheckoutScreen({ cart, tables, onPlaced }: Props) {
             />
           </div>
         ) : (
-          <Answer label="Your phone number" onChange={() => setActive("phone")} placeholder="Tap to enter your number">
+          <Answer label="Your phone number" onChange={() => setActive("phone")} placeholder="Skipped. Tap to add your number">
             {digits ? formatLocal(digits) : null}
           </Answer>
         )}
+        {!phoneOk && active !== "phone" && <p className="mt-3 text-lg text-bad">Finish the 11-digit number, or clear it to skip.</p>}
         {welcomeBack && active !== "phone" && (
           <p className="mt-3 text-lg">
             Welcome back, <strong>{welcomeBack}</strong>.

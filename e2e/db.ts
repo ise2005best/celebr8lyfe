@@ -113,9 +113,10 @@ export async function markTestGuestsSample(phones: string[]) {
  * Finishes a test guest's open kiosk orders so they don't pile up on the station screens: unpaid pay-at-the-bar
  * orders are paid on the POS, every line is made ready, then served (or collected at the bar).
  */
-export async function finishTestKioskOrders(phones: string[]) {
+export async function finishTestKioskOrders(phones: string[], phonelessNames: string[] = []) {
   const { data: guests } = await db().from("guests").select("id").in("phone", phones);
-  const ids = (guests ?? []).map((g) => g.id);
+  const { data: named } = phonelessNames.length ? await db().from("guests").select("id").is("phone", null).in("name", phonelessNames) : { data: [] };
+  const ids = [...(guests ?? []), ...(named ?? [])].map((g) => g.id);
   if (!ids.length) return 0;
   const orders = must(
     await db()
