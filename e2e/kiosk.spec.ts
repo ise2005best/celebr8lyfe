@@ -53,12 +53,12 @@ test("K-02…K-07 full order paid by card: menu, drink page, Create Your Drink, 
 
   // K-02 best sellers first, one-tap add from the menu
   await expect(page.getByRole("heading", { name: "Best sellers" })).toBeVisible();
-  await page.getByRole("button", { name: "Add Guinness Martini" }).click();
-  await page.getByRole("button", { name: "Add Lagos Waters" }).click();
+  await page.getByRole("button", { name: "Add Negroni" }).click();
+  await page.getByRole("button", { name: "Add Jungle Bird" }).click();
 
-  // K-03 drink page: description, ingredients, story, add
-  await page.getByRole("button", { name: /Aged Old Fashioned/ }).first().click();
-  await expect(page.getByText("Ingredients", { exact: false })).toBeVisible();
+  // K-03 drink page: the menu's description, then add
+  await page.getByRole("button", { name: /Old Fashioned/ }).first().click();
+  await expect(page.getByText("Whiskey, brown sugar, aromatic bitters", { exact: false }).last()).toBeVisible();
   await page.getByRole("button", { name: /^Add · / }).click();
 
   // K-09 Create Your Drink with a running total
@@ -73,7 +73,7 @@ test("K-02…K-07 full order paid by card: menu, drink page, Create Your Drink, 
   await page.getByRole("button", { name: /Add to order · / }).click();
 
   // Cart bar shows the count and total
-  const subtotal = 16_000_00 + 14_000_00 + 18_000_00 + 4_300_00;
+  const subtotal = 20_000_00 + 23_000_00 + 20_000_00 + 4_300_00;
   await expect(page.getByRole("button", { name: /Review order/ })).toContainText(formatNaira(subtotal));
 
   // K-04 quick checkout
@@ -100,7 +100,7 @@ test("K-02…K-07 full order paid by card: menu, drink page, Create Your Drink, 
 test("K-04 returning guest: phone number fills in the name", async ({ page }) => {
   await page.goto("/kiosk");
   await page.getByRole("button", { name: /Order Now/ }).click();
-  await page.getByRole("button", { name: "Add Lagos Waters" }).click();
+  await page.getByRole("button", { name: "Add Jungle Bird" }).click();
   await page.getByRole("button", { name: /Review order/ }).click();
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   await typePhone(page, TESTER.digits);
@@ -113,7 +113,7 @@ test("K-04 returning guest: phone number fills in the name", async ({ page }) =>
 test("K-05 transfer payment marks the order paid", async ({ page }) => {
   await page.goto("/kiosk");
   await page.getByRole("button", { name: /Order Now/ }).click();
-  await page.getByRole("button", { name: "Add Lagos Waters" }).click();
+  await page.getByRole("button", { name: "Add Jungle Bird" }).click();
   await checkout(page, TESTER.name, TESTER.digits, "Table 3");
   await page.getByRole("button", { name: /Continue to payment/ }).click();
   await page.getByRole("button", { name: "Simulate transfer" }).click();
@@ -124,11 +124,11 @@ test("K-05 transfer payment marks the order paid", async ({ page }) => {
 test("K-08 pay at the bar: no service charge, sent to the bar as unpaid", async ({ page }) => {
   await page.goto("/kiosk");
   await page.getByRole("button", { name: /Order Now/ }).click();
-  await page.getByRole("button", { name: "Add Guinness Martini" }).click();
+  await page.getByRole("button", { name: "Add Negroni" }).click();
   await checkout(page, TESTER.name, TESTER.digits, "At the bar");
   await page.getByRole("button", { name: "Pay at the bar", exact: true }).click();
   await expect(page.getByText("Your order number")).toBeVisible();
-  await expect(page.getByText(/Pay ₦16,000 at the bar/)).toBeVisible();
+  await expect(page.getByText(/Pay ₦20,000 at the bar/)).toBeVisible();
   await expect(page.getByText("To pay at the bar")).toBeVisible();
   await expect(page.getByText("Service charge")).toHaveCount(0);
 });
@@ -153,7 +153,7 @@ test("K-10 VIP membership shows the three levels", async ({ page }) => {
 test("Start over empties the order", async ({ page }) => {
   await page.goto("/kiosk");
   await page.getByRole("button", { name: /Order Now/ }).click();
-  await page.getByRole("button", { name: "Add Lagos Waters" }).click();
+  await page.getByRole("button", { name: "Add Jungle Bird" }).click();
   await expect(page.getByRole("button", { name: /Review order/ })).toBeVisible();
   await page.getByRole("button", { name: "Start over" }).click();
   await expect(page.getByRole("button", { name: /Order Now/ })).toBeVisible();
@@ -164,7 +164,7 @@ test("Idle: asks 'Still there?' after 45 s and resets to home at 60 s", async ({
   await page.clock.install();
   await page.goto("/kiosk");
   await page.getByRole("button", { name: /Order Now/ }).click();
-  await page.getByRole("button", { name: "Add Lagos Waters" }).click();
+  await page.getByRole("button", { name: "Add Jungle Bird" }).click();
   await page.clock.fastForward("00:47");
   await expect(page.getByText("Still there?")).toBeVisible();
   await page.clock.fastForward("00:15");
@@ -177,7 +177,7 @@ test("K-07 payment screen holds 5 minutes, then asks 'Still paying?'", async ({ 
   await page.clock.install();
   await page.goto("/kiosk");
   await page.getByRole("button", { name: /Order Now/ }).click();
-  await page.getByRole("button", { name: "Add Lagos Waters" }).click();
+  await page.getByRole("button", { name: "Add Jungle Bird" }).click();
   await checkout(page, TESTER.name, TESTER.digits, "At the bar");
   await page.getByRole("button", { name: /Continue to payment/ }).click();
   await expect(page.getByText("Pay to send your order")).toBeVisible();

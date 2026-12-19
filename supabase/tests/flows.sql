@@ -39,9 +39,9 @@ declare
 begin
   select id into t1 from tables where number = 1;
   select id into t2 from tables where number = 2;
-  select id into martini from menu_items where name = 'Guinness Martini';
+  select id into martini from menu_items where name = 'Negroni';
   select id into suya from menu_items where name = 'Beef Suya';
-  select id into guinness from menu_items where name = 'Guinness Foreign Extra';
+  select id into guinness from menu_items where name = 'Chapman';
   select id into vodka from drink_options where name = 'Vodka';
   select id into lime from drink_options where name = 'Lime';
   select id into cream from drink_options where name = 'Cream';
@@ -71,7 +71,7 @@ begin
         'lines', jsonb_build_array(jsonb_build_object('menu_item_id', martini, 'quantity', 2),
                                    jsonb_build_object('menu_item_id', suya, 'quantity', 1, 'notes', 'extra yaji'))));
   perform pg_temp.expect(r ->> 'status' = 'awaiting_confirmation', 'first table order awaits confirmation');
-  perform pg_temp.expect((r ->> 'total_kobo')::bigint = 2 * 1600000 + 950000, 'order total uses menu prices');
+  perform pg_temp.expect((r ->> 'total_kobo')::bigint = 2 * 2000000 + 1900000, 'order total uses menu prices');
   perform pg_temp.expect((select count(*) from alerts where order_id = (r ->> 'order_id')::uuid and type = 'confirm_order') = 1, 'waiter gets a confirm alert');
   perform pg_temp.expect((select count(distinct station) from order_lines where order_id = (r ->> 'order_id')::uuid) = 2, 'lines split by station');
   perform pg_temp.expect_error(format('select place_order(%L)', jsonb_build_object('channel','table','tab_id',shared_tab,'guest_id',upsert_guest('+2348011119999','Stranger'),'lines',jsonb_build_array(jsonb_build_object('menu_item_id',martini,'quantity',1)))),
@@ -101,7 +101,7 @@ begin
         'lines', jsonb_build_array(jsonb_build_object('menu_item_id', guinness, 'quantity', 3))));
   perform pg_temp.expect(r2 ->> 'status' = 'sent', 'later order at the table goes straight to stations');
   perform pg_temp.expect((select count(*) from alerts where order_id = (r2 ->> 'order_id')::uuid and type = 'new_order'
-                          and message = 'Table 1: Tunde added 3 × Guinness Foreign Extra' and acknowledged_at is null) = 1,
+                          and message = 'Table 1: Tunde added 3 × Chapman' and acknowledged_at is null) = 1,
                          'a later order alerts the waiter with who added what');
   perform pg_temp.expect((select count(*) from alerts where order_id = (r ->> 'order_id')::uuid and type = 'new_order') = 0,
                          'a first order raises confirm_order, not new_order');
@@ -170,8 +170,8 @@ begin
     (select total_kobo = subtotal_kobo + percent_of(subtotal_kobo, 1000) + percent_of(subtotal_kobo, 500) from tab_charges(shared_tab)),
     'table bill total is subtotal plus service fee plus consumption tax');
   perform pg_temp.expect(bal = (select total_kobo from tab_charges(shared_tab)) - tab_paid(shared_tab), 'balance includes the charges');
-  perform pg_temp.expect(tab_subtotal(shared_tab) = 2 * 1600000 + 500000, 'subtotal excludes voided lines');
-  perform pg_temp.expect(bal = 4255000, 'balance is 3,700,000 + 10% fee + 5% tax');
+  perform pg_temp.expect(tab_subtotal(shared_tab) = 2 * 2000000 + 500000, 'subtotal excludes voided lines');
+  perform pg_temp.expect(bal = 5175000, 'balance is 4,500,000 + 10% fee + 5% tax');
   -- Paying waits until everything on the tab has been served
   perform pg_temp.expect_error(format('select guest_request_bill(%L, %L, 3)', ada, shared_tab), '%items_not_served%', 'no bill request while items are still being made');
   perform pg_temp.expect_error(format('select confirm_pos_payment(%L, %L, null, %s, %L, %L)', waiter, shared_tab, 100, 'POS-0', 'card'), '%items_not_served%', 'no POS payment while items are still being made');
@@ -197,11 +197,11 @@ begin
         'lines', jsonb_build_array(jsonb_build_object('menu_item_id', martini, 'quantity', 1))));
   perform pg_temp.expect(k ->> 'status' = 'awaiting_payment', 'kiosk order waits for payment');
   pay_id := create_kiosk_payment((k ->> 'order_id')::uuid, 26500, 'C8-TEST-1', 'https://checkout.example/x', 'Wema', '0123456789', 'PAYSTACK-TITAN', now() + interval '30 min');
-  perform pg_temp.expect((select amount_kobo from payments where id = pay_id) = 1600000, 'payment amount is the order total');
-  perform pg_temp.expect(confirm_paystack_payment('C8-TEST-1', 'evt-1', 'charge.success', '{}', 1600000, 'card') = 'amount_mismatch', 'wrong amount does not release the order');
-  perform pg_temp.expect(confirm_paystack_payment('C8-TEST-1', 'evt-2', 'charge.success', '{}', 1626500, 'transfer') = 'paid', 'correct amount marks paid');
-  perform pg_temp.expect(confirm_paystack_payment('C8-TEST-1', 'evt-2', 'charge.success', '{}', 1626500, 'transfer') = 'duplicate', 'repeated webhook is processed once');
-  perform pg_temp.expect(confirm_paystack_payment('C8-TEST-1', 'evt-3', 'verify', '{}', 1626500, 'card') = 'already_paid', 'second confirmation path is a no-op');
+  perform pg_temp.expect((select amount_kobo from payments where id = pay_id) = 2000000, 'payment amount is the order total');
+  perform pg_temp.expect(confirm_paystack_payment('C8-TEST-1', 'evt-1', 'charge.success', '{}', 2000000, 'card') = 'amount_mismatch', 'wrong amount does not release the order');
+  perform pg_temp.expect(confirm_paystack_payment('C8-TEST-1', 'evt-2', 'charge.success', '{}', 2026500, 'transfer') = 'paid', 'correct amount marks paid');
+  perform pg_temp.expect(confirm_paystack_payment('C8-TEST-1', 'evt-2', 'charge.success', '{}', 2026500, 'transfer') = 'duplicate', 'repeated webhook is processed once');
+  perform pg_temp.expect(confirm_paystack_payment('C8-TEST-1', 'evt-3', 'verify', '{}', 2026500, 'card') = 'already_paid', 'second confirmation path is a no-op');
   perform pg_temp.expect((select status from orders where id = (k ->> 'order_id')::uuid) = 'sent', 'paid kiosk order reaches the stations');
   select array_agg(id) into line_ids from order_lines where order_id = (k ->> 'order_id')::uuid;
   perform set_line_status(bar, line_ids, 'preparing');
@@ -215,7 +215,7 @@ begin
         'lines', jsonb_build_array(jsonb_build_object('menu_item_id', suya, 'quantity', 1))));
   perform create_kiosk_payment((k ->> 'order_id')::uuid, 24300, 'C8-TEST-2', null, null, null, null, null);
   perform kiosk_cancel_order((k ->> 'order_id')::uuid);
-  perform pg_temp.expect(confirm_paystack_payment('C8-TEST-2', 'evt-4', 'charge.success', '{}', 974300, 'card') = 'paid', 'late payment is accepted');
+  perform pg_temp.expect(confirm_paystack_payment('C8-TEST-2', 'evt-4', 'charge.success', '{}', 1924300, 'card') = 'paid', 'late payment is accepted');
   perform pg_temp.expect((select status from orders where id = (k ->> 'order_id')::uuid) = 'sent', 'late payment releases the cancelled order');
   select array_agg(id) into line_ids from order_lines where order_id = (k ->> 'order_id')::uuid;
   perform set_line_status(kitchen, line_ids, 'ready');
@@ -230,7 +230,7 @@ begin
   perform pg_temp.expect((select status from payments where reference = 'C8-TEST-3') = 'cancelled', 'Paystack payment is closed');
   perform pg_temp.expect((select count(*) from alerts where order_id = (k ->> 'order_id')::uuid and type = 'unpaid_kiosk' and acknowledged_at is null) = 1, 'unpaid alert raised');
   perform pg_temp.expect_error(format('select confirm_pos_payment(%L, null, %L, %s, %L, %L)', bar, k ->> 'order_id', 1, 'POS-9', 'card'), '%amount_must_equal_order_total%', 'pay-at-bar must be the full amount');
-  perform confirm_pos_payment(bar, null, (k ->> 'order_id')::uuid, 800000, 'POS-9', 'card');
+  perform confirm_pos_payment(bar, null, (k ->> 'order_id')::uuid, 2000000, 'POS-9', 'card');
   perform pg_temp.expect((select service_charge_kobo from payments where reference = 'POS-9') = 0, 'pay-at-bar has no service charge');
   perform pg_temp.expect((select count(*) from alerts where order_id = (k ->> 'order_id')::uuid and type = 'unpaid_kiosk' and acknowledged_at is null) = 0, 'unpaid alert cleared once paid');
 

@@ -64,7 +64,7 @@ test("A tap made with no connection waits, then goes through once the connection
   await resetTable(12);
   const { data: tab, error } = await db().rpc("staff_open_shared_tab", { p_staff_id: STAFF.chioma, p_table_id: await tableId(12) });
   if (error) throw error;
-  const { data: item } = await db().from("menu_items").select("id").eq("name", "Heineken").limit(1).single();
+  const { data: item } = await db().from("menu_items").select("id").eq("name", "Chapman").limit(1).single();
   const placed = await db().rpc("place_order", { p: { channel: "waiter", tab_id: tab, staff_id: STAFF.chioma, lines: [{ menu_item_id: item!.id, quantity: 1 }] } });
   if (placed.error) throw placed.error;
   const lineStatus = async () => (await db().from("order_lines").select("status").eq("order_id", placed.data.order_id)).data![0].status;
@@ -73,7 +73,7 @@ test("A tap made with no connection waits, then goes through once the connection
     await page.goto("/station/bar");
     await page.getByRole("button", { name: /^Femi/ }).click();
     for (const d of "3333") await page.getByRole("button", { name: d, exact: true }).click();
-    const ticket = page.locator("article", { hasText: "Table 12" }).filter({ hasText: "Heineken" });
+    const ticket = page.locator("article", { hasText: "Table 12" }).filter({ hasText: "Chapman" });
     await expect(ticket).toBeVisible({ timeout: 20_000 });
 
     await context.setOffline(true);

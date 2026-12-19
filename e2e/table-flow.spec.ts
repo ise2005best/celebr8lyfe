@@ -72,18 +72,18 @@ test("T-01 scanning opens the table page, with no account, and records the scan"
 test("Menu: a section tab jumps there and turns gold; items open in a sheet; Add puts them in the order", async () => {
   await one.getByRole("button", { name: /Cocktails, drinks and food/ }).click();
   await expect(one.getByRole("heading", { name: "Menu" })).toBeVisible();
-  await one.getByRole("button", { name: "Straight Servings", exact: true }).click();
-  await expect(one.getByRole("button", { name: "Straight Servings", exact: true })).toHaveClass(/bg-gold/);
+  await one.getByRole("button", { name: "Whiskey", exact: true }).click();
+  await expect(one.getByRole("button", { name: "Whiskey", exact: true })).toHaveClass(/bg-gold/);
   await one.evaluate(() => window.scrollTo(0, 0));
-  await one.getByRole("button", { name: "About Guinness Martini" }).first().click();
+  await one.getByRole("button", { name: "About Negroni" }).first().click();
   await expect(one.getByText("Note for the bar")).toBeVisible();
   await snap(one, "02-drink");
   await one.getByPlaceholder("e.g. no ice, extra spicy").fill("Less ice");
-  await one.getByRole("button", { name: /^Add • ₦16,000/ }).click();
-  await addButton(one, "Lagos Waters").click();
+  await one.getByRole("button", { name: /^Add • ₦20,000/ }).click();
+  await addButton(one, "Jungle Bird").click();
   // Add turns into − 1 + under the photo.
-  await expect(one.getByRole("button", { name: "One more Lagos Waters" }).first()).toBeVisible();
-  await expect(orderBar(one)).toContainText("₦30,000");
+  await expect(one.getByRole("button", { name: "One more Jungle Bird" }).first()).toBeVisible();
+  await expect(orderBar(one)).toContainText("₦43,000");
   await expect(orderBar(one)).toContainText("2 items");
   await snap(one, "03-menu-cart");
 });
@@ -118,7 +118,7 @@ test("T-04 live bill: floating button bottom right, items with status and the br
   await fab.click();
   await expect(one.getByRole("heading", { name: /Table.s bill/ })).toBeVisible();
   await expect(one.getByText("Waiting for your waiter to confirm").first()).toBeVisible();
-  const c = tableCharges(30_000_00);
+  const c = tableCharges(43_000_00);
   await expect(one.getByText(formatNaira(c.subtotalKobo)).first()).toBeVisible();
   await expect(one.getByText("Service fee (10%)")).toBeVisible();
   await expect(one.getByText(formatNaira(c.serviceFeeKobo))).toBeVisible();
@@ -132,7 +132,7 @@ test("Until the waiter confirms: Pay now and Order more are locked, and more ord
   await expect(one.getByRole("button", { name: "Pay now" })).toBeDisabled();
   await expect(one.getByRole("button", { name: "Order more" })).toBeDisabled();
   await one.keyboard.press("Escape");
-  await addButton(one, "Guinness Martini").click();
+  await addButton(one, "Negroni").click();
   await one.getByRole("button", { name: /View order/ }).click();
   await expect(one.getByRole("button", { name: "Send order" })).toBeDisabled();
   await expect(one.getByText(/confirming the table.s first order/)).toBeVisible();
@@ -143,9 +143,9 @@ test("Until the waiter confirms: Pay now and Order more are locked, and more ord
 
 test("T-05 while the waiter hasn't confirmed, a guest can remove their own item", async () => {
   await billButton(one).click();
-  const lagos = bill(one).locator("li", { hasText: "Lagos Waters" });
+  const lagos = bill(one).locator("li", { hasText: "Jungle Bird" });
   await lagos.getByRole("button", { name: "Remove" }).click();
-  const confirm = one.getByRole("dialog", { name: "Remove Lagos Waters?" });
+  const confirm = one.getByRole("dialog", { name: "Remove Jungle Bird?" });
   await expect(confirm.getByText(/hasn.t confirmed it yet/)).toBeVisible();
   await snap(one, "08-remove");
   // "Keep it" closes the dialog and leaves the item on the bill.
@@ -156,7 +156,7 @@ test("T-05 while the waiter hasn't confirmed, a guest can remove their own item"
   await confirm.getByRole("button", { name: "Remove it" }).click();
   await expect(confirm).toHaveCount(0);
   await expect(lagos.getByText("Removed")).toBeVisible();
-  await expect(bill(one).getByText(formatNaira(tableCharges(16_000_00).totalKobo)).first()).toBeVisible();
+  await expect(bill(one).getByText(formatNaira(tableCharges(20_000_00).totalKobo)).first()).toBeVisible();
   await one.keyboard.press("Escape");
 });
 
@@ -173,7 +173,7 @@ test("T-03/T-04 waiter confirms; the guest's bill updates live without a refresh
 });
 
 test("T-05 once sent, the guest can't remove items; the bar's progress shows live", async () => {
-  const martini = bill(one).locator("li", { hasText: "Guinness Martini" });
+  const martini = bill(one).locator("li", { hasText: "Negroni" });
   await expect(martini.getByText("Confirmed by waiter")).toBeVisible();
   // Remove now explains why not, and offers to call the waiter, instead of taking it off.
   await martini.getByRole("button", { name: "Remove" }).click();
@@ -191,15 +191,15 @@ test("T-05 once sent, the guest can't remove items; the bar's progress shows liv
 test("T-02 a second guest joins the same tab and sees everyone's items labelled by name", async () => {
   await two.goto(`/t/${TOKEN}`);
   await two.getByRole("button", { name: /Cocktails, drinks and food/ }).click();
-  await addButton(two, "Smoky Sunset").click();
+  await addButton(two, "Paloma").click();
   await two.getByRole("button", { name: /View order/ }).click();
   await two.getByRole("button", { name: "Send order" }).click();
   await join(two, TWO, "Shared tab", /Join and send order/);
   await expect(two.getByRole("status").getByText(/Order #\d+ sent/)).toBeVisible(); // later orders skip confirmation
   await billButton(two).click();
   await expect(bill(two).getByText(`with ${ONE.name}`)).toBeVisible();
-  await expect(bill(two).locator("li", { hasText: "Guinness Martini" })).toContainText(ONE.name);
-  await expect(bill(two).locator("li", { hasText: "Smoky Sunset" })).toContainText("You");
+  await expect(bill(two).locator("li", { hasText: "Negroni" })).toContainText(ONE.name);
+  await expect(bill(two).locator("li", { hasText: "Paloma" })).toContainText("You");
   await snap(two, "11-bill-shared");
   await two.keyboard.press("Escape");
 });
@@ -273,7 +273,7 @@ test("T-08 after the POS payments the guest sees All paid and the receipt", asyn
 test("A first order the waiter turns down: the guest sees why, and Edit order puts it back in the cart", async () => {
   // A fresh shared tab for the table; its first order waits for the waiter again.
   await one.getByRole("button", { name: "Start a new order" }).click();
-  await addButton(one, "Lagos Waters").click();
+  await addButton(one, "Jungle Bird").click();
   await one.getByRole("button", { name: /View order/ }).click();
   await one.getByRole("button", { name: "Send order" }).click();
   await expect(one.getByRole("heading", { name: "Waiting for confirmation" })).toBeVisible();
@@ -283,7 +283,7 @@ test("A first order the waiter turns down: the guest sees why, and Edit order pu
   await expect(one.getByText(/says: “Out of stock\.” Nothing was added to your bill/)).toBeVisible();
   await snap(one, "15-rejected");
   await one.getByRole("button", { name: "Edit order" }).click();
-  await expect(one.getByRole("dialog", { name: "Your order" }).getByText("Lagos Waters")).toBeVisible();
+  await expect(one.getByRole("dialog", { name: "Your order" }).getByText("Jungle Bird")).toBeVisible();
 });
 
 test("Start my own tab: explains first, then new orders go on the guest's own bill", async () => {
@@ -306,7 +306,7 @@ test("Start my own tab: explains first, then new orders go on the guest's own bi
   await one.getByRole("button", { name: "Start my own tab instead" }).click();
   await dialog.getByRole("button", { name: "Start my own tab" }).click();
   await expect(one.getByRole("heading", { name: "Your bill" })).toBeVisible({ timeout: 20_000 });
-  await expect(bill(one).getByText("Lagos Waters")).toHaveCount(0); // earlier items stay on the table's tab
+  await expect(bill(one).getByText("Jungle Bird")).toHaveCount(0); // earlier items stay on the table's tab
   expect(await tabBalance(shared)).toBeGreaterThan(0);
 });
 
@@ -318,7 +318,7 @@ test("T-02 a guest can join with a name only: the phone number is optional", asy
     const page = await ctx.newPage();
     await page.goto("/t/sample-table-10");
     await page.getByRole("button", { name: /Cocktails, drinks and food/ }).click();
-    await addButton(page, "Lagos Waters").click();
+    await addButton(page, "Jungle Bird").click();
     await page.getByRole("button", { name: /View order/ }).click();
     await page.getByRole("button", { name: "Send order" }).click();
     await expect(page.getByText("Phone number (optional)")).toBeVisible();
