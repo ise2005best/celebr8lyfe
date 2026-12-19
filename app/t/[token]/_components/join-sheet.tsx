@@ -71,6 +71,12 @@ export function JoinSheet({ token, tableNumber, scanId, actionLabel, onJoined }:
       <p className="trim mt-[10px] font-jakarta text-[10px] text-white/80 tab:mt-[18px] tab:text-[20px]">Just once. Your name labels your items so the team knows who ordered what.</p>
 
       <label className="mt-[24px] block tab:mt-[35px]">
+        <span className="trim block font-jakarta text-[10px] text-white/80 tab:text-[20px]">Your name</span>
+        <Field className="mt-[13px] tab:mt-[15px]" value={name} onChange={(e) => setName(e.target.value.slice(0, 40))} autoComplete="given-name" placeholder="First name or nickname" />
+      </label>
+      <Hint show={showHints && !name.trim()}>Add your name or a nickname.</Hint>
+
+      <label className="block">
         <span className="trim block font-jakarta text-[10px] text-white/80 tab:text-[20px]">
           Phone number <span className="text-white/50">(optional)</span>
         </span>
@@ -84,15 +90,9 @@ export function JoinSheet({ token, tableNumber, scanId, actionLabel, onJoined }:
           placeholder="0803 312 3131"
         />
       </label>
-      <Hint show={Boolean(welcomeBack) || (showHints && !phoneOk)} tone={welcomeBack ? "ok" : "bad"}>
+      <Hint show={Boolean(welcomeBack) || (showHints && !phoneOk)} tone={welcomeBack ? "ok" : "bad"} tabTop="tab:top-[7px]">
         {welcomeBack ? `Welcome back, ${welcomeBack}.` : "Enter the 11-digit phone number, like 0803 312 3131."}
       </Hint>
-
-      <label className="block">
-        <span className="trim block font-jakarta text-[10px] text-white/80 tab:text-[20px]">Your name</span>
-        <Field className="mt-[13px] tab:mt-[15px]" value={name} onChange={(e) => setName(e.target.value.slice(0, 40))} autoComplete="given-name" placeholder="First name or nickname" />
-      </label>
-      <Hint show={showHints && !name.trim()} tabTop="tab:top-[7px]">Add your name or a nickname.</Hint>
 
       <div role="group" aria-labelledby="which-tab">
         <p id="which-tab" className="trim font-jakarta text-[10px] text-white/80 tab:text-[20px]">
