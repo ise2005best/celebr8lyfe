@@ -20,7 +20,7 @@ let tabId = "";
 
 test.beforeAll(async ({ browser }) => {
   await resetTable(TABLE);
-  const options = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 };
+  const options = { viewport: PHONE, isMobile: true, hasTouch: true, deviceScaleFactor: 2 };
   ctxOne = await browser.newContext(options);
   ctxTwo = await browser.newContext(options);
   one = await ctxOne.newPage();
@@ -45,6 +45,10 @@ async function join(page: Page, who: typeof ONE, type: "Shared tab" | "Individua
 const billButton = (page: Page) => page.getByRole("button", { name: /live bill/ });
 const orderBar = (page: Page) => page.getByRole("region", { name: "Your order so far" });
 // E2E_SHOTS=<folder> saves a phone screenshot at each step, for checking the screens against the Figma.
+// The guests' phones. E2E_TABLE_VIEWPORT=834x1194 runs the same flow at the tablet frames' width.
+const [w, h] = (process.env.E2E_TABLE_VIEWPORT ?? "390x844").split("x").map(Number);
+const PHONE = { width: w, height: h };
+
 const snap = async (page: Page, name: string) => {
   if (!process.env.E2E_SHOTS) return;
   await page.waitForTimeout(400); // let sheets finish rising
@@ -56,7 +60,7 @@ const addButton = (page: Page, item: string) => page.getByRole("button", { name:
 
 test("T-00 an inactive or made-up code shows a clear message", async ({ page }) => {
   await page.goto("/t/not-a-real-table-code");
-  await expect(page.getByText("This table code isn't active")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "This QR code no longer works" })).toBeVisible();
 });
 
 test("T-01 scanning opens the table page, with no account, and records the scan", async () => {
@@ -76,7 +80,7 @@ test("Menu: a section tab jumps there and turns gold; items open in a sheet; Add
   await expect(one.getByRole("button", { name: "Whiskey", exact: true })).toHaveClass(/bg-gold/);
   await one.evaluate(() => window.scrollTo(0, 0));
   await one.getByRole("button", { name: "About Negroni" }).first().click();
-  await expect(one.getByText("Note for the bar")).toBeVisible();
+  await expect(one.getByText("Note for the bar", { exact: true })).toBeVisible();
   await snap(one, "02-drink");
   await one.getByPlaceholder("e.g. no ice, extra spicy").fill("Less ice");
   await one.getByRole("button", { name: /^Add • ₦20,000/ }).click();
@@ -113,7 +117,7 @@ test("T-04 live bill: floating button bottom right, items with status and the br
   await expect(fab).toContainText("Bill");
   const box = (await fab.boundingBox())!;
   const vp = one.viewportSize()!;
-  expect(box.x + box.width).toBeGreaterThan(vp.width - 40);
+  expect(box.x + box.width).toBeGreaterThan(vp.width - (vp.width >= 768 ? 80 : 40)); // 67 px in from the edge on a tablet
   expect(box.y + box.height).toBeGreaterThan(vp.height - 120);
   await fab.click();
   await expect(one.getByRole("heading", { name: /Table.s bill/ })).toBeVisible();
@@ -211,7 +215,8 @@ test("T-06 Call waiter (in the header) asks first, then alerts the table's waite
   await expect(sheet.getByText(`will come to table ${TABLE}`)).toBeVisible();
   await snap(one, "12-call");
   await sheet.getByRole("button", { name: /^Call / }).click();
-  await expect(one.getByText("Your waiter is on the way.")).toBeVisible();
+  await expect(one.getByRole("status").getByText("has been called")).toBeVisible();
+  await expect(one.getByText(`They’re on their way to Table ${TABLE}.`)).toBeVisible();
   await expect.poll(async () => (await openAlerts(tabId, "help")).length).toBe(1);
   await expect(one.getByRole("button", { name: "Waiter is coming" })).toBeVisible();
 });
@@ -232,12 +237,14 @@ test("T-07 Pay now stays locked until everything on the bill has been served", a
 
 test("T-07 Pay now: equal split across 3, waiter alerted with each amount", async () => {
   await one.getByRole("button", { name: "Pay now" }).click();
-  await one.getByRole("button", { name: "Split equally" }).click();
-  await bill(one).getByRole("button", { name: "More payers" }).click();
-  await expect(one.getByText(/3 payers/)).toBeVisible();
+  await expect(one.getByRole("heading", { name: "Summary" })).toBeVisible();
+  await one.getByRole("button", { name: /Split equally/ }).click();
+  await one.getByRole("button", { name: "More payers" }).click();
+  await expect(one.getByLabel("Number of payers")).toHaveText("3");
+  await expect(one.getByText("Bill 3", { exact: true })).toBeVisible();
   await snap(one, "13-split");
   await one.getByRole("button", { name: "Call waiter to pay" }).click();
-  await expect(one.getByText("Your waiter is bringing the card machine")).toBeVisible();
+  await expect(bill(one).getByText(/is bringing the POS/)).toBeVisible();
 
   const balance = await tabBalance(tabId);
   const expected = splitEqually(balance, 3);
@@ -255,16 +262,16 @@ test("T-07 after the first payer pays, the guest sees the same shares as the wai
   const shares = remainingShares(left, 3, 1)!; // the waiter tablet's figures (lib/data/staff.ts uses the same helper)
   expect(shares).toHaveLength(2);
   for (const [i, amount] of shares.entries()) {
-    await expect(bill(one).locator("li", { hasText: `Payer ${i + 2}` })).toContainText(formatNaira(amount), { timeout: 20_000 });
+    await expect(bill(one).locator("li", { hasText: `Bill ${i + 2}` })).toContainText(formatNaira(amount), { timeout: 20_000 });
   }
-  await expect(bill(one).locator("li", { hasText: "Payer 3" })).toBeVisible();
-  await expect(bill(one).getByText("Payer 1", { exact: true })).toHaveCount(0);
+  await expect(bill(one).locator("li", { hasText: "Bill 3" })).toBeVisible();
+  await expect(bill(one).getByText("Bill 1", { exact: true })).toHaveCount(0);
 });
 
-test("T-08 after the POS payments the guest sees All paid and the receipt", async () => {
+test("T-08 after the POS payments the receipt page opens by itself", async () => {
   const amounts = remainingShares(await tabBalance(tabId), 3, 1)!;
   for (const [i, amount] of amounts.entries()) await payOnPos(tabId, amount, `E2E-POS-${i + 2}`);
-  await expect(one.getByText(/All paid/)).toBeVisible({ timeout: 20_000 });
+  await expect(one.getByRole("heading", { name: `Thank you, ${ONE.name}` })).toBeVisible({ timeout: 20_000 });
   await expect(one.getByText("E2E-POS-1")).toBeVisible();
   await expect(one.getByRole("button", { name: "Start a new order" })).toBeVisible();
   await snap(one, "14-paid");
@@ -313,7 +320,7 @@ test("Start my own tab: explains first, then new orders go on the guest's own bi
 test("T-02 a guest can join with a name only: the phone number is optional", async ({ browser }) => {
   const NAME_ONLY = "Tester Three";
   await resetTable(10);
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+  const ctx = await browser.newContext({ viewport: PHONE, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
   try {
     const page = await ctx.newPage();
     await page.goto("/t/sample-table-10");

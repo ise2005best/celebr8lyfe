@@ -61,7 +61,7 @@ const TONES: Record<Tone, string> = {
   gold: "bg-gold text-[#0a0a0a] font-medium disabled:bg-field disabled:text-white/50",
   dark: "bg-field text-white",
   outline: "border border-gold-line bg-bg text-white/80",
-  card: "border border-gold-line bg-card text-white/80",
+  card: "border border-gold-line bg-card text-white/80 disabled:opacity-50",
   /** Looks unavailable but still takes the tap (Join shows what's missing when tapped too early). */
   muted: "bg-field text-white/50",
 };

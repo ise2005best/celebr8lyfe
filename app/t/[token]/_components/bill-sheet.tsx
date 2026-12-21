@@ -3,16 +3,19 @@
 import { useState, useTransition } from "react";
 import { Photo } from "@/components/ui/photo";
 import type { TabLine, TabOrder, TabView } from "@/lib/data/table";
-import { formatNaira, splitEqually } from "@/lib/money";
+import { formatNaira } from "@/lib/money";
 import { cn } from "@/lib/cn";
-import { removeMyLine, requestBill, startTab } from "../actions";
-import { QtyBox } from "./drink-sheet";
-import { BackSquare, ConfirmSheet, Handle, Rule, TButton } from "./ui";
+import { removeMyLine, startTab } from "../actions";
+import { Row } from "./pay-summary";
+import { ConfirmSheet, Handle, Rule, TButton } from "./ui";
 
 type Props = {
   token: string;
   tableNumber: number;
   tab: TabView;
+  waiter: string | null;
+  /** Opens the pay Summary page. */
+  onPay: () => void;
   /** Opens the call-waiter sheet. */
   onHelp: () => void;
   /** Calls the waiter straight away (the guest has already been asked). */
@@ -46,10 +49,7 @@ function statusOf(line: TabLine, order: TabOrder): Status {
 }
 
 /** T-04…T-08, as the Figma: the live bill, remove before the waiter confirms, Pay now once everything's served, receipt. */
-export function BillSheet({ token, tableNumber, tab, onHelp, onHelpNow, onChanged, onOrderMore }: Props) {
-  const [paying, setPaying] = useState(false);
-  const [payers, setPayers] = useState(tab.splitCount && tab.splitCount > 1 ? tab.splitCount : 1);
-  const [mode, setMode] = useState<"one" | "split">(tab.splitCount && tab.splitCount > 1 ? "split" : "one");
+export function BillSheet({ token, tableNumber, tab, waiter, onPay, onHelp, onHelpNow, onChanged, onOrderMore }: Props) {
   const [confirmRemove, setConfirmRemove] = useState<TabLine | null>(null);
   const [tooLate, setTooLate] = useState<TabLine | null>(null);
   const [askPrivate, setAskPrivate] = useState(false);
@@ -57,8 +57,6 @@ export function BillSheet({ token, tableNumber, tab, onHelp, onHelpNow, onChange
   const [pending, start] = useTransition();
 
   const settled = tab.status === "closed" || (tab.balanceKobo <= 0 && tab.paidKobo > 0);
-  const count = mode === "split" ? payers : 1;
-  const amounts = tab.balanceKobo > 0 ? splitEqually(tab.balanceKobo, count) : [];
   // The same shares the waiter's tablet shows: what's left, among the payers who haven't paid yet.
   const requestedAmounts = tab.splitAmounts ?? [];
   const firstPayer = (tab.splitCount ?? 1) - requestedAmounts.length + 1;
@@ -95,22 +93,23 @@ export function BillSheet({ token, tableNumber, tab, onHelp, onHelpNow, onChange
 
         {settled && (
           <Notice title={`All paid. Thank you, ${tab.me.name}.`} tone="ok">
-            Your receipt is below. Ask your waiter if you&apos;d like a printed copy.
+            Your table is settled. Have a lovely night.
           </Notice>
         )}
         {tab.billRequested && !settled && (
-          <Notice title="Your waiter is bringing the card machine">
+          <Notice title={`${waiter ?? "Your waiter"} is bringing the POS`}>
+            <p>Pay by card or transfer when they arrive.</p>
             {requestedAmounts.length > 1 ? (
-              <ul className="flex flex-col gap-[6px] tab:gap-[10px]">
+              <ul className="mt-[8px] flex flex-col gap-[6px] tab:mt-[12px] tab:gap-[10px]">
                 {requestedAmounts.map((a, i) => (
                   <li key={i} className="flex justify-between">
-                    <span>Payer {firstPayer + i}</span>
+                    <span>Bill {firstPayer + i}</span>
                     <span className="text-white">{formatNaira(a)}</span>
                   </li>
                 ))}
               </ul>
             ) : (
-              <span>To pay: {formatNaira(tab.balanceKobo)}</span>
+              <p className="mt-[8px] tab:mt-[12px]">To pay: {formatNaira(tab.balanceKobo)}</p>
             )}
           </Notice>
         )}
@@ -159,7 +158,7 @@ export function BillSheet({ token, tableNumber, tab, onHelp, onHelpNow, onChange
           </div>
         )}
 
-        {shared && !settled && !paying && (
+        {shared && !settled && (
           <button type="button" onClick={() => setAskPrivate(true)} disabled={pending} className="relative mt-[16px] flex self-start font-jakarta text-[10px] text-white/50 underline underline-offset-2 after:absolute after:-inset-x-2 after:-inset-y-[18px] tab:mt-[27px] tab:text-[20px] tab:after:-inset-y-[12px]">
             <span className="trim">Start my own tab instead</span>
           </button>
@@ -184,55 +183,6 @@ export function BillSheet({ token, tableNumber, tab, onHelp, onHelpNow, onChange
             <TButton className="h-[30px] w-full tab:h-[50px]" onClick={() => run(() => startTab({ token, type: tab.type }), onOrderMore)} disabled={pending}>
               Start a new order
             </TButton>
-          ) : paying ? (
-            <>
-              {shared ? (
-                <div className="flex gap-[9px] tab:gap-[14px]">
-                  <TButton tone={mode === "one" ? "gold" : "dark"} aria-pressed={mode === "one"} className="h-[30px] flex-1 tab:h-[50px]" onClick={() => setMode("one")}>
-                    One person pays
-                  </TButton>
-                  <TButton
-                    tone={mode === "split" ? "gold" : "dark"}
-                    aria-pressed={mode === "split"}
-                    className="h-[30px] flex-1 tab:h-[50px]"
-                    onClick={() => {
-                      setMode("split");
-                      setPayers((p) => Math.max(2, p));
-                    }}
-                  >
-                    Split equally
-                  </TButton>
-                </div>
-              ) : (
-                <p className="trim font-jakarta text-[10px] text-white/50 tab:text-[20px]">This is your own tab, so you pay for your orders only.</p>
-              )}
-              {mode === "split" && shared && (
-                <div className="mt-[11px] flex items-center tab:mt-[20px]">
-                  <span className="trim flex-1 font-jakarta text-[10px] text-white tab:text-[20px]">How many people?</span>
-                  <QtyBox label="Fewer payers" onClick={() => setPayers((p) => Math.max(2, p - 1))} disabled={payers <= 2}>
-                    -
-                  </QtyBox>
-                  <span className="trim w-[34px] text-center font-jakarta text-[10px] text-white tab:w-[48px] tab:text-[20px]" aria-label="Number of payers">
-                    {payers}
-                  </span>
-                  <QtyBox label="More payers" onClick={() => setPayers((p) => Math.min(30, p + 1))}>
-                    +
-                  </QtyBox>
-                </div>
-              )}
-              {amounts.length > 1 && (
-                <p className="trim mt-[11px] font-jakarta text-[10px] text-white/50 tab:mt-[20px] tab:text-[20px]">
-                  {amounts.length} payers · {formatNaira(amounts[0])} each
-                  {amounts[amounts.length - 1] !== amounts[0] && ` (last pays ${formatNaira(amounts[amounts.length - 1])})`}
-                </p>
-              )}
-              <div className="mt-[11px] flex items-center gap-[12px] tab:mt-[20px] tab:gap-[14px]">
-                <BackSquare onClick={() => setPaying(false)} />
-                <TButton className="h-[30px] flex-1 tab:h-[50px]" disabled={pending} onClick={() => run(() => requestBill({ token, payers: count }), () => setPaying(false))}>
-                  {pending ? "Calling your waiter…" : "Call waiter to pay"}
-                </TButton>
-              </div>
-            </>
           ) : (
             <>
               <div className="flex flex-wrap gap-x-[9px] gap-y-[11px] tab:flex-nowrap tab:gap-x-0">
@@ -242,7 +192,7 @@ export function BillSheet({ token, tableNumber, tab, onHelp, onHelpNow, onChange
                 <TButton tone="dark" className="h-[30px] flex-1 tab:order-3 tab:ml-[15px] tab:h-[50px] tab:w-[132px] tab:flex-none" onClick={onHelp} disabled={tab.helpPending}>
                   {tab.helpPending ? "Waiter is coming" : "Call waiter"}
                 </TButton>
-                <TButton className="h-[30px] w-full tab:order-2 tab:ml-[14px] tab:h-[50px] tab:w-auto tab:flex-1" disabled={!canPay} onClick={() => setPaying(true)}>
+                <TButton className="h-[30px] w-full tab:order-2 tab:ml-[14px] tab:h-[50px] tab:w-auto tab:flex-1" disabled={!canPay} onClick={onPay}>
                   {tab.billRequested ? "Change how we pay" : "Pay now"}
                 </TButton>
               </div>
@@ -250,9 +200,7 @@ export function BillSheet({ token, tableNumber, tab, onHelp, onHelpNow, onChange
           )}
         </div>
         <p className="trim mt-[8px] px-[22px] text-center font-jakarta text-[7px] text-white/50 tab:mt-[11px] tab:text-[12px]">
-          {paying
-            ? "Your waiter brings the card machine. Card, transfer or USSD."
-            : !settled && tab.awaitingConfirmation
+          {!settled && tab.awaitingConfirmation
               ? "You can order more and pay once your waiter confirms your first order."
               : !settled && tab.balanceKobo > 0 && !tab.allServed
                 ? "You can pay once everything you’ve ordered has been served."
@@ -369,15 +317,6 @@ function Notice({ title, tone = "gold", children }: { title: string; tone?: "gol
     <div className={cn("mt-[16px] rounded-[10px] bg-card px-[15px] py-[14px] ring-1 ring-inset tab:mt-[24px] tab:rounded-[20px] tab:px-[22px] tab:py-[22px]", tone === "ok" ? "ring-confirm" : "ring-gold-line")}>
       <p className={cn("trim font-jakarta text-[12px] font-semibold tab:text-[24px]", tone === "ok" ? "text-confirm" : "text-gold")}>{title}</p>
       <div className="mt-[10px] font-jakarta text-[10px] leading-[14px] text-white/80 tab:mt-[15px] tab:text-[20px] tab:leading-[25px]">{children}</div>
-    </div>
-  );
-}
-
-function Row({ label, value, strong }: { label: React.ReactNode; value: string; strong?: boolean }) {
-  return (
-    <div className={cn("flex justify-between gap-3", strong && "font-semibold")}>
-      <span className="trim">{label}</span>
-      <span className="trim">{value}</span>
     </div>
   );
 }

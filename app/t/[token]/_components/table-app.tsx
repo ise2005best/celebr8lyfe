@@ -4,26 +4,30 @@ import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { ConnectionBanner } from "@/components/ui/connection-banner";
 import { Photo } from "@/components/ui/photo";
-import { DrinkBuilder } from "@/components/ordering/drink-builder";
-import { Membership } from "@/components/ordering/membership";
 import { cartToOrderLines, useCart } from "@/components/ordering/use-cart";
 import type { TableInfo, TabView } from "@/lib/data/table";
 import { cn } from "@/lib/cn";
 import { formatNaira } from "@/lib/money";
 import { useLive } from "@/lib/realtime/use-live";
 import type { CartLine, Menu, MenuItem } from "@/lib/types";
-import { askForHelp, recordScan, sendTableOrder } from "../actions";
+import { askForHelp, recordScan, sendTableOrder, startTab } from "../actions";
 import { BillSheet } from "./bill-sheet";
+import { TableBuilder } from "./builder";
 import { CartSheet } from "./cart-sheet";
 import { DrinkSheet } from "./drink-sheet";
 import { Home } from "./home";
 import { JoinSheet } from "./join-sheet";
 import { MenuView } from "./menu";
+import { PaySummary } from "./pay-summary";
+import { Receipt } from "./receipt";
 import { Chevron, ConfirmSheet, TableHeader, TableSheet, TButton, TitleRow } from "./ui";
 
-type Screen = "home" | "menu" | "builder" | "vip" | "book" | "waiting" | "rejected";
+type Screen = "home" | "menu" | "builder" | "vip" | "book" | "waiting" | "rejected" | "pay" | "receipt";
 type Overlay = { kind: "item"; item: MenuItem; featured?: string } | { kind: "cart" } | { kind: "join"; then: "send" | "help" | "bill" } | { kind: "bill" } | null;
-type Notice = (({ kind: "confirmed"; title: string } | { kind: "text"; message: string }) & { ms?: number }) | null;
+type Notice = (({ kind: "confirmed"; title: string } | { kind: "called"; title: string; sub: string } | { kind: "text"; message: string }) & { ms?: number }) | null;
+
+/** Everything on the tab is paid: the receipt page takes over from the bill. */
+const isSettled = (t: TabView | null) => Boolean(t && (t.status === "closed" || (t.balanceKobo <= 0 && t.paidKobo > 0)));
 
 // One scan row per page open, even with React's double effects in development.
 const scanned = new Map<string, Promise<string | null>>();
@@ -44,6 +48,7 @@ export function TableApp({ token, table, menu, tab }: Props) {
   const [watchId, setWatchId] = useState<string | null>(() => tab?.orders.find((o) => o.status === "awaiting_confirmation")?.id ?? null);
   const [lastSent, setLastSent] = useState<CartLine[]>([]);
   const [rejectedReason, setRejectedReason] = useState<string | null>(null);
+  const [starting, startNew] = useTransition();
   const cart = useCart();
 
   const openTab = tab && tab.status === "open" ? tab : null;
@@ -75,6 +80,11 @@ export function TableApp({ token, table, menu, tab }: Props) {
   const [seenTab, setSeenTab] = useState(tab);
   if (tab !== seenTab) {
     setSeenTab(tab);
+    // Paid while the guest watches (the last POS payment): the receipt page opens by itself.
+    if (isSettled(tab) && !isSettled(seenTab) && seenTab?.tabId === tab?.tabId) {
+      setOverlay(null);
+      setScreen("receipt");
+    }
     const order = watchId ? tab?.orders.find((o) => o.id === watchId) : undefined;
     if (order && order.status !== "awaiting_confirmation") {
       setWatchId(null);
@@ -143,7 +153,7 @@ export function TableApp({ token, table, menu, tab }: Props) {
   const doHelp = async () => {
     const res = await askForHelp(token);
     if (res.ok) {
-      flash("Your waiter is on the way.", 3000);
+      show({ kind: "called", title: `${waiter ?? "Your waiter"} has been called`, sub: `They’re on their way to Table ${table.number}.` }, 4000);
       router.refresh();
     } else flash(res.message, 3000);
   };
@@ -157,6 +167,19 @@ export function TableApp({ token, table, menu, tab }: Props) {
       doHelp();
     } else if (then === "bill") setOverlay({ kind: "bill" });
     else setOverlay(null);
+  };
+
+  const newOrder = () => {
+    if (!tab) return;
+    startNew(async () => {
+      const res = await startTab({ token, type: tab.type });
+      if (!res.ok) {
+        flash(res.message, 3000);
+        return;
+      }
+      router.refresh();
+      go("menu");
+    });
   };
 
   const editRejected = () => {
@@ -183,7 +206,7 @@ export function TableApp({ token, table, menu, tab }: Props) {
   const waitingLines = lastSent.length
     ? lastSent.map((l) => ({ id: l.key, name: l.name, photo: l.photo ?? null, quantity: l.quantity }))
     : (watched?.lines ?? []).map((l) => ({ id: l.id, name: l.name, photo: l.photo, quantity: l.quantity }));
-  const onPage = screen !== "waiting" && screen !== "rejected";
+  const onPage = screen !== "waiting" && screen !== "rejected" && screen !== "pay" && screen !== "receipt";
   const showCartBar = onPage && cart.count > 0 && !overlay;
   const showPill = Boolean(tab) && onPage && !overlay;
 
@@ -220,34 +243,44 @@ export function TableApp({ token, table, menu, tab }: Props) {
         />
       )}
       {screen === "builder" && (
-        <Page title="Create Your Drink" onBack={() => go("home")}>
-          <p className="trim mb-[20px] font-jakarta text-[10px] text-white/80">Pick a base, add flavours and extras. Watch your glass fill up.</p>
-          <DrinkBuilder
-            options={menu.drinkOptions}
-            rules={menu.rules}
-            onAdd={(line) => {
-              cart.add(line);
-              flash(`${line.name} added`, 1600);
-            }}
-          />
-        </Page>
+        <TableBuilder
+          options={menu.drinkOptions}
+          rules={menu.rules}
+          onBack={() => go("home")}
+          onAdd={(line) => {
+            cart.add(line);
+            flash(`${line.name} added`, 1600);
+          }}
+        />
       )}
       {screen === "vip" && (
-        <Page title="VIP Membership" onBack={() => go("home")}>
-          <p className="trim mb-[12px] font-jakarta text-[10px] text-white/80 tab:mb-[24px] tab:text-[20px]">Earn points every visit and unlock more of the lounge.</p>
-          <div className="-mx-[22px] tab:-ml-[54px] tab:-mr-[50px]">
-            <Membership size="phone" />
-          </div>
-        </Page>
+        <ComingSoon title="VIP Membership" onBack={() => go("home")}>
+          Earn points every visit and unlock more of the lounge. Membership opens soon; ask any of our team about it.
+        </ComingSoon>
       )}
       {screen === "book" && (
-        <Page title="Book The Lounge" onBack={() => go("home")}>
-          <span className="inline-flex h-[28px] items-center rounded-[5px] bg-card px-[11px] font-jakarta text-[10px] font-medium text-gold ring-1 ring-inset ring-gold-line tab:h-[46px] tab:rounded-[10px] tab:px-[19px] tab:text-[20px]">
-            <span className="trim">Coming soon</span>
-          </span>
-          <p className="trim mt-[16px] font-jakarta text-[10px] leading-[14px] text-white/80 tab:mt-[30px] tab:max-w-[560px] tab:text-[20px] tab:leading-[25px]">Private tastings, birthdays and celebrations, booked from your phone. For now, ask any of our team.</p>
-        </Page>
+        <ComingSoon title="Book The Lounge" onBack={() => go("home")}>
+          Private tastings, birthdays and celebrations, booked from your phone. For now, ask any of our team.
+        </ComingSoon>
       )}
+      {screen === "pay" && openTab && (
+        <PaySummary
+          token={token}
+          tableNumber={table.number}
+          tab={openTab}
+          waiter={waiter}
+          onBack={() => {
+            go("menu");
+            setOverlay({ kind: "bill" });
+          }}
+          onRequested={() => {
+            router.refresh();
+            go("menu");
+            setOverlay({ kind: "bill" });
+          }}
+        />
+      )}
+      {screen === "receipt" && tab && isSettled(tab) && <Receipt tableNumber={table.number} tab={tab} onNewOrder={newOrder} pending={starting} />}
 
       {screen === "waiting" && (
         <Centered subClassName="tab:mt-[26.8px]" title="Waiting for confirmation" sub={`Your order has been sent to the waiter. ${waiter ?? "Your waiter"} will confirm it before it’s made.`}>
@@ -294,12 +327,12 @@ export function TableApp({ token, table, menu, tab }: Props) {
       {showPill && tab && (
         <button
           type="button"
-          onClick={() => setOverlay({ kind: "bill" })}
-          aria-label={tab.type === "shared" ? "Open the table's live bill" : "Open your live bill"}
+          onClick={() => (isSettled(tab) ? go("receipt") : setOverlay({ kind: "bill" }))}
+          aria-label={isSettled(tab) ? "Open your receipt" : tab.type === "shared" ? "Open the table's live bill" : "Open your live bill"}
           className="fixed bottom-[calc(var(--b)+env(safe-area-inset-bottom))] right-[max(21px,calc(50vw-240px+21px))] z-40 flex h-[28px] min-w-[78px] animate-rise items-center justify-center gap-[5px] rounded-[5px] bg-gold px-[4px] font-jakarta text-[10px] text-[#0a0a0a] after:absolute after:-inset-2 active:opacity-80 tab:bottom-[calc(var(--tb)+env(safe-area-inset-bottom))] tab:right-[max(67px,calc(50vw-417px+67px))] tab:h-[46px] tab:min-w-[167px] tab:gap-[10px] tab:rounded-[10px] tab:px-[14px] tab:text-[20px] tab:after:-inset-0"
           style={{ "--b": `${showCartBar ? 91 : 31}px`, "--tb": `${showCartBar ? 150 : 48}px` } as React.CSSProperties}
         >
-          {tab.status === "closed" ? (
+          {isSettled(tab) ? (
             <span className="trim">Receipt</span>
           ) : (
             <>
@@ -373,6 +406,11 @@ export function TableApp({ token, table, menu, tab }: Props) {
             token={token}
             tableNumber={table.number}
             tab={tab}
+            waiter={waiter}
+            onPay={() => {
+              setOverlay(null);
+              go("pay");
+            }}
             onHelp={() => setCalling(true)}
             onHelpNow={doHelp}
             onChanged={() => router.refresh()}
@@ -417,6 +455,11 @@ export function TableApp({ token, table, menu, tab }: Props) {
                 </span>
               )}
             </button>
+          ) : notice.kind === "called" ? (
+            <div role="status" className="relative h-[44px] w-[250px] animate-rise rounded-[5px] bg-card ring-1 ring-inset ring-confirm tab:h-[88px] tab:w-[490px] tab:rounded-[10px]">
+              <span className="trim absolute left-[15px] top-[11px] font-jakarta text-[10px] font-medium text-white tab:left-[26px] tab:top-[24px] tab:text-[20px]">{notice.title}</span>
+              <span className="trim absolute left-[15px] top-[28px] font-jakarta text-[8px] text-white/80 tab:left-[26px] tab:top-[54px] tab:text-[15px]">{notice.sub}</span>
+            </div>
           ) : (
             <div role="status" className="flex min-h-[44px] w-[250px] animate-rise items-center rounded-[5px] bg-card px-[11px] py-[10px] ring-1 ring-inset ring-gold-line tab:min-h-[88px] tab:w-[490px] tab:rounded-[10px] tab:px-[16px] tab:py-[20px]">
               <p className="font-jakarta text-[10px] leading-[14px] text-white tab:text-[20px] tab:leading-[25px]">{notice.message}</p>
@@ -428,12 +471,17 @@ export function TableApp({ token, table, menu, tab }: Props) {
   );
 }
 
-/** Builder, VIP and Book: the back square and serif title under the header, then the page. */
-function Page({ title, onBack, children }: { title: string; onBack: () => void; children: React.ReactNode }) {
+/** VIP and Book (not open yet): the back square and serif title under the header, Coming soon, then a line of text. */
+function ComingSoon({ title, onBack, children }: { title: string; onBack: () => void; children: React.ReactNode }) {
   return (
     <div className="pb-[140px] pt-[30px] tab:pb-[220px] tab:pt-[55px]">
       <TitleRow title={title} onBack={onBack} />
-      <div className="pl-[22px] pr-[21px] pt-[30px] tab:pl-[54px] tab:pr-[50px] tab:pt-[50px]">{children}</div>
+      <div className="pl-[22px] pr-[21px] pt-[30px] tab:pl-[54px] tab:pr-[50px] tab:pt-[50px]">
+        <span className="inline-flex h-[28px] items-center rounded-[5px] bg-card px-[11px] font-jakarta text-[10px] font-medium text-gold ring-1 ring-inset ring-gold-line tab:h-[46px] tab:rounded-[10px] tab:px-[19px] tab:text-[20px]">
+          <span className="trim">Coming soon</span>
+        </span>
+        <p className="trim mt-[16px] font-jakarta text-[10px] leading-[14px] text-white/80 tab:mt-[30px] tab:max-w-[560px] tab:text-[20px] tab:leading-[25px]">{children}</p>
+      </div>
     </div>
   );
 }
