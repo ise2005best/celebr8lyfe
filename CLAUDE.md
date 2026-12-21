@@ -54,6 +54,24 @@ These were agreed on 8 Dec 2026. Where they differ from `docs/PRD.md` or `docs/A
 - The bill says "Confirmed by waiter" for an order a waiter confirmed (`orders.confirmed_at`), "Sent to the bar/kitchen" for later orders, then "Being prepared", "Ready", "Served". Its main button is "Pay now".
 - Joining offers "Shared tab" or "Individual tab", with neither chosen; Join shows what's missing if tapped too early.
 
+## New Figma screens (20 Dec)
+
+- Table QR, from the Figma:
+  - "Pay now" opens a **Summary** page: the items, the breakdown, then (shared tab) "One person pays it all" or "Split equally" with a payer count. Shares are labelled **Bill 1, Bill 2…**, never by name, and the leftover kobo goes to **Bill 1**, the guest who asked to split (`splitEqually`, `remainingShares`, SQL `split_amounts`, migration `20261220000100`). The button reads "Call waiter to pay". A private tab says "Only your own items are on this bill."
+  - Once the bill is requested, the bill sheet says "{Waiter} is bringing the POS" / "Pay by card or transfer when they arrive", with each Bill N still to pay.
+  - Fully paid: the receipt is a full page ("Thank you, {name}"), opened by itself when the last payment lands and by the Receipt pill after. It has no printing line.
+  - Call waiter shows a green toast: "{Waiter} has been called" / "They're on their way to Table N."
+  - A code that matches no table shows "This QR code no longer works", with the logo only in the header.
+  - Create Your Drink is the Figma's page (`builder.tsx`): glass, price, Base / Flavours / Extras steps, two-column options.
+  - Book The Lounge and VIP Membership show a Coming soon badge on the home rows and a Coming soon page. They stay tappable.
+- Waiter tablet:
+  - Sign-in (shared with the bar and kitchen) follows the Figma: "Who's serving?", "Select your name and enter your PIN", name chips, PIN boxes, a keypad with Clear and Delete, and Sign in. A wrong PIN reads "Invalid PIN. Try again." It still signs in by itself at the fourth digit.
+  - The header shows who's serving under the logo.
+  - Pages: Tables, Stock and Unpaid Kiosk. There are no Alerts or Orders pages: alerts keep their tray beside every page, and orders are reached from alerts and the table panel.
+  - Landscape keeps the floor and the alert tray side by side, with the pages as tabs in the header, for the biggest tap area (the user asked for this). Portrait has a narrow rail on the left, alerts on top and the page below.
+  - Tables has My tables / All tables / Open only.
+- Stock (W-09, W-10, I-01, I-03; migration `20261220000200`): `ingredients`, `recipe_lines` and `stock_movements`. Waiters add a delivery (adds to the count) or a recount (replaces it), and set each ingredient's low-stock level. Each change is logged with who made it. Sample ingredients are in `supabase/sample-stock.sql`. **Still to build for M2:** orders taking their recipes off stock (I-02), sold out on the menus (I-04) and the bar and kitchen low-stock alerts (B-05).
+
 ## Guests (17 Dec)
 
 - At the table and (from 19 Dec) the kiosk, the name is required and the **phone number is optional**. A number, when given, is still unique and finds the returning guest; a guest without one is a new guest each time and is kept on their tab by their session cookie. They can't collect rewards without a number. Migration `20261217000100` (makes `guests.phone` nullable; `upsert_guest(null, name)` makes a new guest). Until it's applied on Supabase, a name-only join asks for a number. At the kiosk, the phone step has a Skip button; a half-typed number must be finished or cleared.
