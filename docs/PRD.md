@@ -2,7 +2,7 @@
 
 **Frozen on 19 Dec 2026.** This is the agreed scope, matching the client version attached to the agreement as Schedule 1. Any change after this date is a change request under clause 6.2 of the agreement: quoted, approved in writing, then added to the Decisions log with its date.
 
-Updated 19 Dec 2026 for the contract: inventory, reservations and real membership points are added and ready on Tue 22 Dec (M2); the manager dashboard follows after launch (M3); WhatsApp messages and printing are out. Every decision is folded into the sections below and listed with its date in the Decisions log at the end.
+Updated 19 Dec 2026 for the contract: inventory, reservations and real membership points are added and ready on Tue 22 Dec (M2); the manager dashboard goes live on Thu 14 Jan 2027, two weeks after launch (M3); WhatsApp messages and printing are out. Every decision is folded into the sections below and listed with its date in the Decisions log at the end.
 
 
 ## Overview
@@ -54,8 +54,8 @@ Each milestone is a working release. Build starts Mon 7 Dec 2026. The team stays
 | Launch prep | 15 – 30 Dec | — | Included in M1 | Real menu and prices loaded (received 17 Dec); best sellers, Cocktail of the Month and Create Your Drink options from the lounge by Mon 21 Dec; a moodboard for the menu photo shoot from our team, and the photos from the lounge by Tue 29 Dec; staff training Wed 23 Dec (and Thu 24 Dec if needed); rehearsal 29 – 30 Dec; Paystack live; POS routine set up |
 | Restaurant launch | — | Thu 31 Dec | — | Guests order and pay on the system; our team on site |
 | M2 · Inventory, reservations and membership | 15 – 21 Dec | Tue 22 Dec 2026 | About 20% | Inventory (stock by ingredient from each item's recipe, low-stock alerts on the bar and kitchen screens, sold out on the menus), the reservations screen and the Reserved table status, membership with real points from launch. Until M3, our team adds staff (including the reservation manager) and sets the membership rules. Staff training on M1 and M2 on 23 – 24 Dec |
-| M3 · Manager dashboard | After launch | To be set | About 15% | Menu, prices and availability, photos and stories, best sellers and staff picks, Cocktail of the Month scheduling, Create Your Drink options, live floor view, void approvals, adding and removing staff, table assignment, recipes and ingredients, membership rules, table QR stats, daily sales and payments summary; dashboard training for managers. Book an Experience, once its details are agreed. Testing of the whole system before M3 closes |
-| Maintenance | 4 months from completion | — | Included above | Fixes, updates and support. Handover (source code, accounts, guides) takes place during the first month |
+| M3 · Manager dashboard | After launch | Thu 14 Jan 2027 (Completion) | About 15% | Menu, prices and availability, photos and stories, best sellers and staff picks, Cocktail of the Month scheduling, Create Your Drink options, live floor view, void approvals, adding and removing staff, table assignment, recipes and ingredients, membership rules, table QR stats, daily sales and payments summary; dashboard training for managers. Book an Experience, once its details are agreed. Testing of the whole system before M3 closes |
+| Maintenance | 4 months from completion (14 Jan – 14 May 2027) | — | Included above | Fixes, updates and support. Handover (source code, accounts, guides) takes place during the first month |
 
 Content in the MVP
 
@@ -74,7 +74,7 @@ Out of scope
 - Printing: receipts and order tickets. Receipts are shown on screen only.
 - Store Services: its kiosk page stays “Coming soon”.
 - Sales reports beyond the daily sales and payments summary and the table QR stats.
-- Reissuing a table's QR code from the dashboard. Our team reissues one on request.
+- Reissuing table QR codes, in the system or on request. Each table keeps the sticker it launches with.
 - An app-store app. Every screen is a PWA.
 
 ## Built as a PWA
@@ -416,11 +416,11 @@ tables (M1)
 | section | text |  |
 | status | table_status | default free |
 | qr_token | text | unique random string; the QR code opens /t/{qr_token} |
-| qr_rotated_at | timestamptz | nullable; when the QR was last reissued |
+| qr_rotated_at | timestamptz | nullable; unused, since QR codes are never reissued |
 | assigned_staff_id | uuid | fk → staff, nullable |
 | created_at | timestamptz |  |
 
-Why the QR uses a token and not the table number: a link like /t/5 can be changed by hand to /t/6, letting anyone order onto another table's tab from anywhere. A random token can't be guessed. If a QR photo gets shared, our team reissues the token and reprints that one sticker (there is no reissue button: it was dropped on 19 Dec); the old link stops working while the table, its number and its history stay the same.
+Why the QR uses a token and not the table number: a link like /t/5 can be changed by hand to /t/6, letting anyone order onto another table's tab from anywhere. A random token can't be guessed. QR codes are not reissued (dropped on 19 Dec, in the system and on request), so each table keeps its token.
 
 qr_scans (M1) — one row per scan, for table QR stats
 
@@ -428,7 +428,7 @@ qr_scans (M1) — one row per scan, for table QR stats
 | --- | --- | --- |
 | id | uuid | pk |
 | table_id | uuid | fk → tables |
-| qr_token | text | token that was scanned; flags old stickers after a reissue |
+| qr_token | text | token that was scanned |
 | device_id | text | anonymous id kept in the guest's browser; counts unique scanners |
 | guest_id | uuid | fk → guests; filled once the guest enters their name and phone number |
 | tab_id | uuid | fk → tabs; filled when the guest joins or opens a tab |
@@ -824,8 +824,8 @@ A milestone is signed off when its acceptance test passes in the lounge with rea
 | Launch prep | 15 – 30 Dec | — | Every role trained on its screens on 23 Dec (and 24 Dec if needed); real content loaded and sample rows deleted before launch; Paystack live; full rehearsal on 29 – 30 Dec |
 | Restaurant launch | Thu 31 Dec | — | Guests order and pay on the system; our team on site |
 | M2 · Inventory, reservations and membership | 15 – 21 Dec, ready Tue 22 Dec 2026 | About 20% | Orders take their recipes' ingredients off stock; waiters add stock and set low-stock levels, and the bar and kitchen see low-stock alerts; sold-out items can't be ordered; the reservation manager books tables and staff see them as Reserved; members earn real points on payment from launch |
-| M3 · Manager dashboard | After launch, live date to be set | About 15% | The manager runs menu, prices, Cocktail of the Month, Create Your Drink options, floor view, voids, staff and table assignment, recipes, membership rules, table QR stats and the daily sales and payments summary without our help. Whole-system testing passed before sign-off |
-| Maintenance and handover | 4 months from completion | — | Source code, accounts (Supabase, Vercel, Cloudinary, Sentry) and guides handed over during the first month |
+| M3 · Manager dashboard | Live Thu 14 Jan 2027, two weeks after launch; that day is Completion | About 15% | The manager runs menu, prices, Cocktail of the Month, Create Your Drink options, floor view, voids, staff and table assignment, recipes, membership rules, table QR stats and the daily sales and payments summary without our help. Whole-system testing passed before sign-off |
+| Maintenance and handover | 4 months from completion (14 Jan – 14 May 2027) | — | Source code, accounts (Supabase, Vercel, Cloudinary, Sentry) and guides handed over during the first month |
 
 ## Open questions and risks
 
@@ -903,3 +903,4 @@ Decisions made after the PRD was first agreed. Where they differ from earlier te
 | 19 Dec | Back in scope: Book an Experience (M3, details to agree), table QR stats, live floor view and table assignment (dashboard, M3). Stock is counted by ingredient from each item's recipe. Reissuing table QR codes stays out | Out of scope, K-11, D-06, D-07, D-09, D-10, D-12, I-01…I-04 |
 | 19 Dec | The phone number is optional at the kiosk too, as at the table: Skip on the phone step; a guest without one can't collect points. Create Your Drink leads the kiosk menu's category list, which now scrolls with the real menu | K-04 |
 | 19 Dec | PRD frozen: further scope changes go through a change request (agreement clause 6.2) | Whole PRD |
+| 19 Dec | Dates set in the agreement: the manager dashboard goes live on Thu 14 Jan 2027, two weeks after launch, and that day is Completion; maintenance runs 14 Jan – 14 May 2027. QR codes are never reissued, in the dashboard or on request | Milestones, Not included, tables |

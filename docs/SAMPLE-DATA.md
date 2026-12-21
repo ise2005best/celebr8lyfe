@@ -15,7 +15,7 @@ Sources: `supabase/seed.sql` (people, tables, Create Your Drink), `supabase/menu
 | Waiter tablet | `/waiter` | Waiters and the manager |
 | Bar screen | `/station/bar` | Bar staff and the manager |
 | Kitchen screen | `/station/kitchen` | Kitchen staff and the manager |
-| Manager dashboard | `/dashboard` | Not built yet (M3, after launch) |
+| Manager dashboard | `/dashboard` | Not built yet (M3, live 14 Jan 2027) |
 
 Locally the app runs at `http://localhost:3000` (`yarn dev`).
 

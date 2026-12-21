@@ -21,7 +21,7 @@ One ordering and service system for Celebr8Lyfe, a lounge in Lagos. A single Nex
 | M1 · MVP | 7 – 13 Dec 2026, stakeholder demo Mon 14 Dec | Kiosk, table QR, waiter, stations. Runs on dummy data; Paystack in test mode |
 | Restaurant launch | Thu 31 Dec 2026 | M1 screens with real content, Paystack live |
 | M2 · Inventory, reservations, membership | 15 – 22 Dec 2026, with M1 (staff training 23 – 24 Dec) | Stock by ingredient from each item's recipe, with low-stock alerts and sold out; a reservations screen and Reserved table status; real membership points from launch. Our team adds staff, enters recipes and sets membership rules until M3 |
-| M3 · Manager dashboard | After launch, date to be set | Menu, Cocktail of the Month, Create Your Drink options, live floor view, voids, staff and table assignment, recipes and ingredients, membership rules, daily sales and payments summary, table QR stats; Book an Experience once its details are agreed. No QR reissue. Then 4 months of maintenance, with handover in the first |
+| M3 · Manager dashboard | Live Thu 14 Jan 2027, two weeks after launch (Completion) | Menu, Cocktail of the Month, Create Your Drink options, live floor view, voids, staff and table assignment, recipes and ingredients, membership rules, daily sales and payments summary, table QR stats; Book an Experience once its details are agreed. No QR reissue. Then 4 months of maintenance, with handover in the first |
 
 **Current focus: M2, due Tue 22 Dec with M1.** M1 was demonstrated on 14 Dec. Don't start M3 (the dashboard) unless asked. If something in M2 won't make it by 22 Dec, flag it; it must still be ready before the 31 Dec launch.
 
@@ -108,7 +108,7 @@ docs/PRD.md
 
 ### Table QR
 
-- QR codes link to `/t/{qr_token}`, a random unique token. **Never put the table number in the link.** A token can be reissued, which kills the old sticker.
+- QR codes link to `/t/{qr_token}`, a random unique token. **Never put the table number in the link.** Tokens are never reissued (19 Dec): each table keeps its sticker.
 - Every QR page open writes a row to `qr_scans`, with an anonymous `device_id` stored in the browser. These rows feed the table QR stats (D-09, M3).
 
 ### Content and dummy data
@@ -188,7 +188,7 @@ Expected environment variables (names indicative):
 - Receipts on WhatsApp, and WhatsApp messages of any kind.
 - Printing receipts or tickets.
 - Store Services: "Coming soon" only.
-- Reissuing table QR codes from the dashboard.
+- Reissuing table QR codes, in the dashboard or on request.
 - A native or app-store app.
 - The "Discover Your Drink" quiz.
 - Recipes on station screens.
