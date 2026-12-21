@@ -52,9 +52,10 @@ test.afterAll(async () => {
 
 test("Staff sign in with a PIN; a wrong PIN is refused", async () => {
   await signIn(waiter, "/waiter", "Chioma", "1234");
-  await expect(waiter.getByText("That PIN didn't match. Try again.")).toBeVisible();
+  await expect(waiter.getByText("Invalid PIN. Try again.")).toBeVisible();
   for (const d of "2222") await waiter.getByRole("button", { name: d, exact: true }).click();
   await expect(waiter.getByRole("heading", { name: "Alerts" })).toBeVisible();
+  await expect(waiter.getByLabel("Serving")).toHaveText("Chioma");
   await expect(waiter.getByRole("button", { name: "My tables" })).toHaveAttribute("aria-pressed", "true");
 
   await signIn(bar, "/station/bar", "Femi", "3333");
@@ -205,10 +206,11 @@ test("W-05 the waiter orders for the table; it goes straight to the bar", async 
   await waiter.getByRole("button", { name: new RegExp(`^Table ${TABLE},`) }).click();
   const panel = waiter.getByRole("dialog", { name: `Table ${TABLE}` });
   await panel.getByRole("button", { name: "Add order" }).click();
+  await panel.getByRole("button", { name: "Tequila Cocktails", exact: true }).click();
   await panel.getByRole("button", { name: "Add Jungle Bird" }).click();
-  await panel.getByRole("button", { name: "Beer & Stout", exact: true }).click();
+  await panel.getByRole("button", { name: "Shots", exact: true }).click();
   await panel.getByRole("button", { name: "Add B52" }).click();
-  await panel.getByRole("button", { name: /Send to bar and kitchen · ₦17,500/ }).click();
+  await panel.getByRole("button", { name: /Send to bar.* · ₦38,000/ }).click();
   await expect(panel.getByText("by waiter")).toBeVisible({ timeout: 20_000 });
   await expect(ticket(bar, "Jungle Bird")).toBeVisible({ timeout: 20_000 });
 });
@@ -256,7 +258,7 @@ test("W-06 the waiter takes payment on the POS with its reference; the table fre
   await expect(pay).toHaveCount(0, { timeout: 20_000 });
 
   await expect(waiter.getByRole("button", { name: `Table ${TABLE}, Free` })).toBeVisible({ timeout: 20_000 });
-  await expect(guest.getByText(/All paid/)).toBeVisible({ timeout: 20_000 });
+  await expect(guest.getByRole("heading", { name: /^Thank you/ })).toBeVisible({ timeout: 20_000 });
   await expect(guest.getByText("E2E-WAITER-1")).toBeVisible();
 });
 
@@ -275,13 +277,21 @@ test("W-07 a pay-at-the-bar kiosk order shows Unpaid at the bar until it is paid
 
   const t = bar.locator("article", { hasText: number }).filter({ hasText: "Kiosk · at the bar" });
   await expect(t).toBeVisible({ timeout: 20_000 });
-  await expect(t).toContainText("Unpaid · ₦14,000");
+  await expect(t).toContainText("Unpaid · ₦23,000");
   await expect(alertCard(waiter, /Pay at the bar/).filter({ hasText: `Kiosk ${number}` })).toBeVisible({ timeout: 20_000 });
+  // The waiter's Unpaid Kiosk page lists it too, with Take payment.
+  const openPanel = waiter.getByRole("dialog", { name: `Table ${TABLE}` });
+  if (await openPanel.isVisible()) await openPanel.getByRole("button", { name: "Done" }).click();
+  await waiter.getByRole("button", { name: /^Unpaid Kiosk/ }).first().click();
+  const unpaid = waiter.locator("main li", { hasText: `Kiosk ${number}` });
+  await expect(unpaid).toContainText("₦23,000");
+  await expect(unpaid.getByRole("button", { name: "Take payment" })).toBeVisible();
+  await waiter.getByRole("button", { name: /^Tables/ }).first().click();
 
   await t.getByRole("button", { name: "Paid on POS" }).click();
   const dialog = bar.getByRole("dialog", { name: `Kiosk ${number} · pay at the bar` });
   await dialog.getByPlaceholder("e.g. 004512").fill("E2E-BAR-1");
-  await dialog.getByRole("button", { name: "Paid · ₦14,000" }).click();
+  await dialog.getByRole("button", { name: "Paid · ₦23,000" }).click();
   await expect(t).not.toContainText("Unpaid", { timeout: 20_000 });
   await expect(alertCard(waiter, /Pay at the bar/).filter({ hasText: `Kiosk ${number}` })).toHaveCount(0, { timeout: 20_000 });
 
@@ -302,6 +312,10 @@ test("Layout: the waiter floor and alert tray fit both iPad sizes and orientatio
   ]) {
     await waiter.setViewportSize(size);
     await expect(waiter.getByRole("heading", { name: "Alerts" })).toBeVisible();
+    // Landscape keeps the floor and alerts side by side, with the pages as header tabs; portrait has the rail.
+    const landscape = size.width > size.height;
+    await expect(waiter.getByRole("navigation", { name: "Waiter pages" }).getByRole("button", { name: /^Stock/ })).toBeVisible();
+    await expect(waiter.locator("header nav")).toBeVisible({ visible: landscape });
     const overflow = await waiter.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow, `sideways scroll at ${size.width}×${size.height}`).toBeLessThanOrEqual(0);
   }

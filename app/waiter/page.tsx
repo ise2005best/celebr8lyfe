@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { StaffSignIn } from "@/components/staff/staff-sign-in";
 import { getMenu } from "@/lib/data/menu";
-import { getStaffFor, getWaiterView } from "@/lib/data/staff";
+import { getStaffFor, getStock, getWaiterView } from "@/lib/data/staff";
 import { getStaffSession } from "@/lib/session";
 import { WaiterApp } from "./_components/waiter-app";
 import { Wordmark } from "@/components/ui/wordmark";
@@ -23,10 +23,10 @@ export default function WaiterPage() {
 async function WaiterLoader() {
   const session = await getStaffSession("waiter");
   if (!session || (session.role !== "waiter" && session.role !== "manager")) {
-    return <StaffSignIn screen="waiter" title="Waiter tablet" staff={await getStaffFor(["waiter", "manager"])} />;
+    return <StaffSignIn screen="waiter" staff={await getStaffFor(["waiter", "manager"])} />;
   }
-  const [view, menu] = await Promise.all([getWaiterView(), getMenu()]);
-  return <WaiterApp me={{ id: session.staffId, name: session.name, role: session.role }} view={view} menu={menu} />;
+  const [view, menu, stock] = await Promise.all([getWaiterView(), getMenu(), getStock()]);
+  return <WaiterApp me={{ id: session.staffId, name: session.name, role: session.role }} view={view} menu={menu} stock={stock} />;
 }
 
 function Loading() {

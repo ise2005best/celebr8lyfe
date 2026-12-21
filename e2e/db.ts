@@ -13,6 +13,7 @@ export const STAFF = {
   chioma: "00000000-0000-4000-a000-000000000002",
   femi: "00000000-0000-4000-a000-000000000003",
   bisi: "00000000-0000-4000-a000-000000000004",
+  kemi: "00000000-0000-4000-a000-000000000005",
 } as const;
 
 let client: SupabaseClient | null = null;
@@ -38,6 +39,14 @@ export async function tableId(number: number): Promise<string> {
 /** Leaves a table free: rejects waiting orders, pays off every open tab on the POS, then closes it. */
 export async function resetTable(number: number) {
   const id = await tableId(number);
+  // A void left pending by an earlier run that stopped part way (even on a closed tab): declined, so its alert goes.
+  const pending = must(
+    await db().from("voids").select("id, order_lines!inner(orders!inner(tabs!inner(table_id)))").eq("status", "pending").eq("order_lines.orders.tabs.table_id", id),
+    "voids",
+  );
+  for (const v of pending) must(await db().rpc("decide_void", { p_manager_id: STAFF.kemi, p_void_id: v.id, p_approve: false, p_note: "Test reset" }), "decline void");
+  // Declining tells the waiter who asked; those notes are test noise.
+  must(await db().from("alerts").update({ acknowledged_at: new Date().toISOString() }).is("acknowledged_at", null).like("message", "%Test reset%").select("id"), "clear reset alerts");
   const tabs = must(await db().from("tabs").select("id").eq("table_id", id).eq("status", "open"), "tabs");
   for (const tab of tabs) {
     const waiting = must(await db().from("orders").select("id").eq("tab_id", tab.id).eq("status", "awaiting_confirmation"), "orders");
