@@ -444,3 +444,43 @@ export async function getStationView(station: Station): Promise<StationView> {
     pickups: [...pickups.values()].sort((a, b) => a.readyAt.localeCompare(b.readyAt)),
   };
 }
+
+// ── Stock (M2: W-09, W-10) ───────────────────────────────────────────────────
+
+export type StockState = "ok" | "low" | "out";
+export type StockItem = {
+  id: string;
+  name: string;
+  unit: "ml" | "g" | "piece";
+  stock: number;
+  lowAt: number | null;
+  state: StockState;
+  /** The latest change: who made it (a waiter, or an order), and when. */
+  last: { reason: string; by: string | null; at: string } | null;
+};
+
+/** Ingredients with their counts, low and sold out first. Null until the 20 Dec inventory migration is applied. */
+export async function getStock(): Promise<StockItem[] | null> {
+  const supabase = db();
+  const [ingRes, movRes] = await Promise.all([
+    supabase.from("ingredients").select("id, name, unit, stock, low_stock_at").order("name"),
+    supabase.from("stock_movements").select("ingredient_id, reason, created_at, staff(name)").order("created_at", { ascending: false }).limit(500),
+  ]);
+  // The tables aren't there yet on a database without the migration: the screen says so instead of failing.
+  if (ingRes.error && /ingredients|42P01|PGRST205/.test(`${ingRes.error.message} ${(ingRes.error as { code?: string }).code ?? ""}`)) return null;
+  check([ingRes, movRes], "stock");
+
+  const last = new Map<string, StockItem["last"]>();
+  for (const m of movRes.data ?? []) {
+    if (!last.has(m.ingredient_id)) last.set(m.ingredient_id, { reason: m.reason, by: one(m.staff as { name: string } | { name: string }[] | null)?.name ?? null, at: m.created_at });
+  }
+  const rank: Record<StockState, number> = { out: 0, low: 1, ok: 2 };
+  return (ingRes.data ?? [])
+    .map((i) => {
+      const stock = Number(i.stock);
+      const lowAt = i.low_stock_at === null ? null : Number(i.low_stock_at);
+      const state: StockState = stock <= 0 ? "out" : lowAt !== null && stock <= lowAt ? "low" : "ok";
+      return { id: i.id, name: i.name, unit: i.unit as StockItem["unit"], stock, lowAt, state, last: last.get(i.id) ?? null };
+    })
+    .sort((a, b) => rank[a.state] - rank[b.state] || a.name.localeCompare(b.name));
+}

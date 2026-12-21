@@ -62,6 +62,7 @@ supabase/
   migrations/               # schema source of truth
   seed.sql                  # dummy data, every row is_sample = true
   menu.sql                  # the real menu (is_sample = false), replaces the sample menu
+  sample-stock.sql          # sample ingredients for the Stock page (is_sample = true), after menu.sql
 docs/PRD.md
 ```
 

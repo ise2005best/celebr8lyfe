@@ -36,6 +36,7 @@ const MESSAGES: Record<string, string> = {
   invalid_phone: "Enter a Nigerian mobile number, like 0803 123 4567.",
   phone_required: "Please add your phone number to continue.",
   table_not_found: "This table code isn't active. Please ask a member of our team.",
+  ingredient_not_found: "That ingredient is no longer on the stock list. Refresh and try again.",
 };
 
 export function friendlyError(code: string | undefined): string {

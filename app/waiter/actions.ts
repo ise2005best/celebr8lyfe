@@ -223,3 +223,24 @@ export async function removePush(input: { endpoint: string }) {
     return null;
   });
 }
+
+const amount = z.number().finite().min(0).max(10_000_000);
+
+/** W-09 / I-01: a delivery adds to an ingredient's count; a recount replaces it. */
+export async function addStock(input: { ingredientId: string; amount: number; reason: "delivery" | "recount" }) {
+  return attempt(async () => {
+    const me = await waiter();
+    const p = parse(z.object({ ingredientId: id, amount, reason: z.enum(["delivery", "recount"]) }), input);
+    return Number(await rpc<number>("staff_add_stock", { p_staff_id: me.staffId, p_ingredient_id: p.ingredientId, p_amount: p.amount, p_reason: p.reason }));
+  });
+}
+
+/** W-10 / I-03: the level that marks an ingredient low; null clears it. */
+export async function setLowStock(input: { ingredientId: string; level: number | null }) {
+  return attempt(async () => {
+    const me = await waiter();
+    const p = parse(z.object({ ingredientId: id, level: amount.nullable() }), input);
+    await rpc("staff_set_low_stock", { p_staff_id: me.staffId, p_ingredient_id: p.ingredientId, p_level: p.level });
+    return null;
+  });
+}

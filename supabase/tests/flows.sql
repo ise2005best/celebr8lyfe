@@ -247,6 +247,33 @@ select pg_temp.expect((select count(*) from alerts where pushed_at is null and a
 select pg_temp.expect((select relrowsecurity from pg_class where oid = 'public.push_subscriptions'::regclass), 'push subscriptions have RLS on');
 select pg_temp.expect(not exists (select 1 from pg_policies where tablename = 'push_subscriptions'), 'no browser access to push subscriptions');
 
+-- M2 stock (W-09, W-10, I-01, I-03): a delivery adds, a recount replaces, each change is logged with who made it.
+do $$
+declare
+  waiter uuid := '00000000-0000-4000-a000-000000000001';
+  bar uuid := '00000000-0000-4000-a000-000000000003';
+  gin uuid;
+  n numeric;
+begin
+  select id into gin from ingredients where name = 'Tanqueray gin';
+  update ingredients set stock = 1000 where id = gin;
+  n := staff_add_stock(waiter, gin, 700, 'delivery');
+  perform pg_temp.expect(n = 1700 and (select stock from ingredients where id = gin) = 1700, 'a delivery adds to the count');
+  n := staff_add_stock(waiter, gin, 1200, 'recount');
+  perform pg_temp.expect(n = 1200, 'a recount replaces the count');
+  perform pg_temp.expect((select array_agg(change order by created_at, change desc) from stock_movements where ingredient_id = gin) = array[700, -500]::numeric[]
+    and (select bool_and(staff_id = waiter) from stock_movements where ingredient_id = gin), 'each stock change is logged with who made it');
+  perform pg_temp.expect_error(format('select staff_add_stock(%L, %L, -5, %L)', waiter, gin, 'delivery'), '%invalid_input%', 'stock never goes below zero by hand');
+  perform pg_temp.expect_error(format('select staff_add_stock(%L, %L, 0, %L)', waiter, gin, 'delivery'), '%invalid_input%', 'an empty delivery is refused');
+  perform pg_temp.expect_error(format('select staff_add_stock(%L, %L, 5, %L)', bar, gin, 'delivery'), '%staff_not_allowed%', 'only waiters and managers add stock');
+  perform staff_set_low_stock(waiter, gin, 1400);
+  perform pg_temp.expect((select low_stock_at from ingredients where id = gin) = 1400, 'a waiter sets the low-stock level');
+  perform staff_set_low_stock(waiter, gin, null);
+  perform pg_temp.expect((select low_stock_at from ingredients where id = gin) is null, 'the low-stock level can be cleared');
+  perform pg_temp.expect_error(format('insert into recipe_lines (ingredient_id, quantity) values (%L, 50)', gin), '%check%', 'a recipe line belongs to exactly one item or choice');
+end $$;
+select pg_temp.expect((select bool_and(relrowsecurity) from pg_class where oid in ('public.ingredients'::regclass, 'public.recipe_lines'::regclass, 'public.stock_movements'::regclass)), 'stock tables have RLS on');
+
 -- Realtime pings were sent to the right topics.
 select pg_temp.expect((select count(*) from realtime.sent where topic = 'station:bar') > 0, 'bar station pinged');
 select pg_temp.expect((select count(*) from realtime.sent where topic like 'tab:%') > 0, 'tab topics pinged');

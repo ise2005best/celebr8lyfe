@@ -4,7 +4,7 @@ Everything you need to run, test or demo M1: where each screen lives, the staff 
 
 **All of it is fake.** Every row has `is_sample = true` and is deleted before the 31 Dec launch. The sample PINs below must not survive into launch: real staff get their own names and PINs.
 
-Sources: `supabase/seed.sql` (people, tables, Create Your Drink), `supabase/menu.sql` (the real menu) and `supabase/demo-floor.sql` (live activity). If this page and those files disagree, the files are right; please fix this page.
+Sources: `supabase/seed.sql` (people, tables, Create Your Drink), `supabase/menu.sql` (the real menu), `supabase/sample-stock.sql` (stock) and `supabase/demo-floor.sql` (live activity). If this page and those files disagree, the files are right; please fix this page.
 
 ## Screens
 
@@ -179,6 +179,30 @@ Membership is dummy data for the demo. Real points start at launch (M2).
 | Tester Three | 0800 000 0903 | Waiter and station tests |
 
 For trying screens by hand, any made-up number in the same `0800 000 09xx` range works.
+
+## Stock
+
+`supabase/sample-stock.sql` loads sample ingredients for the waiter tablet's Stock page (M2, W-09/W-10) until the lounge sends its recipes and counts. Run it after `menu.sql`; re-running replaces the sample ingredients. Units are ml, g or pieces. There are no recipes yet, so orders don't take anything off stock.
+
+| Ingredient | Count | Low at | Shows as |
+| --- | --- | --- | --- |
+| Tanqueray gin | 4,200 ml | 1,400 ml | In stock |
+| Campari | 1,100 ml | 1,400 ml | Low |
+| Sweet vermouth | 2,100 ml | 700 ml | In stock |
+| Blanco tequila | 2,800 ml | 1,400 ml | In stock |
+| Bourbon | 350 ml | 700 ml | Low |
+| Dark rum | 2,100 ml | 700 ml | In stock |
+| Vodka | 3,500 ml | 1,400 ml | In stock |
+| Triple sec | 700 ml | 350 ml | In stock |
+| Fresh lime juice | 1,500 ml | 500 ml | In stock |
+| Pineapple juice | 3,000 ml | 1,000 ml | In stock |
+| Grapefruit soda | 18 | 12 | In stock |
+| Coca-Cola can | 48 | 24 | In stock |
+| Orange | 12 | 6 | In stock |
+| Mint | 150 g | 50 g | In stock |
+| Sugar syrup | 900 ml | 300 ml | In stock |
+| Moët & Chandon Brut | 0 | 2 | Sold out |
+| Beef (suya cut) | 4,000 g | 1,500 g | In stock |
 
 ## Demo floor
 
