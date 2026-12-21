@@ -41,11 +41,12 @@ export function kioskServiceCharge(orderKobo: number): number {
   return charge;
 }
 
-/** Equal split in kobo: each payer pays the floor share; the last payer also takes the remainder. */
+/** Equal split in kobo: each payer pays the floor share; Bill 1 (the guest who asked to split) also takes the remainder. */
 export function splitEqually(balanceKobo: number, payers: number): number[] {
   if (!Number.isInteger(payers) || payers < 1) throw new Error("Payers must be at least 1");
   const share = Math.floor(balanceKobo / payers);
-  return Array.from({ length: payers }, (_, i) => (i === payers - 1 ? balanceKobo - share * (payers - 1) : share));
+  // The leftover kobo goes to Bill 1: the guest who asked to split pays it (agreed 20 Dec).
+  return Array.from({ length: payers }, (_, i) => (i === 0 ? balanceKobo - share * (payers - 1) : share));
 }
 
 /**

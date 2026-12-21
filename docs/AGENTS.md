@@ -201,7 +201,7 @@ Expected environment variables (names indicative):
 - Add tests for:
   - payment status transitions;
   - the service charge calculation;
-  - equal splits (kobo rounding: remainders go to the last payer);
+  - equal splits (kobo rounding: the remainder goes to Bill 1, the guest who asked to split; agreed 20 Dec);
   - Create Your Drink rules;
   - webhook idempotency.
 - Keep seed data realistic but clearly fake, with every row set to `is_sample = true`.

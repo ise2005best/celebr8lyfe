@@ -162,7 +162,7 @@ begin
   perform pg_temp.expect((select count(*) from audit_log where action = 'void.approved') = 1, 'void approval is audited');
 
   -- Bill request, equal split with the remainder on the last payer, POS payments, table close
-  perform pg_temp.expect(split_amounts(1000, 3) = array[333, 333, 334]::bigint[], 'split remainder goes to the last payer');
+  perform pg_temp.expect(split_amounts(1000, 3) = array[334, 333, 333]::bigint[], 'split remainder goes to the first payer');
   bal := tab_balance(shared_tab);
   perform pg_temp.expect(percent_of(1600000, 1000) = 160000 and percent_of(1600000, 500) = 80000, 'service fee 10% and tax 5% of the subtotal');
   perform pg_temp.expect(percent_of(333, 500) = 17, 'charges round half up to the kobo');

@@ -47,8 +47,8 @@ describe("kioskServiceCharge", () => {
 });
 
 describe("splitEqually", () => {
-  it("gives the remainder to the last payer", () => {
-    expect(splitEqually(1000, 3)).toEqual([333, 333, 334]);
+  it("gives the remainder to Bill 1, the guest who asked to split", () => {
+    expect(splitEqually(1000, 3)).toEqual([334, 333, 333]);
     expect(splitEqually(5_450_000, 2)).toEqual([2_725_000, 2_725_000]);
   });
   it("always adds up to the balance", () => {
@@ -67,8 +67,8 @@ describe("remainingShares", () => {
     expect(remainingShares(1_000_000, 3, 1)).toEqual([500_000, 500_000]);
     expect(remainingShares(500_000, 3, 2)).toEqual([500_000]);
   });
-  it("keeps the remainder on the last payer", () => {
-    expect(remainingShares(1_000_001, 3, 1)).toEqual([500_000, 500_001]);
+  it("puts the remainder on the first payer still to pay", () => {
+    expect(remainingShares(1_000_001, 3, 1)).toEqual([500_001, 500_000]);
   });
   it("is null when the bill isn't split or is paid", () => {
     expect(remainingShares(1_000_000, null, 0)).toBeNull();
