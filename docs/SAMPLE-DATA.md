@@ -15,6 +15,7 @@ Sources: `supabase/seed.sql` (people, tables, Create Your Drink), `supabase/menu
 | Waiter tablet | `/waiter` | Waiters and the manager |
 | Bar screen | `/station/bar` | Bar staff and the manager |
 | Kitchen screen | `/station/kitchen` | Kitchen staff and the manager |
+| Reservations | `/reservations` | The reservation manager and the manager |
 | Manager dashboard | `/dashboard` | Not built yet (M3, live 14 Jan 2027) |
 
 Locally the app runs at `http://localhost:3000` (`yarn dev`).
@@ -60,14 +61,15 @@ On a staff screen, tap your name, then type your PIN.
 | Chioma | Waiter | 2222 | Waiter tablet | 7–12 (Rooftop, VIP) |
 | Femi | Bar | 3333 | Bar screen | |
 | Bisi | Kitchen | 4444 | Kitchen screen | |
+| Seyi | Reservation manager | 5555 | Reservations | |
 | Kemi | Manager | 9999 | Every staff screen | All |
 
 - **Manager approvals:** voids need a manager. A waiter taps Approve, then Kemi types 9999 on the waiter's tablet. Signed in as Kemi, Approve needs no PIN.
 - **How long a sign-in lasts:**
-  - waiters and the manager: 12 hours;
+  - waiters, the reservation manager and the manager: 12 hours;
   - bar and kitchen screens: 30 days, because they stay on one device.
 - **Sign out:** use the button in the screen's header.
-- **One sign-in per screen:** the waiter tablet, bar screen and kitchen screen each keep their own sign-in. On one laptop you can have all three open in tabs; signing in or out on one doesn't touch the others.
+- **One sign-in per screen:** the waiter tablet, bar screen, kitchen screen and reservations screen each keep their own sign-in. On one laptop you can have all three open in tabs; signing in or out on one doesn't touch the others.
 - **Guests:** a guest's session on their phone lasts 16 hours.
 
 ## Tables
@@ -182,7 +184,7 @@ For trying screens by hand, any made-up number in the same `0800 000 09xx` range
 
 ## Stock
 
-`supabase/sample-stock.sql` loads sample ingredients for the waiter tablet's Stock page (M2, W-09/W-10) until the lounge sends its recipes and counts. Run it after `menu.sql`; re-running replaces the sample ingredients. Units are ml, g or pieces. There are no recipes yet, so orders don't take anything off stock.
+`supabase/sample-stock.sql` loads sample ingredients for the waiter tablet's Stock page (M2, W-09/W-10) until the lounge sends its recipes and counts. Run it after `menu.sql`; re-running replaces the sample ingredients and recipes. Units are ml, g or pieces. On the bar screen, Campari and Bourbon show as running low and Moët as run out.
 
 | Ingredient | Count | Low at | Shows as |
 | --- | --- | --- | --- |
@@ -203,6 +205,43 @@ For trying screens by hand, any made-up number in the same `0800 000 09xx` range
 | Sugar syrup | 900 ml | 300 ml | In stock |
 | Moët & Chandon Brut | 0 | 2 | Sold out |
 | Beef (suya cut) | 4,000 g | 1,500 g | In stock |
+
+Sample recipes, so orders count stock down (I-02) and an item can sell out (I-04). They avoid the items the browser tests order, so repeated test runs never empty them.
+
+| Item | Recipe | Sells out after |
+| --- | --- | --- |
+| Tom Collins | 50 ml Tanqueray gin, 25 ml lime juice, 15 ml sugar syrup | 60 more |
+| Moscow Mule | 50 ml vodka, 15 ml lime juice | 70 more |
+| Caipiroska | 50 ml vodka, 25 ml lime juice, 15 ml sugar syrup | 60 more |
+| Whiskey Sour | 60 ml bourbon, 25 ml lime juice, 15 ml sugar syrup | 5 more (bourbon is low) |
+| Blue Hawaiian | 40 ml dark rum, 60 ml pineapple juice | 50 more |
+| Soda or Energy Drink | 1 Coca-Cola can | 48 more |
+| Yagi Suya Mixed Grill Platter (kitchen) | 300 g suya beef | 13 more |
+
+Lime juice and sugar syrup are shared, so the counts above fall faster when several of these are ordered.
+
+## Reservations
+
+`supabase/sample-reservations.sql` adds Seyi (if `seed.sql` ran before Seyi was added to it) and five sample bookings, timed from when you run it. Re-running replaces them, so run it again before a demo to bring the times back.
+
+| Table | Guest | When | Status |
+| --- | --- | --- | --- |
+| 4 | Mrs. Bello, party of 6 (birthday) | in 30 minutes | Booked: Table 4 shows **Reserved** now, and its QR says so |
+| 7 | Dayo K., party of 4 | in 3 hours | Booked: not Reserved yet (that starts 2 hours before) |
+| 1 | Okonkwo, party of 8 | tomorrow, in 26 hours | Booked |
+| 9 | Bassey, party of 4 | 3 hours ago | No-show |
+| 2 | Okafor, party of 2 | in 5 hours | Cancelled |
+
+The rules (agreed 22 Dec):
+
+- A booking holds its table for 2 hours. Another booking on that table within 2 hours of it is refused.
+- The table shows as **Reserved** to staff, and on its QR, from 2 hours before the booked time until the guests are seated, the booking is cancelled, or 1 hour after the time if nobody comes (then it's a no-show).
+- Seating needs the table free: if the party before is still there, close their table first.
+- The reservations screen's days run from 06:00 to 06:00, so a 00:30 booking is on the night before.
+
+To try it: sign in to `/reservations` as Seyi (5555), tap **New booking**, pick a time and a table, then **Book**. Tobi or Chioma (whoever has the table) gets a Booking alert. Open the table's QR link to see the Reserved page. On the waiter tablet, tap **Seat guests** on the table's card, or **Mark seated** on the booking.
+
+The browser tests book table 6 as "E2E Booking Party" and remove it afterwards.
 
 ## Demo floor
 
@@ -301,7 +340,8 @@ Paystack stays in test mode for M1.
 
 | When | What to run (Supabase SQL editor) |
 | --- | --- |
-| Empty database, after the migrations | `supabase/seed.sql` (once), then `supabase/menu.sql` |
+| Empty database, after the migrations | `supabase/seed.sql` (once), then `supabase/menu.sql`, then `supabase/sample-stock.sql` and `supabase/sample-reservations.sql` |
+| Before a reservations demo | `supabase/sample-reservations.sql` again, so the booked times are fresh |
 | The menu changes before launch | `supabase/menu.sql` again: it rebuilds the menu from the file |
 | Before a demo or a test session | `supabase/demo-floor.sql` |
 | Before launch (by Mon 28 Dec) | Delete every row with `is_sample = true`, then add menu photos, the Cocktail of the Month, best sellers, Create Your Drink options and staff (the real menu is already in). The delete script isn't written yet; `seed.sql` mentions a `supabase/delete-sample-rows.sql` that doesn't exist. |

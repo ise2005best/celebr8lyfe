@@ -8,10 +8,10 @@ These were agreed on 8 Dec 2026. Where they differ from `docs/PRD.md` or `docs/A
 ## Scope for the contract (19 Dec)
 
 - The PRD is **frozen** as of 19 Dec. Don't add or widen features beyond it; anything new is a change request (agreement clause 6.2), recorded in the PRD's Decisions log once approved.
-- In scope: M1 and M2 (inventory, reservations and real membership points), both ready Tue 22 Dec; staff training 23 Dec, and 24 Dec if needed. M3, the manager dashboard, goes live Thu 14 Jan 2027, two weeks after launch; that day is Completion. Then 4 months of maintenance, with handover (source code and accounts) during the first month. Until M3, our team adds staff (including the reservation manager) and sets membership rules.
+- In scope: M1 and M2 (inventory, reservations and real membership points), both ready Tue 22 Dec (membership points wait for the client's details: see "Membership points" below); staff training 23 Dec, and 24 Dec if needed. M3, the manager dashboard, goes live Thu 14 Jan 2027, two weeks after launch; that day is Completion. Then 4 months of maintenance, with handover (source code and accounts) during the first month. Until M3, our team adds staff (including the reservation manager) and sets membership rules.
 - The admin (manager role) adds and removes staff and their PINs, assigns tables and sees a live floor view and table QR stats in the dashboard (M3). There is no QR reissue, in the dashboard or on request.
 - Inventory: stock is counted by ingredient. Each drink, dish and Create Your Drink choice has a recipe (ingredients and measures); an item sold whole is its own ingredient. Waiters add and view stock and set each ingredient's low-stock level; reaching it alerts the bar and kitchen screens. An item whose ingredients can't cover one more shows as sold out and can't be ordered. Recipes never appear on station screens (PRD I-01…I-04, D-12).
-- Reservations: a screen only for a new reservation-manager role. A booking has a time and a table; the table shows as Reserved to all other staff from the moment it's booked, and is released 1 hour after the booked time if nobody arrives. Its table QR says it's reserved and takes no orders until the guests are marked seated (PRD R-01…R-06).
+- Reservations: a screen only for a new reservation-manager role. A booking has a time and a table; the table shows as Reserved to all other staff (refined 22 Dec: from 2 hours before the booked time; see "Reservations" below), and is released 1 hour after the booked time if nobody arrives. Its table QR says it's reserved and takes no orders until the guests are marked seated (PRD R-01…R-06).
 - Book an Experience is in M3, once its details are agreed (D-10). Dropped: WhatsApp messages of any kind, printing, detailed sales reports, Store Services and QR reissue. Ignore these where older text still mentions them.
 
 ## Data in M1
@@ -41,6 +41,53 @@ These were agreed on 8 Dec 2026. Where they differ from `docs/PRD.md` or `docs/A
 - New tickets on the bar and kitchen screens chime (three rising notes) and are marked **New** with a gold outline until someone taps Start or Ready.
 - Browsers block sound until the screen is tapped. Staff screens that open already signed in show a gold "Sound is off" bar until someone taps it.
 - Each staff screen (waiter, bar, kitchen) keeps its own sign-in cookie, so signing in or out on one never affects another in the same browser.
+
+## Stock from orders and sold out (M2, 22 Dec)
+
+Migration `20261222000500`. Built from the v2 Figma ("Menu" sold-out row, "Bar tickets + low stock").
+
+- **Taking stock (I-02):** an order takes its recipes' ingredients when it reaches the bar or kitchen. That happens at once when it goes straight there, or when a first order is confirmed, or when a kiosk order is paid or sent to pay at the bar. Create Your Drink lines take their choices' recipes.
+  - A count never goes below zero: an order that's already through takes what's left.
+  - Each line's `stock_movements` ('order') record what it took. An approved void, or an item removed after it was sent, puts exactly that back ('void').
+- **Sold out (I-04):** an item or Create Your Drink choice is sold out when an ingredient can't cover one more. Items without a recipe are never limited.
+  - `place_order` refuses an order stock can't cover, counting all its lines together (`sold_out: <item>`).
+  - The menus show it within 5 s: the menus are pinged only when a change turns something sold out or brings it back.
+  - Table QR menu row (Figma): text and photo at 50%, "{Ingredient} is out tonight" in red, and a Sold out pill in place of Add.
+  - Drink pages show a disabled Sold out button. Builders grey the choice out with "Sold out". The waiter's order pad greys the item out.
+  - Your order flags a sold-out line with Take off, and holds back Send until it's off. The kiosk's Checkout does the same: "Sold out · {ingredient} is out" with Take off, and Continue to payment waits until it's off (busy-night review, 22 Dec).
+- **Low stock on the bar and kitchen (B-05, I-03):** the Figma's alerts sit above the board. Amber reads "{Ingredient} is running low / N left · low-stock level N · stays here until stock is added". Red reads "{Ingredient} has run out / {items} are now sold out on the kiosk and tables". Red also as soon as some is left but not enough for one more of an item that station makes: "{Ingredient} is too low to serve / Only N left · {items} are now sold out on the kiosk and tables · stays here until stock is added" (user, 22 Dec: the bar is told when an item sells out from low stock).
+  - Each station sees what its own items use. Create Your Drink choices count as bar. An ingredient in no recipe shows at both.
+  - They chime when an ingredient turns low and again when it runs out. They stay until stock is added: they're worked out from the counts, not stored as alerts.
+  - Stations listen to the `stock` topic. No recipes are shown.
+
+## Reservations (M2, 22 Dec)
+
+Migrations `20261222000600` (the `reservation_manager` role and the `reservation` alert type) and `20261222000700` (`reservations`, the booking functions, Reserved tables). Built from the v2 Figma's "Reservations" section, the waiter's reserved card and the table QR's Reserved page.
+
+- **Rules (user, 22 Dec):**
+  - A booking holds its table for **2 hours**. A booking on the same table within 2 hours of another live one is refused (`reservation_clash`).
+  - The table shows as **Reserved** from **2 hours before** the booked time until the guests are seated, the booking is cancelled, or it's released. Then it's a no-show (`expire_reservations`, run by the screens' loads when a booking is past its hour). The Figma's note says 1 hour before; the user chose 2.
+  - **Busy night (user, 22 Dec, migration `20261222000800`):** a booking is never a no-show while its table is still occupied. Release comes 1 hour after the later of the booked time and the moment the table last freed; until then the table stays held (Reserved, QR closed to walk-ins) for the waiting party. The waiter's Due now shows such a party with "The guests before are still at the table", and Change booking can move it to a free table at its own time.
+  - A booking is seated (Mark seated, Seat guests) only once it holds its table, from 2 hours before (`reservation_too_early`).
+  - A booking can't be made, or moved, to a time already past (`reservation_in_past`, user, 22 Dec): the form says "That time has already passed" and holds back Book, and the date can't go before tonight.
+- **Screen (`/reservations`, R-01…R-05):** only the reservation manager and the manager sign in (Seyi, 5555, in the sample data). It has its own sign-in cookie and manifest.
+  - Day view: a day strip, Bookings / Guests / Arrived / Next, the bookings table and the "Tables tonight" timeline. Days run 06:00 to 06:00 Lagos.
+  - New booking and Change booking: guest name, optional phone, night and time, party size, notes for the waiter, and a table picker that marks tables already taken at that time.
+  - Booking detail: Mark seated, Cancel booking (asks first) and its history.
+  - Booking detail's "Reserved from" line says how the hold ended (user, 22 Dec): "HH:MM · released HH:MM if nobody comes" while booked, "… · released HH:MM because no one showed up" for a no-show, "… · table is free now" when cancelled, "… · guests seated" once seated.
+  - New booking and Change booking: picking a table lists that table's night: its bookings (cancelled and no-shows struck through) and its walk-ins (the table's tabs merged into sittings, "Walk-in · N guests", Left or At the table; the sitting a seated booking opened isn't repeated; a tab still open never shows on a night to come), with the booking being made placed among them (gold, or red when it clashes) (user, 22 Dec).
+  - Points and the "returning member" pill from the Figma wait for membership points.
+- **Alerts:** booking, changing and cancelling alert the table's waiter, or every waiter when it has none. They sit under Earlier on the waiter tablet and chime once, with Got it. Seating, cancelling or a no-show clears them; the table freeing (the party before paying or being closed) doesn't (migration `20261222000800`). A booking alert for a table with no waiter, and a free table nobody serves that a booking holds, show on every waiter's tablet even on My tables. Their push notifications are titled "New booking / Booking changed / Booking cancelled · Table N".
+- **Waiter tablet (W-11):** a free table held by a booking shows a Reserved pill, the guest, the time and party size, and **Seat guests**. The summary line counts reserved tables. An open table with a booking coming shows "Booked HH:MM · name". The table page shows the booking, with Seat guests in place of "Open table and order". The alert tray's Reservations group lists parties due within 15 minutes ("Due now", with Seat guests) and the booking alerts (titled New booking / Booking changed / Booking cancelled, with Seen).
+- **Seating (R-04):** `seat_reservation` opens the table's shared tab and, when the table has no waiter, makes it the seating waiter's. It refuses a table that isn't free (`table_not_free`), so the new party never lands on the previous party's bill. Waiters, the manager and the reservation manager can seat.
+- **Table QR (R-06):** while a booking holds the free table and the guest has no open tab there, the phone shows "This table is reserved" with the booked time and Call waiter. `join_tab` and `staff_open_shared_tab` refuse with `table_reserved`. Seating pings `table:<id>`, so the phone opens up by itself.
+- Stations show no tables, so they show nothing about bookings. The waiter-side "Reservations" tab in the Figma isn't built: the screen is for the reservation manager only (R-01).
+- Sample bookings: `supabase/sample-reservations.sql`, after `seed.sql` (see `docs/SAMPLE-DATA.md`).
+- **Seats per table (to do when the lounge's real tables arrive, user, 22 Dec):** tables have no seat count yet. Once the real table list is given, add the number of seats to each table (a new migration) and show it where tables are picked, above all on the reservations screen's table picker, so the reservation manager knows which tables suit a party's size. The picker then warns when the party is bigger than the table's seats (user, 22 Dec).
+
+## Membership points (deferred, 22 Dec)
+
+- Nothing about membership points is built until the client sends the rules (user, 22 Dec). VIP Membership stays Coming soon; the kiosk's Paid page and the table QR's receipt have no points card.
 
 ## Busy night (code review, 22 Dec)
 
@@ -85,10 +132,11 @@ Agreed with the user after reviewing M1 for a full night: 15 tables and 50–60 
 - Waiter tablet:
   - Sign-in (shared with the bar and kitchen) follows the Figma: "Who's serving?", "Select your name and enter your PIN", name chips, PIN boxes, a keypad with Clear and Delete, and Sign in. A wrong PIN reads "Invalid PIN. Try again." It still signs in by itself at the fourth digit.
   - The header shows who's serving under the logo.
-  - Pages: Tables, Stock and Unpaid Kiosk. There are no Alerts or Orders pages: alerts keep their tray beside every page, and orders are reached from alerts and the table panel.
+  - Pages: Tables, Stock and Unpaid Kiosk. There are no Alerts or Orders pages: alerts keep their tray beside every page, and orders are reached from alerts and the table page.
   - Landscape keeps the floor and the alert tray side by side, with the pages as tabs in the header, for the biggest tap area (the user asked for this). Portrait has a narrow rail on the left, alerts on top and the page below.
   - Tables has My tables / All tables / Open only.
-- Stock (W-09, W-10, I-01, I-03; migration `20261220000200`): `ingredients`, `recipe_lines` and `stock_movements`. Waiters add a delivery (adds to the count) or a recount (replaces it), and set each ingredient's low-stock level. Each change is logged with who made it. Sample ingredients are in `supabase/sample-stock.sql`. **Still to build for M2:** orders taking their recipes off stock (I-02), sold out on the menus (I-04) and the bar and kitchen low-stock alerts (B-05).
+- Stock (W-09, W-10, I-01, I-03; migration `20261220000200`): `ingredients`, `recipe_lines` and `stock_movements`. Waiters add a delivery (adds to the count) or a recount (replaces it), and set each ingredient's low-stock level. Each change is logged with who made it. Sample ingredients and a few sample recipes are in `supabase/sample-stock.sql`.
+- Stock page v2 (22 Dec, Figma "Stock · iPad 11/13"): one table of ingredients (Ingredient with its latest change, Screen, In stock, Low at, Status, Add), search and All / Low · N / Sold out · N. Add (on a row, or the header's Add stock for the most urgent ingredient) opens **Add stock as a modal**, not the Figma's panel under the table (user, 22 Dec): Delivery (adds) / Recount (replaces), the amount with the new total or the change, and the low-stock level, saved together.
 
 ## Kiosk and staff screens v2 (22 Dec)
 
@@ -116,8 +164,11 @@ Agreed with the user on 22 Dec from the "Celebr8Lyfe v2" Figma sections (file `9
   - The header reads "Who's serving: {name}". Page tabs are gold-tinted when active.
   - A slim summary line: tables open, ₦ on the floor, alerts waiting.
   - Table cards show a serif number, one pill for the most urgent state (Confirm first order, Calling you, Bill requested, Ready to serve, New order, Open, Free), "{Waiter}'s table", and Open table or Review order.
-  - The alert tray has "Needs you" and "Earlier" (Being prepared).
+  - The alert tray has "Needs you", "Reservations" and "Earlier" (Being prepared).
   - Staff text is at least 14 px.
+  - **Table screens (v2 Figma, 22 Dec, all four iPad sizes):** a table opens as a page in place of the floor (back arrow returns), not a side panel. It holds the first-order card (Turn down / Confirm order), a green "… is ready at the bar" banner with Served, the lines with a tab filter and a ••• menu per line (Mark served, Request void, Turn down the order), one bill card per tab with Take payment, and the guests. Order for a guest and Take payment are sub-pages; Turn down and Request void (with the manager PIN pad beside it, under it in portrait) are dialogs.
+  - Kept beyond the Figma on purpose: Paid by Card / Transfer on Take payment and on kiosk payments (the payment record needs it), "Take another amount" (part payments), the Close table row, and the guests card showing each guest's bill instead of a membership level (points wait for the client). The order's note is added to every line of that order.
+  - **Unpaid Kiosk:** a list of cards (#N, name, time, total, items, state: Made · at the bar / Being prepared / Sent to the bar). Tapping one opens its payment as a dialog, not the Figma's card under the list (user, 22 Dec: actions open over the page).
 - **Bar and kitchen:**
   - The header has the time, a Live / No connection pill and "{name} · Sign out".
   - The board has three columns:
@@ -136,7 +187,7 @@ Agreed with the user on 22 Dec from the "Celebr8Lyfe v2" Figma sections (file `9
     - Bill lines carry a status pill (Waiting, Confirmed by waiter, Sent to the bar/kitchen, Being prepared, Ready, Served) and a gold Remove link. "Start my own tab instead" asks "Start your own bill?" (Start my own bill / Cancel). Once the waiter is bringing the POS, the bill lists every Bill N as Paid or Still to pay, with "Change how we pay".
     - Bottom right: "N items • View order" (dark pill) while browsing, beside "₦X • Bill" (gold pill; "₦X left • Bill" once payment is requested). The bill pill is hidden on the bill page and Summary.
     - Call waiter works before joining (user, 22 Dec). The call belongs to the table: one waits per table, it names the guest and their tab when they've joined ("Table 5: Ada asked for help"), and otherwise says "a guest". "Waiter is coming" shows to everyone at the table until the waiter answers. Migration `20261222000100` (`guest_call_waiter`). Until it's applied on Supabase, a guest who hasn't joined is asked to join first.
-    - Not built from the v2 frames yet: the sold-out row (waits for I-04), the receipt's points card (waits for membership points) and the Reserved page (waits for reservations, R-05).
+    - Not built from the v2 frames yet: the receipt's points card (waits for membership points). The sold-out row and the Reserved page are built (22 Dec).
 
 ## Guests (17 Dec)
 
