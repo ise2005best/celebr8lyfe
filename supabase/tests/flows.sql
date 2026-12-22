@@ -274,6 +274,65 @@ begin
 end $$;
 select pg_temp.expect((select bool_and(relrowsecurity) from pg_class where oid in ('public.ingredients'::regclass, 'public.recipe_lines'::regclass, 'public.stock_movements'::regclass)), 'stock tables have RLS on');
 
+-- Bookings on a busy night (migration 20261222000800): alerts survive the table freeing, a party waiting for an
+-- occupied table isn't a no-show, no seating hours early, no booking in the past.
+insert into staff (id, name, role, pin_hash) values
+  ('00000000-0000-4000-a000-0000000000a1', 'Check Res', 'reservation_manager', 'x'),
+  ('00000000-0000-4000-a000-0000000000a2', 'Check Waiter', 'waiter', 'x');
+insert into tables (id, number) values
+  ('00000000-0000-4000-b000-000000000001', 901), ('00000000-0000-4000-b000-000000000002', 902),
+  ('00000000-0000-4000-b000-000000000003', 903), ('00000000-0000-4000-b000-000000000004', 904),
+  ('00000000-0000-4000-b000-000000000005', 905);
+do $$
+declare
+  rm uuid := '00000000-0000-4000-a000-0000000000a1';
+  w uuid := '00000000-0000-4000-a000-0000000000a2';
+  t1 uuid := '00000000-0000-4000-b000-000000000001';
+  t2 uuid := '00000000-0000-4000-b000-000000000002';
+  t3 uuid := '00000000-0000-4000-b000-000000000003';
+  t4 uuid := '00000000-0000-4000-b000-000000000004';
+  t5 uuid := '00000000-0000-4000-b000-000000000005';
+  r uuid; r2 uuid; r4 uuid; tab uuid; settled boolean;
+begin
+  tab := staff_open_shared_tab(w, t1);
+  r := book_reservation(rm, t1, 'Ada', null, 4, now() + interval '3 hours', null);
+  insert into alerts (type, table_id, message) values ('help', t1, 'Table 901: help');
+  perform close_table(w, t1);
+  perform pg_temp.expect((select count(*) from alerts where reservation_id = r and acknowledged_at is null) = 1, 'closing a table keeps its booking alerts');
+  perform pg_temp.expect((select count(*) from alerts where type = 'help' and table_id = t1 and acknowledged_at is null) = 0, 'closing a table clears the party''s alerts');
+
+  tab := staff_open_shared_tab(w, t4);
+  r := book_reservation(rm, t4, 'Femi', null, 2, now() + interval '4 hours', null);
+  update tabs set status = 'closed', closed_at = now() where id = tab;
+  settled := settle_table(t4);
+  perform pg_temp.expect((select count(*) from alerts where reservation_id = r and acknowledged_at is null) = 1, 'a table freeing after payment keeps its booking alerts');
+
+  insert into reservations (table_id, guest_name, party_size, starts_at) values (t2, 'Bola', 2, now() - interval '90 minutes') returning id into r2;
+  tab := staff_open_shared_tab(w, t2);
+  perform expire_reservations();
+  perform pg_temp.expect((select status from reservations where id = r2) = 'booked', 'a booking is no no-show while its table is occupied');
+  update tabs set status = 'closed', closed_at = now() - interval '10 minutes' where id = tab;
+  update tables set status = 'free', opened_at = null where id = t2;
+  perform expire_reservations();
+  perform pg_temp.expect((select status from reservations where id = r2) = 'booked' and table_reserved_now(t2) = r2, 'the freed table stays held for the waiting party for an hour');
+  perform pg_temp.expect_error(format('select join_tab(%L, null, %L)', t2, 'shared'), '%table_reserved%', 'walk-ins can''t take a table held for a waiting party');
+  update tabs set closed_at = now() - interval '70 minutes' where id = tab;
+  perform expire_reservations();
+  perform pg_temp.expect((select status from reservations where id = r2) = 'no_show' and table_reserved_now(t2) is null, 'released an hour after the table freed');
+
+  r := book_reservation(rm, t3, 'Chidi', null, 2, now() + interval '3 hours', null);
+  perform pg_temp.expect_error(format('select seat_reservation(%L, %L)', w, r), '%reservation_too_early%', 'a booking can''t be seated before it holds its table');
+  update reservations set starts_at = now() + interval '90 minutes' where id = r;
+  perform seat_reservation(w, r);
+  perform pg_temp.expect((select status from reservations where id = r) = 'seated', 'a booking is seated once it holds its table');
+
+  perform pg_temp.expect_error(format('select book_reservation(%L, %L, %L, null, 2, %L, null)', rm, t4, 'Dayo', now() - interval '1 minute'), '%reservation_in_past%', 'a booking can''t be made for a time already past');
+  insert into reservations (table_id, guest_name, party_size, starts_at) values (t4, 'Efe', 3, now() - interval '30 minutes') returning id into r4;
+  perform edit_reservation(rm, r4, t5, 'Efe', null, 3, (select starts_at from reservations where id = r4), null);
+  perform pg_temp.expect((select table_id from reservations where id = r4) = t5, 'a waiting party can be moved to another table at its own time');
+  perform pg_temp.expect_error(format('select edit_reservation(%L, %L, %L, %L, null, 3, %L, null)', rm, r4, t5, 'Efe', now() - interval '5 minutes'), '%reservation_in_past%', 'a booking can''t be moved to a time already past');
+end $$;
+
 -- Realtime pings were sent to the right topics.
 select pg_temp.expect((select count(*) from realtime.sent where topic = 'station:bar') > 0, 'bar station pinged');
 select pg_temp.expect((select count(*) from realtime.sent where topic like 'tab:%') > 0, 'tab topics pinged');

@@ -21,3 +21,8 @@ export function maskE164(e164: string): string {
   const local = "0" + e164.replace(/^\+234/, "");
   return `${local.slice(0, 4)} ••• ${local.slice(-4)}`;
 }
+
+/** "+2348031234567" → "0803 123 4567", for staff screens that show a guest's number in full. */
+export function localE164(e164: string): string {
+  return formatLocal("0" + e164.replace(/^\+234/, ""));
+}

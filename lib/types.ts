@@ -5,7 +5,7 @@ export type DrinkOptionType = "base" | "flavour" | "add_on";
 export type LineStatus = "sent" | "preparing" | "ready" | "served" | "collected" | "removed" | "voided";
 export type OrderStatus = "awaiting_payment" | "awaiting_confirmation" | "sent" | "completed" | "rejected" | "cancelled";
 export type TableStatus = "free" | "open" | "bill_requested";
-export type StaffRole = "waiter" | "bar" | "kitchen" | "manager";
+export type StaffRole = "waiter" | "bar" | "kitchen" | "manager" | "reservation_manager";
 
 export type MenuItem = {
   id: string;

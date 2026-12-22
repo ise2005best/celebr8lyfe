@@ -14,6 +14,7 @@ const TITLES: Record<string, string> = {
   bill_request: "Bill requested",
   unpaid_kiosk: "Pay at the bar",
   void_request: "Void declined",
+  reservation: "Booking",
 };
 
 let configured: boolean | null = null;
@@ -73,8 +74,12 @@ export async function sendPendingPushes(): Promise<number> {
     alerts.flatMap((a) => {
       const to = a.target_staff_id ? subs.filter((s) => s.staff_id === a.target_staff_id) : subs.filter((s) => ["waiter", "manager"].includes(one(s.staff)?.role ?? ""));
       const table = one(a.tables)?.number;
-      const title = table && a.type !== "unpaid_kiosk" ? `${TITLES[a.type] ?? "Alert"} · Table ${table}` : (TITLES[a.type] ?? "Alert");
-      const payload = JSON.stringify({ title, body: a.message, tag: a.id, url: "/waiter" });
+      // A booking alert names what happened in its message ("New booking. Table 4 · 22:30 …"): that's the title.
+      const booking = a.type === "reservation" ? /^(New booking|Booking changed|Booking cancelled)\.\s*/.exec(a.message) : null;
+      const kind = booking?.[1] ?? TITLES[a.type] ?? "Alert";
+      const title = table && a.type !== "unpaid_kiosk" ? `${kind} · Table ${table}` : kind;
+      const body = booking ? a.message.slice(booking[0].length) : a.message;
+      const payload = JSON.stringify({ title, body, tag: a.id, url: "/waiter" });
       return to.map((s) =>
         sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, { TTL: 300, urgency: "high" })
           .then(() => void sent++)
