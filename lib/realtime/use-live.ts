@@ -6,6 +6,9 @@ import { useEffect, useRef, useState } from "react";
 
 let client: SupabaseClient | null = null;
 
+/** The server caches the menu for up to 4 s (`getMenu` in lib/data/menu.ts), so a menu ping refreshes again after it. */
+const MENU_RECHECK_MS = 4_500;
+
 function realtimeClient(): SupabaseClient | null {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
@@ -58,17 +61,21 @@ function listen(supabase: SupabaseClient, topic: string, listener: Listener): ()
 type Options = {
   /** Called (debounced) when anything on the topics changes. Defaults to refreshing the route's server data. */
   onChange?: () => void;
-  /** Safety-net refetch even without pings, in ms. */
+  /** Refetch interval while the live connection is down (the fallback), in ms. */
   pollMs?: number;
+  /** Safety-net refetch while the live connection is healthy, in ms, counted from the last refetch. Pings do the
+   * real work then, so this is slow by default: on a busy night ~60 phones and tablets polling every 15 s was most
+   * of the server's load. */
+  livePollMs?: number;
   enabled?: boolean;
 };
 
 /**
  * Listens for "changed" pings on Supabase Realtime Broadcast topics (floor, station:bar, tab:<id>, order:<id>…)
- * and refetches from the server. Also refetches after a reconnect, when the screen wakes up, and on a slow timer,
- * so a screen never trusts stale local state. Returns whether the live connection is healthy.
+ * and refetches from the server. Also refetches after a reconnect, when the screen wakes up, every `pollMs` while
+ * the connection is down, and on a slow timer while it's up, so a screen never trusts stale local state. Returns whether the live connection is healthy.
  */
-export function useLive(topics: string[], { onChange, pollMs = 20_000, enabled = true }: Options = {}) {
+export function useLive(topics: string[], { onChange, pollMs = 20_000, livePollMs = 60_000, enabled = true }: Options = {}) {
   const router = useRouter();
   const [online, setOnline] = useState(true);
   const handler = useRef<() => void>(() => router.refresh());
@@ -80,9 +87,14 @@ export function useLive(topics: string[], { onChange, pollMs = 20_000, enabled =
   useEffect(() => {
     if (!enabled) return;
     let timer: ReturnType<typeof setTimeout> | null = null;
+    let recheck: ReturnType<typeof setTimeout> | null = null;
+    let last = Date.now();
     const trigger = () => {
       if (timer) clearTimeout(timer);
-      timer = setTimeout(() => handler.current(), 200);
+      timer = setTimeout(() => {
+        last = Date.now();
+        handler.current();
+      }, 200);
     };
 
     // Report "offline" only after a few seconds down, so connecting and brief blips don't flash a banner.
@@ -108,7 +120,14 @@ export function useLive(topics: string[], { onChange, pollMs = 20_000, enabled =
             let wasDown = false;
             health.set(topic, false);
             return listen(supabase, topic, {
-              onPing: trigger,
+              onPing:
+                topic === "menu"
+                  ? () => {
+                      trigger();
+                      if (recheck) clearTimeout(recheck);
+                      recheck = setTimeout(trigger, MENU_RECHECK_MS);
+                    }
+                  : trigger,
               onStatus: (up) => {
                 health.set(topic, up);
                 updateHealth();
@@ -131,10 +150,15 @@ export function useLive(topics: string[], { onChange, pollMs = 20_000, enabled =
     document.addEventListener("visibilitychange", onWake);
     window.addEventListener("online", onNet);
     window.addEventListener("offline", onNet);
-    const poll = setInterval(trigger, pollMs);
+    // Poll fast only while a topic is down (or Realtime isn't configured); otherwise only the slow safety net.
+    const poll = setInterval(() => {
+      const live = Boolean(supabase) && navigator.onLine && [...health.values()].every(Boolean);
+      if (!live || Date.now() - last >= livePollMs) trigger();
+    }, Math.min(pollMs, livePollMs));
 
     return () => {
       if (timer) clearTimeout(timer);
+      if (recheck) clearTimeout(recheck);
       if (downTimer) clearTimeout(downTimer);
       clearInterval(poll);
       document.removeEventListener("visibilitychange", onWake);
@@ -142,7 +166,7 @@ export function useLive(topics: string[], { onChange, pollMs = 20_000, enabled =
       window.removeEventListener("offline", onNet);
       stops.forEach((stop) => stop());
     };
-  }, [key, pollMs, enabled]);
+  }, [key, pollMs, livePollMs, enabled]);
 
   return { online };
 }

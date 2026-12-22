@@ -2,6 +2,7 @@
 
 import { z } from "zod";
 import { attempt } from "@/lib/errors";
+import { getStock } from "@/lib/data/staff";
 import { requireStaff } from "@/lib/session";
 import { db, rpc } from "@/lib/supabase/server";
 
@@ -225,6 +226,15 @@ export async function removePush(input: { endpoint: string }) {
 }
 
 const amount = z.number().finite().min(0).max(10_000_000);
+
+/** W-09: the Stock page's list, fetched by the tablet itself (on open, on a `stock` ping and after an edit) rather than
+ * on every refresh of the floor. */
+export async function loadStock() {
+  return attempt(async () => {
+    await waiter();
+    return getStock();
+  });
+}
 
 /** W-09 / I-01: a delivery adds to an ingredient's count; a recount replaces it. */
 export async function addStock(input: { ingredientId: string; amount: number; reason: "delivery" | "recount" }) {

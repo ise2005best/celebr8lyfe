@@ -1,4 +1,5 @@
 import "server-only";
+import { cacheLife, cacheTag } from "next/cache";
 import { db } from "@/lib/supabase/server";
 import type { DrinkOption, Menu, MenuItem, MenuSection, Station } from "@/lib/types";
 
@@ -17,8 +18,20 @@ type ItemRow = {
   sort_order: number;
 };
 
-/** The guest-facing menu: available items only, best sellers first, Cocktail of the Month for today (Lagos). */
+/** How long a cached menu can be served, in seconds. `useLive` refreshes a second time this long after a menu ping. */
+const MENU_EXPIRE_S = 4;
+
+/**
+ * The guest-facing menu: available items only, best sellers first, Cocktail of the Month for today (Lagos).
+ *
+ * Cached for a few seconds on the server (agreed 22 Dec, code review): on a busy night every ping refreshes ~60 phones
+ * and tablets at once, and they now share one read of the menu instead of five queries each. Menu changes still show
+ * within 5 s: an entry is never served past `expire`, and a `menu` ping refreshes again once that has passed.
+ */
 export async function getMenu(): Promise<Menu> {
+  "use cache";
+  cacheTag("menu");
+  cacheLife({ stale: 30, revalidate: 2, expire: MENU_EXPIRE_S });
   const supabase = db();
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Lagos" }).format(new Date());
 
