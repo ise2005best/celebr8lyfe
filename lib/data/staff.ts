@@ -67,8 +67,10 @@ export type FloorTab = {
   totalKobo: number;
   paidKobo: number;
   balanceKobo: number;
-  /** Set once guests asked to split equally: what each payer owes now. */
+  /** Set once guests asked to split equally: what each payer still to pay owes now. */
   splitAmounts: number[] | null;
+  /** Bills of the split already paid (payments made since the split was chosen). */
+  splitPaidCount: number;
   billRequested: boolean;
 };
 
@@ -138,6 +140,8 @@ type TabRow = {
   table_id: string;
   type: "shared" | "private";
   split_count: number | null;
+  /** Arrives with migration 20261222000400; undefined before. */
+  split_payments_before?: number;
   opened_at: string;
   service_fee_bps: number | null;
   consumption_tax_bps: number | null;
@@ -186,6 +190,8 @@ function buildTab(row: TabRow, billAlertTabs: Set<string>): FloorTab {
     .sort((a, b) => (a.paid_at ?? "").localeCompare(b.paid_at ?? ""))
     .map((p) => ({ id: p.id, amountKobo: p.amount_kobo, method: p.method, reference: p.reference, paidAt: p.paid_at, payer: one(p.guests)?.name ?? null }));
   const paidKobo = payments.reduce((s, p) => s + p.amountKobo, 0);
+  // Bills of the split already paid: payments since the guests chose to split (migration 20261222000400; 0 before).
+  const splitPaid = Math.max(0, payments.length - (row.split_payments_before ?? 0));
   const serviceFeeBps = row.service_fee_bps ?? TABLE_SERVICE_FEE_BPS;
   const consumptionTaxBps = row.consumption_tax_bps ?? TABLE_CONSUMPTION_TAX_BPS;
   const charges = tableCharges(subtotalKobo, serviceFeeBps, consumptionTaxBps);
@@ -206,7 +212,8 @@ function buildTab(row: TabRow, billAlertTabs: Set<string>): FloorTab {
     totalKobo: charges.totalKobo,
     paidKobo,
     balanceKobo,
-    splitAmounts: remainingShares(balanceKobo, row.split_count, payments.length),
+    splitPaidCount: splitPaid,
+    splitAmounts: remainingShares(balanceKobo, row.split_count, splitPaid),
     billRequested: billAlertTabs.has(row.id),
   };
 }
@@ -219,7 +226,7 @@ export async function getWaiterView(): Promise<WaiterView> {
     supabase
       .from("tabs")
       .select(
-        "id, table_id, type, split_count, opened_at, service_fee_bps, consumption_tax_bps, tab_guests(guest_id, joined_at, guests(name)), orders(id, order_number, status, channel, created_at, rejected_reason, order_lines(id, item_name, quantity, unit_price_kobo, status, notes, station, placed_by_guest_id, created_at, order_line_options(option_name, option_type), voids(status))), payments(id, amount_kobo, method, reference, paid_at, status, guests(name))",
+        "*, tab_guests(guest_id, joined_at, guests(name)), orders(id, order_number, status, channel, created_at, rejected_reason, order_lines(id, item_name, quantity, unit_price_kobo, status, notes, station, placed_by_guest_id, created_at, order_line_options(option_name, option_type), voids(status))), payments(id, amount_kobo, method, reference, paid_at, status, guests(name))",
       )
       .eq("status", "open"),
     supabase
@@ -228,7 +235,7 @@ export async function getWaiterView(): Promise<WaiterView> {
       .is("acknowledged_at", null)
       .gte("created_at", since())
       .order("created_at", { ascending: false })
-      .limit(100),
+      .limit(200),
     supabase
       .from("voids")
       .select("id, reason, requested_at, requested:staff!voids_requested_by_staff_id_fkey(name), order_lines(item_name, quantity, unit_price_kobo, orders(order_number, tabs(tables(number))))")

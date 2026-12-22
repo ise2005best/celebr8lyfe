@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { StaffSignIn } from "@/components/staff/staff-sign-in";
 import { getMenu } from "@/lib/data/menu";
-import { getStaffFor, getStock, getWaiterView } from "@/lib/data/staff";
+import { getStaffFor, getWaiterView } from "@/lib/data/staff";
 import { getStaffSession } from "@/lib/session";
 import { WaiterApp } from "./_components/waiter-app";
 import { Wordmark } from "@/components/ui/wordmark";
@@ -25,8 +25,9 @@ async function WaiterLoader() {
   if (!session || (session.role !== "waiter" && session.role !== "manager")) {
     return <StaffSignIn screen="waiter" staff={await getStaffFor(["waiter", "manager"])} />;
   }
-  const [view, menu, stock] = await Promise.all([getWaiterView(), getMenu(), getStock()]);
-  return <WaiterApp me={{ id: session.staffId, name: session.name, role: session.role }} view={view} menu={menu} stock={stock} />;
+  // Stock isn't loaded here: the tablet fetches it itself (`useStock`), so a busy floor's refreshes skip it.
+  const [view, menu] = await Promise.all([getWaiterView(), getMenu()]);
+  return <WaiterApp me={{ id: session.staffId, name: session.name, role: session.role }} view={view} menu={menu} />;
 }
 
 function Loading() {

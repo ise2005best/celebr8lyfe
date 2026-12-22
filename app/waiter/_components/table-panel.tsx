@@ -2,11 +2,12 @@
 
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Pill } from "@/components/ui/pill";
 import { LINE_LABEL, LINE_TONE, since, timeOf } from "@/components/staff/format";
 import { useNow } from "@/components/staff/use-alert-sound";
 import { useRun } from "@/components/staff/use-run";
 import type { FloorLine, FloorOrder, FloorTab, FloorTable } from "@/lib/data/staff";
-import { formatNaira } from "@/lib/money";
+import { describeSplit, formatNaira } from "@/lib/money";
 import { cn } from "@/lib/cn";
 import type { Menu } from "@/lib/types";
 import { closeTable, confirmOrder, openTable, serveLines } from "../actions";
@@ -43,7 +44,7 @@ export function TablePanel({ table, intent, menu, onClose }: { table: FloorTable
       <div className="relative ml-auto flex h-full w-full animate-rise flex-col border-line bg-surface shadow-2xl landscape:max-w-[44rem] landscape:border-l portrait:mt-auto portrait:h-[90dvh] portrait:rounded-t-xl portrait:border-t">
         <header className="flex items-center gap-4 border-b border-line px-6 py-4">
           <div className="min-w-0 flex-1">
-            <h2 className="text-2xl font-semibold tracking-tight">
+            <h2 className="font-display text-[30px] leading-[1.05]">
               Table <span className="tnum">{table.number}</span>
             </h2>
             <p className="text-sm text-muted">
@@ -133,7 +134,7 @@ function TabCard({ tab, busy, onConfirm, onReject, onServe, onVoid, onPay }: Car
           <h3 className="text-lg font-semibold tracking-tight">{tab.type === "shared" ? "Table's bill" : `Own tab · ${tab.guests[0] ?? "Guest"}`}</h3>
           <p className="text-sm text-muted">{tab.guests.length ? tab.guests.join(", ") : "Opened by the waiter"}</p>
         </div>
-        {tab.billRequested && <span className="rounded-md bg-warn/15 px-2 py-1 text-xs font-semibold text-warn">Bill requested</span>}
+        {tab.billRequested && <Pill tone="warn">Bill requested</Pill>}
       </div>
 
       {waiting.map((o) => (
@@ -161,7 +162,7 @@ function TabCard({ tab, busy, onConfirm, onReject, onServe, onVoid, onPay }: Car
       <div className="px-5 pb-2">
         {rest.map((o) => (
           <div key={o.id} className="border-t border-line py-3 first:border-t-0">
-            <div className="mb-1.5 flex items-baseline justify-between text-xs text-muted">
+            <div className="mb-1.5 flex items-baseline justify-between text-sm text-muted">
               <span className="tnum">
                 #{o.number} · {timeOf(o.createdAt)}
                 {o.channel === "waiter" ? " · by waiter" : ""}
@@ -185,7 +186,7 @@ function TabCard({ tab, busy, onConfirm, onReject, onServe, onVoid, onPay }: Car
                         {/* Once sent, taking an item off always needs a manager: a void, never a plain remove. */}
                         {(l.status === "sent" || l.status === "preparing" || l.status === "ready" || l.status === "served") &&
                           (l.voidPending ? (
-                            <span className="px-2 text-xs text-muted">Void pending</span>
+                            <span className="px-2 text-sm text-muted">Void pending</span>
                           ) : (
                             <Button size="sm" variant="ghost" disabled={busy} onClick={() => onVoid(l)}>
                               Void
@@ -225,8 +226,8 @@ function TabCard({ tab, busy, onConfirm, onReject, onServe, onVoid, onPay }: Car
         <div className="flex-1">
           <div className="text-sm text-muted">{tab.paidKobo > 0 ? "Left to pay" : "Balance"}</div>
           <div className="tnum text-2xl font-semibold">{formatNaira(Math.max(0, tab.balanceKobo))}</div>
-          {tab.splitAmounts && <div className="tnum text-xs text-muted">Split: {tab.splitAmounts.map(formatNaira).join(" · ")}</div>}
-          {tab.balanceKobo > 0 && !allServed && <div className="text-xs text-muted">Serve everything on this bill before taking payment.</div>}
+          {tab.splitAmounts && <div className="tnum text-sm text-muted">Collect {describeSplit(tab.splitAmounts, tab.splitPaidCount + 1)}</div>}
+          {tab.balanceKobo > 0 && !allServed && <div className="text-sm text-muted">Serve everything on this bill before taking payment.</div>}
         </div>
         {/* A bill is paid only once everything on it is served (agreed 10 Dec); the database enforces it too. */}
         <Button size="lg" variant={allServed ? "primary" : "tint"} disabled={tab.balanceKobo <= 0 || waiting.length > 0 || !allServed} onClick={onPay}>
@@ -244,9 +245,9 @@ function LineRow({ line, shared, actions }: { line: FloorLine; shared: boolean; 
       <span className="tnum w-7 shrink-0 text-muted">{line.quantity}×</span>
       <div className="min-w-0 flex-1">
         <div className={cn("font-medium leading-snug", gone && "line-through")}>{line.name}</div>
-        {line.options.length > 0 && <div className="text-xs text-muted">{line.options.join(" · ")}</div>}
-        {line.notes && <div className="text-xs text-warn">Note: {line.notes}</div>}
-        <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
+        {line.options.length > 0 && <div className="text-sm text-muted">{line.options.join(" · ")}</div>}
+        {line.notes && <div className="text-sm text-warn">Note: {line.notes}</div>}
+        <div className="mt-1 flex flex-wrap items-center gap-1.5 text-sm">
           <span className={cn("rounded-md px-1.5 py-0.5", LINE_TONE[line.status])}>{LINE_LABEL[line.status]}</span>
           <span className="text-subtle">{line.station === "bar" ? "Bar" : "Kitchen"}</span>
           {shared && <span className="text-subtle">· {line.placedBy}</span>}

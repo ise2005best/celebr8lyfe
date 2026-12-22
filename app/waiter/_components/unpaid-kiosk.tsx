@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { since, timeOf } from "@/components/staff/format";
 import { useNow } from "@/components/staff/use-alert-sound";
 import type { UnpaidKioskOrder } from "@/lib/data/staff";
+import { Pill } from "@/components/ui/pill";
 import { formatNaira } from "@/lib/money";
 import { Section } from "./stock-screen";
 
@@ -19,16 +20,16 @@ export function UnpaidKiosk({ orders, onPay }: { orders: UnpaidKioskOrder[]; onP
       ) : (
         <ul className="mt-5 grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(17rem,1fr))]">
           {list.map((o) => (
-            <li key={o.orderId} className="flex flex-col rounded-xl border border-warn/50 bg-surface p-4">
+            <li key={o.orderId} className="flex flex-col rounded-2xl border border-[#5c4726] bg-surface p-4">
               <div className="flex items-start justify-between gap-3">
                 <h3 className="tnum text-lg font-semibold leading-tight">Kiosk #{o.number}</h3>
-                <span className="shrink-0 rounded-md bg-warn/15 px-2 py-0.5 text-xs font-semibold text-warn">Unpaid</span>
+                <Pill tone="warn">Unpaid</Pill>
               </div>
               <p className="mt-1 text-sm text-muted">
-                {o.guestName ?? "Guest"} · {o.seat === "bar" ? "at the bar" : `Table ${o.seat}`}
+                {o.guestName ?? "Guest"} · {o.seat === "bar" ? "collect at the bar" : `Table ${o.seat}`}
               </p>
               <p className="tnum mt-3 text-3xl font-semibold tracking-tight">{formatNaira(o.totalKobo)}</p>
-              <p className="mt-0.5 text-xs text-subtle">
+              <p className="mt-0.5 text-sm text-faint">
                 Ordered {timeOf(o.createdAt)}
                 {now ? ` · ${since(o.createdAt, now)}` : ""}
               </p>

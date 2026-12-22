@@ -109,7 +109,7 @@ export function OrderPad({ table, menu, initialTabId, onSent }: { table: FloorTa
               <li key={l.key} className="flex items-center gap-3">
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-medium">{l.name}</span>
-                  {l.detail && <span className="block truncate text-xs text-muted">{l.detail}</span>}
+                  {l.detail && <span className="block truncate text-sm text-muted">{l.detail}</span>}
                 </span>
                 <span className="tnum text-sm text-muted">{formatNaira(l.unitPriceKobo * l.quantity)}</span>
                 <Stepper value={l.quantity} onChange={(q) => cart.setQuantity(l.key, q)} min={0} label={`${l.name} quantity`} />

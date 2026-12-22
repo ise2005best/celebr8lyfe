@@ -25,6 +25,7 @@ const MESSAGES: Record<string, string> = {
   amount_exceeds_balance: "That's more than the balance on this tab.",
   amount_must_equal_order_total: "Enter the full order amount.",
   pos_reference_required: "Enter the POS reference from the receipt.",
+  duplicate_pos_reference: "That POS reference is already on this bill. Each payment has its own slip: enter this one's reference.",
   table_has_balance: "This table still has an unpaid balance.",
   void_already_requested: "A void is already waiting for the manager.",
   void_not_pending: "That void was already decided.",

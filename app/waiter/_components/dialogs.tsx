@@ -6,7 +6,7 @@ import { Keypad } from "@/components/ui/keypad";
 import { Modal } from "@/components/staff/modal";
 import { useRun } from "@/components/staff/use-run";
 import type { FloorLine, FloorOrder, FloorTab, PendingVoid, UnpaidKioskOrder } from "@/lib/data/staff";
-import { formatNaira } from "@/lib/money";
+import { describeSplit, formatNaira } from "@/lib/money";
 import { cn } from "@/lib/cn";
 import { confirmOrder, decideVoid, markKioskPaid, requestVoid, takeTabPayment } from "../actions";
 import type { Me } from "./waiter-app";
@@ -57,11 +57,23 @@ export function PayDialog({ tab, tableNumber, onClose }: { tab: FloorTab; tableN
     { label: "Full balance", kobo: tab.balanceKobo },
     ...(tab.splitAmounts ?? []).filter((a, i, all) => all.indexOf(a) === i).map((a) => ({ label: "One share", kobo: a })),
   ];
-  const [amountKobo, setAmountKobo] = useState(tab.splitAmounts?.[0] ?? tab.balanceKobo);
+  const suggested = tab.splitAmounts?.[0] ?? tab.balanceKobo;
+  const [amountKobo, setAmountKobo] = useState(suggested);
   const [custom, setCustom] = useState(false);
+  // The bill can change while this is open (a payment just landed, the tablet refreshed): follow it, unless the
+  // waiter typed their own amount.
+  const [seen, setSeen] = useState(suggested);
+  if (suggested !== seen) {
+    setSeen(suggested);
+    if (!custom) setAmountKobo(suggested);
+  }
   const [method, setMethod] = useState<Method>("card");
   const [reference, setReference] = useState("");
   const tooMuch = amountKobo > tab.balanceKobo;
+  // Each payment on a bill has its own POS slip (22 Dec): a reference already on this bill is refused here, and by
+  // the database (duplicate_pos_reference).
+  const norm = (r: string) => r.replace(/\s/g, "").toUpperCase();
+  const usedRef = Boolean(reference.trim()) && tab.payments.some((p) => norm(p.reference) === norm(reference));
 
   return (
     <Modal title={`Take payment · Table ${tableNumber}`} onClose={onClose} className="max-w-xl">
@@ -71,7 +83,7 @@ export function PayDialog({ tab, tableNumber, onClose }: { tab: FloorTab; tableN
         <div className="tnum mt-1 text-sm text-muted">Balance {formatNaira(tab.balanceKobo)}</div>
       </div>
 
-      {tab.splitAmounts && <p className="mt-3 text-sm text-muted">Guests asked to split equally: {tab.splitAmounts.map(formatNaira).join(", ")}.</p>}
+      {tab.splitAmounts && <p className="tnum mt-3 text-sm text-muted">Split equally: collect {describeSplit(tab.splitAmounts, tab.splitPaidCount + 1)}.</p>}
 
       <div className="mt-4 flex flex-wrap gap-2">
         {options.map((o) => (
@@ -112,6 +124,7 @@ export function PayDialog({ tab, tableNumber, onClose }: { tab: FloorTab; tableN
 
       <PosFields method={method} setMethod={setMethod} reference={reference} setReference={setReference} />
       {tooMuch && <p className="mt-3 text-sm text-bad">That&apos;s more than the balance.</p>}
+      {usedRef && <p className="mt-3 text-sm text-bad">That POS reference is already on this bill. Enter the reference from this payment&apos;s slip.</p>}
       {error && <p className="mt-3 rounded-lg bg-bad/15 px-3 py-2 text-sm text-bad">{error}</p>}
       <div className="mt-5 flex gap-2.5">
         <Button variant="secondary" size="lg" onClick={onClose}>
@@ -120,7 +133,7 @@ export function PayDialog({ tab, tableNumber, onClose }: { tab: FloorTab; tableN
         <Button
           size="lg"
           block
-          disabled={pending || amountKobo <= 0 || tooMuch || !reference.trim()}
+          disabled={pending || amountKobo <= 0 || tooMuch || usedRef || !reference.trim()}
           onClick={() => run(() => takeTabPayment({ tabId: tab.id, amountKobo, reference, method }), onClose)}
         >
           {pending ? "Saving…" : `Paid · ${formatNaira(amountKobo)}`}

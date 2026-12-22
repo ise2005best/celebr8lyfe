@@ -1,86 +1,96 @@
 "use client";
 
-import { useNow } from "@/components/staff/use-alert-sound";
-import { since } from "@/components/staff/format";
+import { Pill, type PillTone } from "@/components/ui/pill";
 import type { FloorTable } from "@/lib/data/staff";
 import { formatNaira } from "@/lib/money";
 import { cn } from "@/lib/cn";
 
-const STATUS: Record<FloorTable["status"], { label: string; dot: string; ring: string }> = {
-  free: { label: "Free", dot: "bg-subtle", ring: "ring-line" },
-  open: { label: "Open", dot: "bg-ok", ring: "ring-ok/45" },
-  bill_requested: { label: "Bill requested", dot: "bg-warn", ring: "ring-warn" },
-};
+const STATUS: Record<FloorTable["status"], string> = { free: "Free", open: "Open", bill_requested: "Bill requested" };
 
-/** W-01: every table by section, coloured by status, with what needs the waiter on it. */
+/** What the table's pill says: the most urgent thing on it first. */
+function headline(t: FloorTable): { label: string; tone: PillTone; level: "act" | "attention" | "calm" } {
+  if (t.awaitingConfirmation > 0) return { label: "Confirm first order", tone: "gold", level: "act" };
+  if (t.helpPending) return { label: "Calling you", tone: "warn", level: "attention" };
+  if (t.status === "bill_requested") return { label: "Bill requested", tone: "warn", level: "attention" };
+  if (t.readyCount > 0) return { label: t.readyCount === 1 ? "Ready to serve" : `${t.readyCount} ready to serve`, tone: "ok", level: "attention" };
+  if (t.newOrder) return { label: "New order", tone: "gold", level: "attention" };
+  if (t.status === "open") return { label: "Open", tone: "ok", level: "calm" };
+  return { label: "Free", tone: "neutral", level: "calm" };
+}
+
+const time = (iso: string) => new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Lagos", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
+
+/** W-01 (v2, 22 Dec): every table by section, a pill for what it needs, and the one action it's waiting for. */
 export function FloorGrid({ tables, selectedId, onSelect }: { tables: FloorTable[]; selectedId: string | null; onSelect: (id: string) => void }) {
-  const now = useNow(30_000);
   const sections = [...new Set(tables.map((t) => t.section))];
 
   return (
-    <div className="flex flex-col gap-7">
-      <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-muted" aria-label="Legend">
-        {Object.values(STATUS).map((s) => (
-          <span key={s.label} className="flex items-center gap-2">
-            <span className={cn("h-2.5 w-2.5 rounded-full", s.dot)} /> {s.label}
-          </span>
-        ))}
-      </div>
-      {sections.map((section) => (
-        <section key={section}>
-          <h2 className="mb-3 text-sm font-medium uppercase tracking-wide text-subtle">{section}</h2>
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] gap-3">
-            {tables
-              .filter((t) => t.section === section)
-              .map((t) => {
-                const s = STATUS[t.status];
+    <div className="flex flex-col gap-[22px]">
+      {sections.map((section) => {
+        const inSection = tables.filter((t) => t.section === section);
+        return (
+          <section key={section}>
+            <div className="mb-2.5 flex items-baseline gap-2.5">
+              <h2 className="text-base font-bold">{section}</h2>
+              <span className="text-sm text-faint">
+                {inSection.length} {inSection.length === 1 ? "table" : "tables"}
+              </span>
+            </div>
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] gap-2.5">
+              {inSection.map((t) => {
+                const h = headline(t);
+                const tabs = t.tabs.length;
                 return (
                   <button
                     key={t.id}
                     type="button"
                     onClick={() => onSelect(t.id)}
-                    aria-label={`Table ${t.number}, ${s.label}`}
+                    aria-label={`Table ${t.number}, ${STATUS[t.status]}`}
                     className={cn(
-                      "flex min-h-[9.5rem] flex-col rounded-xl p-4 text-left ring-2 transition active:opacity-80",
-                      t.status === "free" ? "bg-surface" : "bg-raised",
-                      selectedId === t.id ? "ring-gold" : s.ring,
+                      "flex min-h-[164px] flex-col gap-1.5 rounded-2xl border p-3.5 text-left transition active:opacity-80",
+                      h.level === "act" ? "border-gold bg-[#17150f]" : h.level === "attention" ? "border-[#5c4726] bg-surface" : "border-line bg-surface",
+                      selectedId === t.id && "ring-2 ring-gold",
                     )}
                   >
                     <div className="flex items-start justify-between gap-2">
-                      <span className="tnum text-3xl font-semibold leading-none tracking-tight">{t.number}</span>
-                      <span className="flex items-center gap-1.5 text-xs text-muted">
-                        <span className={cn("h-2 w-2 rounded-full", s.dot)} />
-                        {s.label}
-                      </span>
+                      <span className="tnum font-display text-[30px] leading-none">{t.number}</span>
+                      <Pill tone={h.tone}>{h.label}</Pill>
                     </div>
                     {t.status === "free" ? (
-                      <span className="mt-auto text-sm text-subtle">{t.assignedName ?? "Unassigned"}</span>
+                      <span className="text-sm text-faint">No tabs open</span>
                     ) : (
                       <>
-                        <span className="tnum mt-3 text-lg font-semibold">{formatNaira(Math.max(0, t.balanceKobo))}</span>
-                        <span className="text-xs text-muted">
-                          {t.guestCount ? `${t.guestCount} guest${t.guestCount === 1 ? "" : "s"}` : "No guests yet"}
-                          {t.openedAt && now ? ` · ${since(t.openedAt, now)}` : ""}
+                        <span className="tnum text-[19px] font-semibold">{formatNaira(Math.max(0, t.balanceKobo))}</span>
+                        <span className="text-sm text-muted">
+                          {[
+                            `${tabs} ${tabs === 1 ? "tab" : "tabs"}`,
+                            t.guestCount ? `${t.guestCount} ${t.guestCount === 1 ? "guest" : "guests"}` : "No guests yet",
+                            t.openedAt ? time(t.openedAt) : null,
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")}
                         </span>
-                        <div className="mt-auto flex flex-wrap gap-1.5 pt-2">
-                          {t.awaitingConfirmation > 0 && <Badge tone="warn">Confirm order</Badge>}
-                          {t.helpPending && <Badge tone="bad">Help</Badge>}
-                          {t.newOrder && <Badge tone="gold">New order</Badge>}
-                          {t.readyCount > 0 && <Badge tone="ok">{t.readyCount} ready</Badge>}
-                        </div>
                       </>
+                    )}
+                    <span className="text-sm text-faint">{t.assignedName ? `${t.assignedName}'s table` : "No waiter"}</span>
+                    {(t.status === "free" || h.level === "act") && (
+                      <span
+                        className={cn(
+                          "mt-auto flex h-10 w-full items-center justify-center rounded-xl text-sm font-semibold",
+                          h.level === "act" ? "bg-gold text-black" : "bg-gold-soft text-gold",
+                        )}
+                        aria-hidden
+                      >
+                        {h.level === "act" ? "Review order" : "Open table"}
+                      </span>
                     )}
                   </button>
                 );
               })}
-          </div>
-        </section>
-      ))}
+            </div>
+          </section>
+        );
+      })}
     </div>
   );
-}
-
-function Badge({ tone, children }: { tone: "ok" | "warn" | "bad" | "gold"; children: React.ReactNode }) {
-  const tones = { ok: "bg-ok/15 text-ok", warn: "bg-warn/15 text-warn", bad: "bg-bad/20 text-bad", gold: "bg-gold-soft text-gold" };
-  return <span className={cn("rounded-md px-2 py-0.5 text-xs font-semibold", tones[tone])}>{children}</span>;
 }

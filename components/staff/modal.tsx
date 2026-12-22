@@ -12,9 +12,9 @@ export function Modal({ title, onClose, children, className }: { title: string; 
   }, [onClose]);
   return (
     <div className="fixed inset-0 z-[70] flex animate-fade items-center justify-center p-6" role="dialog" aria-modal="true" aria-label={title}>
-      <button type="button" aria-label="Close" className="absolute inset-0 bg-black/70" onClick={onClose} />
-      <div className={cn("relative max-h-[90dvh] w-full max-w-lg animate-rise overflow-y-auto rounded-xl border border-line bg-surface p-6", className)}>
-        <h2 className="text-xl font-semibold tracking-tight">{title}</h2>
+      <button type="button" aria-label="Close" className="absolute inset-0 bg-[rgba(5,5,5,0.78)]" onClick={onClose} />
+      <div className={cn("relative max-h-[90dvh] w-full max-w-lg animate-rise overflow-y-auto rounded-[20px] border border-line bg-surface p-6", className)}>
+        <h2 className="font-display text-[28px] leading-[1.1]">{title}</h2>
         <div className="mt-4">{children}</div>
       </div>
     </div>

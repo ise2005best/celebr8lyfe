@@ -1,16 +1,17 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ConnectionBanner } from "@/components/ui/connection-banner";
 import { Wordmark } from "@/components/ui/wordmark";
 import { PushBanner, stopPushForThisTablet } from "@/components/staff/push-banner";
 import { SoundBanner } from "@/components/staff/sound-banner";
-import { useChimeOnNew } from "@/components/staff/use-alert-sound";
+import { useChimeOnNew, useNow } from "@/components/staff/use-alert-sound";
 import { staffSignOut } from "@/app/staff-actions";
 import type { FloorTable, StockItem, WaiterView } from "@/lib/data/staff";
 import { IconBox, IconCard, IconGrid } from "@/components/ui/icons";
 import { useLive } from "@/lib/realtime/use-live";
 import { cn } from "@/lib/cn";
+import { formatNaira } from "@/lib/money";
 import type { Menu } from "@/lib/types";
 import { AlertTray } from "./alert-tray";
 import { FloorGrid } from "./floor-grid";
@@ -18,6 +19,46 @@ import { TablePanel } from "./table-panel";
 import { KioskPayDialog, VoidDecisionDialog } from "./dialogs";
 import { Chip, Section, StockScreen } from "./stock-screen";
 import { UnpaidKiosk } from "./unpaid-kiosk";
+import { loadStock } from "../actions";
+
+/**
+ * The Stock page's list and the nav badge's count, fetched by the tablet: on open, when an ingredient changes (the
+ * `stock` topic, migration 20261222000400; before it, ingredients ping `menu`), and after this tablet's own edits.
+ * `undefined` while the first fetch is under way; `null` when the database has no stock tables yet.
+ */
+function useStock() {
+  const [stock, setStock] = useState<StockItem[] | null | undefined>(undefined);
+  const seq = useRef(0);
+  const reloadStock = useCallback(() => {
+    const mine = ++seq.current;
+    loadStock()
+      .then((res) => {
+        if (res.ok && mine === seq.current) setStock(res.data);
+      })
+      .catch(() => {}); // offline: the next ping, reconnect or poll fetches again
+  }, []);
+  useEffect(reloadStock, [reloadStock]);
+  useLive(["stock", "menu"], { onChange: reloadStock, livePollMs: 120_000 });
+  return { stock, reloadStock };
+}
+
+// The 30-second reminder chimes, on or off per tablet (kept across reloads and sign-ins).
+const REMINDERS_KEY = "c8_waiter_reminders";
+const reminderListeners = new Set<() => void>();
+function useReminders() {
+  return useSyncExternalStore(
+    (onChange) => {
+      reminderListeners.add(onChange);
+      return () => reminderListeners.delete(onChange);
+    },
+    () => localStorage.getItem(REMINDERS_KEY) !== "off",
+    () => true,
+  );
+}
+function setReminders(on: boolean) {
+  localStorage.setItem(REMINDERS_KEY, on ? "on" : "off");
+  reminderListeners.forEach((l) => l());
+}
 
 export type Me = { id: string; name: string; role: "waiter" | "manager" | "bar" | "kitchen" };
 export type PanelIntent = { tableId: string; mode?: "pay" | "order"; tabId?: string };
@@ -28,9 +69,9 @@ type View = "tables" | "stock" | "kiosk";
  * Unpaid Kiosk. The alert tray stays beside every page (right in landscape, on top in portrait) until each alert is
  * handled; orders are reached from alerts and the table panel, so neither has its own page.
  */
-export function WaiterApp({ me, view, menu, stock }: { me: Me; view: WaiterView; menu: Menu; stock: StockItem[] | null }) {
-  // "menu" carries stock changes too (ingredients ping it).
+export function WaiterApp({ me, view, menu }: { me: Me; view: WaiterView; menu: Menu }) {
   const { online } = useLive(["floor", "menu"], { pollMs: 20_000 });
+  const { stock, reloadStock } = useStock();
   const [page, setPage] = useState<View>("tables");
   const [mineOnly, setMineOnly] = useState(me.role !== "manager");
   const [openOnly, setOpenOnly] = useState(false);
@@ -51,8 +92,10 @@ export function WaiterApp({ me, view, menu, stock }: { me: Me; view: WaiterView;
       !(a.type === "void_request" && a.targetStaffId === null) &&
       (!showMine || a.targetStaffId === me.id || (a.targetStaffId === null && (!a.tableId || myTableIds.has(a.tableId)))),
   );
-  // Alerts that need the waiter chime again every 30 s until handled. "Being prepared" is news only: one chime.
-  useChimeOnNew([...alerts.filter((a) => a.type !== "preparing").map((a) => a.id), ...view.voids.map((v) => v.id)], "alert", 30_000);
+  // Alerts that need the waiter chime again every 30 s until handled, unless this tablet turned reminders off (user,
+  // 22 Dec): new alerts still chime once. "Being prepared" is news only: one chime.
+  const reminders = useReminders();
+  useChimeOnNew([...alerts.filter((a) => a.type !== "preparing").map((a) => a.id), ...view.voids.map((v) => v.id)], "alert", reminders ? 30_000 : undefined);
   useChimeOnNew(alerts.filter((a) => a.type === "preparing").map((a) => a.id), "ticket");
 
   const navItems = [
@@ -70,10 +113,10 @@ export function WaiterApp({ me, view, menu, stock }: { me: Me; view: WaiterView;
       <ConnectionBanner online={online} />
       <SoundBanner what="alerts" />
       <PushBanner />
-      <header className="flex items-center gap-4 border-b border-line px-5 py-3">
-        <div className="flex flex-col items-start">
+      <header className="flex items-center gap-5 border-b border-[#1f1d19] px-6 py-3.5">
+        <div className="flex items-center gap-3.5">
           <Wordmark
-            className="text-[22px]"
+            className="text-[20px]"
             onClick={() => {
               // Back to the floor: close whatever is open.
               setPage("tables");
@@ -83,32 +126,35 @@ export function WaiterApp({ me, view, menu, stock }: { me: Me; view: WaiterView;
               window.scrollTo({ top: 0, behavior: "smooth" });
             }}
           />
-          <span className="mt-1 text-sm text-muted" aria-label="Serving">
-            {me.name}
-            {me.role === "manager" && " · Manager"}
+          <span className="whitespace-nowrap text-sm leading-tight text-muted">
+            Who&apos;s serving:{" "}
+            <span aria-label="Serving">
+              {me.name}
+              {me.role === "manager" && " · Manager"}
+            </span>
           </span>
         </div>
         {/* Landscape: the pages are tabs in the header, so the floor and the alerts keep the full width side by side. */}
-        <nav aria-label="Waiter pages" className="ml-4 flex gap-2 portrait:hidden">
+        <nav aria-label="Waiter pages" className="ml-6 flex gap-2 portrait:hidden">
           {navItems.map((n) => (
             <NavItem key={n.id} {...n} variant="tab" />
           ))}
         </nav>
-        <button type="button" onClick={() => stopPushForThisTablet().then(() => staffSignOut("waiter")).then(() => location.reload())} className="ml-auto min-h-11 rounded-xl bg-raised px-5 text-sm font-medium active:opacity-75">
+        <button type="button" onClick={() => stopPushForThisTablet().then(() => staffSignOut("waiter")).then(() => location.reload())} className="ml-auto min-h-11 rounded-xl bg-overlay px-[18px] text-sm font-semibold text-[#e8e4da] active:opacity-75">
           Sign out
         </button>
       </header>
 
       <div className="flex min-h-0 flex-1">
         {/* Portrait: a narrow rail down the left side. */}
-        <nav aria-label="Waiter pages" className="flex w-[5.75rem] shrink-0 flex-col gap-2 border-r border-line p-3 landscape:hidden">
+        <nav aria-label="Waiter pages" className="flex w-[5.75rem] shrink-0 flex-col gap-2 border-r border-[#1f1d19] p-3 landscape:hidden">
           {navItems.map((n) => (
             <NavItem key={n.id} {...n} variant="rail" />
           ))}
         </nav>
 
         <div className="flex min-h-0 flex-1 portrait:flex-col">
-          <aside className="shrink-0 overflow-y-auto border-line bg-surface landscape:order-2 landscape:w-[23rem] landscape:border-l portrait:max-h-[34dvh] portrait:border-b">
+          <aside className="shrink-0 overflow-y-auto border-[#1f1d19] bg-[#0d0d0c] landscape:order-2 landscape:w-[340px] landscape:border-l portrait:max-h-[34dvh] portrait:border-b">
             <AlertTray
               me={me}
               alerts={alerts}
@@ -116,12 +162,15 @@ export function WaiterApp({ me, view, menu, stock }: { me: Me; view: WaiterView;
               onOpenTable={(tableId, mode, tabId) => setPanel({ tableId, mode, tabId })}
               onKioskPay={setKioskPay}
               onDecideVoid={(id, approve) => setVoidDecision({ id, approve })}
+              reminders={reminders}
+              onToggleReminders={() => setReminders(!reminders)}
             />
           </aside>
           <main className="min-h-0 flex-1 overflow-y-auto">
             {page === "tables" && (
-              <Section title="Tables">
-                <div className="flex flex-wrap gap-2.5" role="group" aria-label="Which tables">
+              <Section title="Tables" sub={<Today />}>
+                <FloorStats tables={view.tables} needs={alerts.length + view.voids.length} />
+                <div className="flex flex-wrap gap-2" role="group" aria-label="Which tables">
                   {hasMine && (
                     <Chip on={showMine} onClick={() => setMineOnly(true)}>
                       My tables
@@ -134,7 +183,7 @@ export function WaiterApp({ me, view, menu, stock }: { me: Me; view: WaiterView;
                     Open only
                   </Chip>
                 </div>
-                <div className="mt-5">
+                <div className="mt-4">
                   {tables.length === 0 ? (
                     <p className="text-muted">No open tables{showMine ? " of yours" : ""} right now.</p>
                   ) : (
@@ -143,7 +192,7 @@ export function WaiterApp({ me, view, menu, stock }: { me: Me; view: WaiterView;
                 </div>
               </Section>
             )}
-            {page === "stock" && <StockScreen items={stock} />}
+            {page === "stock" && <StockScreen items={stock} onChanged={reloadStock} />}
             {page === "kiosk" && <UnpaidKiosk orders={view.unpaidKiosk} onPay={setKioskPay} />}
           </main>
         </div>
@@ -165,16 +214,53 @@ function NavItem({ icon, label, on, count, onClick, variant }: { icon: React.Rea
       aria-current={on ? "page" : undefined}
       aria-label={count ? `${label}, ${count}` : label}
       className={cn(
-        "relative flex items-center rounded-xl font-medium active:opacity-75",
-        variant === "tab" ? "min-h-11 gap-2 px-4 text-sm" : "min-h-[4.5rem] flex-col justify-center gap-1 px-1 text-center text-xs leading-tight",
-        on ? "bg-gold text-black" : variant === "tab" ? "bg-raised text-fg" : "text-fg hover:bg-raised",
+        "relative flex items-center rounded-xl font-semibold active:opacity-75",
+        variant === "tab" ? "h-12 gap-2 px-5 text-sm" : "min-h-[4.5rem] flex-col justify-center gap-1 px-1 text-center text-xs leading-tight",
+        on ? "bg-gold-soft text-gold" : variant === "tab" ? "bg-surface text-[#bdb7aa]" : "text-[#bdb7aa] hover:bg-surface",
       )}
     >
-      <span className={variant === "tab" ? "[&>svg]:size-5" : undefined}>{icon}</span>
+      {variant === "rail" && <span>{icon}</span>}
       <span>{label}</span>
       {count ? (
-        <span className={cn("tnum flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-xs font-semibold", variant === "rail" && "absolute right-1.5 top-1.5", on ? "bg-black/80 text-gold" : "bg-warn text-black")}>{count}</span>
+        <span className={cn("tnum flex h-[22px] min-w-[22px] items-center justify-center rounded-full bg-gold px-1.5 text-sm font-bold text-black", variant === "rail" && "absolute right-1.5 top-1.5 h-5 min-w-5 text-xs")}>{count}</span>
       ) : null}
     </button>
+  );
+}
+
+/** "Sat 31 Dec · 22:06", Lagos time, under the page title. */
+function Today() {
+  const now = useNow(30_000);
+  if (!now) return null;
+  const d = new Date(now);
+  const day = new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Lagos", weekday: "short", day: "numeric", month: "short" }).format(d);
+  const time = new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Lagos", hour: "2-digit", minute: "2-digit" }).format(d);
+  return (
+    <>
+      {day} · {time}
+    </>
+  );
+}
+
+/** The slim line of floor numbers above the tables (v2): tables open, money on the floor, alerts waiting. */
+function FloorStats({ tables, needs }: { tables: FloorTable[]; needs: number }) {
+  const open = tables.filter((t) => t.status !== "free");
+  const onFloor = open.reduce((s, t) => s + Math.max(0, t.balanceKobo), 0);
+  const b = "tnum font-bold text-fg";
+  return (
+    <div className="mb-3.5 flex flex-wrap gap-x-[18px] gap-y-1.5 rounded-2xl border border-line bg-surface px-4 py-2.5 text-sm text-muted" aria-label="Floor summary">
+      <span>
+        <b className={b}>
+          {open.length} of {tables.length}
+        </b>{" "}
+        tables open
+      </span>
+      <span>
+        <b className={b}>{formatNaira(onFloor)}</b> on the floor
+      </span>
+      <span>
+        <b className={b}>{needs}</b> need you
+      </span>
+    </div>
   );
 }

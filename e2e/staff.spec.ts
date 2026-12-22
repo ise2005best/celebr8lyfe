@@ -1,7 +1,7 @@
 import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import { formatNaira, tableCharges } from "../lib/money";
-import { finishTestKioskOrders, hasAlertType, markTestGuestsSample, openSharedTab, resetTable, tabBalance } from "./db";
-import { fillKioskName } from "./kiosk-helpers";
+import { finishTestKioskOrders, hasAlertType, markNamedTestGuestsSample, markTestGuestsSample, openSharedTab, resetTable, tabBalance } from "./db";
+import { kioskCheckout } from "./kiosk-helpers";
 
 // Waiter tablet (W-01…W-08) and bar and kitchen screens (B-01…B-03), driven together with a guest's phone at
 // table 12 (Chioma's table). Tablets are iPad Pro 11" landscape (1194 × 834).
@@ -9,6 +9,8 @@ import { fillKioskName } from "./kiosk-helpers";
 const TABLE = 12;
 const TOKEN = "sample-table-12";
 const GUEST = { digits: "08000000903", e164: "+2348000000903", name: "Tester Three" };
+/** The kiosk asks for a name only (22 Dec): this guest is found by name for the cleanup. */
+const KIOSK_NAME = "Kiosk Tester Staff";
 const IPAD = { viewport: { width: 1194, height: 834 }, hasTouch: true };
 
 test.describe.configure({ mode: "serial" });
@@ -47,7 +49,8 @@ test.afterAll(async () => {
   contexts = [];
   await resetTable(TABLE);
   await markTestGuestsSample([GUEST.e164]);
-  await finishTestKioskOrders([GUEST.e164]);
+  await finishTestKioskOrders([GUEST.e164], [KIOSK_NAME]);
+  await markNamedTestGuestsSample([KIOSK_NAME]);
 });
 
 test("Staff sign in with a PIN; a wrong PIN is refused", async () => {
@@ -80,7 +83,9 @@ test("Each staff screen keeps its own sign-in: the bar signing in on the waiter'
 test("W-01 the floor shows tables by status; Chioma's table 12 is free", async () => {
   const tile = waiter.getByRole("button", { name: `Table ${TABLE}, Free` });
   await expect(tile).toBeVisible();
-  await expect(waiter.getByText("Bill requested").first()).toBeVisible(); // legend
+  await expect(tile).toContainText("Free");
+  await expect(tile).toContainText("No tabs open");
+  await expect(waiter.getByLabel("Floor summary")).toContainText("tables open");
 });
 
 test("W-02 a guest's first order alerts the waiter, who confirms it; the guest sees it sent", async () => {
@@ -89,16 +94,15 @@ test("W-02 a guest's first order alerts the waiter, who confirms it; the guest s
   await guest.getByRole("button", { name: "Add Negroni", exact: true }).first().click();
   await guest.getByRole("button", { name: "Add Beef Suya", exact: true }).first().click();
   await guest.getByRole("button", { name: /View order/ }).click();
-  await guest.getByRole("button", { name: "Send order" }).click();
   await guest.locator('input[type="tel"]').fill(GUEST.digits);
   await guest.getByPlaceholder("First name or nickname").fill(GUEST.name);
   await guest.getByRole("button", { name: /Shared tab/ }).click();
   await guest.getByRole("button", { name: /Join and send order/ }).click();
   await expect(guest.getByRole("heading", { name: "Waiting for confirmation" })).toBeVisible();
 
-  const card = alertCard(waiter, new RegExp(`Confirm first order · Table ${TABLE}`));
+  const card = alertCard(waiter, new RegExp(`First order waiting[\\s\\S]*Table ${TABLE} ·`));
   await expect(card).toBeVisible({ timeout: 20_000 });
-  await expect(waiter.getByRole("button", { name: `Table ${TABLE}, Open` })).toContainText("Confirm order");
+  await expect(waiter.getByRole("button", { name: `Table ${TABLE}, Open` })).toContainText("Confirm first order");
   await card.getByRole("button", { name: "Review order" }).click();
   const panel = waiter.getByRole("dialog", { name: `Table ${TABLE}` });
   await expect(panel.getByText(/First order #\d+ is waiting for you/)).toBeVisible();
@@ -128,7 +132,7 @@ test("B-03 Start shows Preparing to the guest and tells the waiter; Ready alerts
   await expect(t.getByText("New", { exact: true })).toHaveCount(0);
   await expect(guest.locator("li", { hasText: "Negroni" }).getByText("Being prepared")).toBeVisible({ timeout: 20_000 });
 
-  const preparing = alertCard(waiter, new RegExp(`Being prepared · Table ${TABLE}`));
+  const preparing = alertCard(waiter, new RegExp(`Being prepared[\\s\\S]*Table ${TABLE} ·`));
   const prepAlerts = await hasAlertType("preparing"); // migration 20261210000700
   if (prepAlerts) {
     await expect(preparing).toBeVisible({ timeout: 20_000 });
@@ -139,7 +143,7 @@ test("B-03 Start shows Preparing to the guest and tells the waiter; Ready alerts
   await expect(t).toHaveCount(0, { timeout: 20_000 }); // the ticket leaves the bar
   if (prepAlerts) await expect(preparing).toHaveCount(0, { timeout: 20_000 }); // Ready to serve takes over
 
-  const ready = alertCard(waiter, new RegExp(`Ready to serve · Table ${TABLE}`));
+  const ready = alertCard(waiter, new RegExp(`Ready to serve[\\s\\S]*Table ${TABLE} ·`));
   await expect(ready).toBeVisible({ timeout: 20_000 });
   await expect(ready).toContainText("drinks ready");
   await ready.getByRole("button", { name: "Served" }).click();
@@ -152,12 +156,12 @@ test("B-03 Start shows Preparing to the guest and tells the waiter; Ready alerts
   await waiter.getByRole("button", { name: new RegExp(`^Table ${TABLE},`) }).click();
   const panel = waiter.getByRole("dialog", { name: `Table ${TABLE}` });
   const suya = panel.locator("li", { hasText: "Beef Suya" });
-  await expect(alertCard(waiter, new RegExp(`Ready to serve · Table ${TABLE}`)).filter({ hasText: "food ready" })).toBeVisible({ timeout: 20_000 });
+  await expect(alertCard(waiter, new RegExp(`Ready to serve[\\s\\S]*Table ${TABLE} ·`)).filter({ hasText: "food ready" })).toBeVisible({ timeout: 20_000 });
   await suya.getByRole("button", { name: "Served", exact: true }).click();
   await expect(suya.getByRole("button", { name: "Served" })).toHaveCount(0, { timeout: 20_000 }); // the button and the status share a word
   await expect(suya.getByText("Served", { exact: true })).toBeVisible();
   // Served in the table panel clears the alert too, the same as Served on the alert.
-  await expect(alertCard(waiter, new RegExp(`Ready to serve · Table ${TABLE}`)).filter({ hasText: "food ready" })).toHaveCount(0, { timeout: 20_000 });
+  await expect(alertCard(waiter, new RegExp(`Ready to serve[\\s\\S]*Table ${TABLE} ·`)).filter({ hasText: "food ready" })).toHaveCount(0, { timeout: 20_000 });
 });
 
 test("W-02a a guest's later order goes straight to the bar and alerts the waiter until they tap Got it", async () => {
@@ -168,7 +172,7 @@ test("W-02a a guest's later order goes straight to the bar and alerts the waiter
   await guest.getByRole("button", { name: "Send order" }).click();
   await expect(ticket(bar, "Chapman")).toBeVisible({ timeout: 20_000 }); // no waiter confirmation after the first order
 
-  const card = alertCard(waiter, new RegExp(`New order · Table ${TABLE}`));
+  const card = alertCard(waiter, new RegExp(`New order[\\s\\S]*Table ${TABLE} ·`));
   await expect(card).toBeVisible({ timeout: 20_000 });
   await expect(card).toContainText(`${GUEST.name} added 1 × Chapman`);
   await expect(waiter.getByRole("button", { name: new RegExp(`^Table ${TABLE},`) })).toContainText("New order");
@@ -253,13 +257,27 @@ test("W-06 the waiter takes payment on the POS with its reference; the table fre
   const pay = waiter.getByRole("dialog", { name: `Take payment · Table ${TABLE}` });
   await expect(pay.getByText(formatNaira(balance)).first()).toBeVisible();
   await expect(pay.getByRole("button", { name: /^Paid/ })).toBeDisabled(); // needs the POS reference
+  // Paid in two parts, each on its own POS slip.
+  const firstKobo = Math.floor(balance / 200) * 100;
+  await pay.getByRole("button", { name: "Other amount" }).click();
+  for (const d of String(firstKobo / 100)) await pay.getByRole("button", { name: d, exact: true }).click();
   await pay.getByPlaceholder("e.g. 004512").fill("E2E-WAITER-1");
-  await pay.getByRole("button", { name: `Paid · ${formatNaira(balance)}` }).click();
+  await pay.getByRole("button", { name: `Paid · ${formatNaira(firstKobo)}` }).click();
+  await expect(pay).toHaveCount(0, { timeout: 20_000 });
+
+  // The second part can't reuse the first slip's reference (spaces and case don't matter).
+  await panel.getByRole("button", { name: "Take payment" }).click();
+  await pay.getByPlaceholder("e.g. 004512").fill("e2e-waiter- 1");
+  await expect(pay.getByText(/already on this bill/)).toBeVisible();
+  await expect(pay.getByRole("button", { name: /^Paid/ })).toBeDisabled();
+  await pay.getByPlaceholder("e.g. 004512").fill("E2E-WAITER-2");
+  await pay.getByRole("button", { name: `Paid · ${formatNaira(balance - firstKobo)}` }).click();
   await expect(pay).toHaveCount(0, { timeout: 20_000 });
 
   await expect(waiter.getByRole("button", { name: `Table ${TABLE}, Free` })).toBeVisible({ timeout: 20_000 });
   await expect(guest.getByRole("heading", { name: /^Thank you/ })).toBeVisible({ timeout: 20_000 });
-  await expect(guest.getByText("E2E-WAITER-1")).toBeVisible();
+  await expect(guest.getByText("Bill 2 · Paid by card")).toBeVisible();
+  await expect(guest.getByText(/E2E-WAITER/)).toHaveCount(0); // POS references are for staff only
 });
 
 test("W-07 a pay-at-the-bar kiosk order shows Unpaid at the bar until it is paid on the POS", async ({ browser }) => {
@@ -267,12 +285,9 @@ test("W-07 a pay-at-the-bar kiosk order shows Unpaid at the bar until it is paid
   await kiosk.goto("/kiosk");
   await kiosk.getByRole("button", { name: /Order Now/ }).click();
   await kiosk.getByRole("button", { name: "Add Jungle Bird" }).click();
-  await kiosk.getByRole("button", { name: /Review order/ }).click();
-  await kiosk.getByRole("button", { name: "Continue", exact: true }).click();
-  for (const d of GUEST.digits) await kiosk.getByRole("button", { name: d, exact: true }).click();
-  await fillKioskName(kiosk, GUEST.name);
-  await kiosk.getByRole("button", { name: "At the bar", exact: true }).click();
+  await kioskCheckout(kiosk, KIOSK_NAME);
   await kiosk.getByRole("button", { name: "Pay at the bar", exact: true }).click();
+  await kiosk.getByRole("dialog", { name: "Pay at the bar?" }).getByRole("button", { name: "Send to the bar" }).click();
   const number = (await kiosk.getByText(/^#\d+$/).first().textContent())!.trim();
 
   const t = bar.locator("article", { hasText: number }).filter({ hasText: "Kiosk · at the bar" });
@@ -301,6 +316,47 @@ test("W-07 a pay-at-the-bar kiosk order shows Unpaid at the bar until it is paid
   await expect(pickup).toBeVisible({ timeout: 20_000 });
   await pickup.getByRole("button", { name: "Collected" }).click();
   await expect(pickup).toHaveCount(0, { timeout: 20_000 });
+});
+
+test("Any waiter can serve a kiosk order: every waiter sees it, and whoever acts clears it on every screen", async ({ browser }) => {
+  // A second waiter (Tobi, tables 1–6) beside Chioma: kiosk orders belong to no table, so both get them.
+  const tobi = await open(browser, IPAD);
+  await signIn(tobi, "/waiter", "Tobi", "1111");
+  await expect(tobi.getByRole("heading", { name: "Alerts" })).toBeVisible();
+
+  const kiosk = await open(browser, { viewport: { width: 1080, height: 1920 }, hasTouch: true });
+  await kiosk.goto("/kiosk");
+  await kiosk.getByRole("button", { name: /Order Now/ }).click();
+  await kiosk.getByRole("button", { name: "Add Beef Suya" }).click();
+  await kioskCheckout(kiosk, KIOSK_NAME);
+  await kiosk.getByRole("button", { name: "Pay at the bar", exact: true }).click();
+  await kiosk.getByRole("dialog", { name: "Pay at the bar?" }).getByRole("button", { name: "Send to the bar" }).click();
+  const number = (await kiosk.getByText(/^#\d+$/).first().textContent())!.trim();
+  const kioskCard = (page: Page, title: RegExp) => alertCard(page, title).filter({ hasText: `Kiosk ${number}` });
+
+  // Pay at the bar: both waiters are told; Tobi takes the payment, and it clears for Chioma and the bar too.
+  await expect(kioskCard(waiter, /Pay at the bar/)).toBeVisible({ timeout: 20_000 });
+  await expect(kioskCard(tobi, /Pay at the bar/)).toBeVisible({ timeout: 20_000 });
+  const barTicket = bar.locator("article", { hasText: number }).filter({ hasText: "Kiosk · at the bar" });
+  await kioskCard(tobi, /Pay at the bar/).getByRole("button", { name: "Mark paid" }).click();
+  const pay = tobi.getByRole("dialog", { name: `Kiosk ${number} · pay at the bar` });
+  await pay.getByPlaceholder("e.g. 004512").fill("E2E-TOBI-1");
+  await pay.getByRole("button", { name: /^Paid · / }).click();
+  await expect(kioskCard(waiter, /Pay at the bar/)).toHaveCount(0, { timeout: 20_000 });
+  await expect(kioskCard(tobi, /Pay at the bar/)).toHaveCount(0, { timeout: 20_000 });
+  await expect(barTicket).toHaveCount(0); // food only: nothing of it is the bar's
+
+  // The kitchen marks it ready: both waiters get "Ready to serve". Tobi serves it; Chioma's alert and the kitchen's
+  // ticket go without a reload.
+  const kitchenTicket = kitchen.locator("article", { hasText: number }).filter({ hasText: "Beef Suya" });
+  await expect(kitchenTicket).toBeVisible({ timeout: 20_000 });
+  await kitchenTicket.getByRole("button", { name: "Ready" }).click();
+  await expect(kitchenTicket).toHaveCount(0, { timeout: 20_000 });
+  await expect(kioskCard(waiter, /Ready to serve/)).toBeVisible({ timeout: 20_000 });
+  await expect(kioskCard(tobi, /Ready to serve/)).toBeVisible({ timeout: 20_000 });
+  await kioskCard(tobi, /Ready to serve/).getByRole("button", { name: "Served" }).click();
+  await expect(kioskCard(tobi, /Ready to serve/)).toHaveCount(0, { timeout: 20_000 });
+  await expect(kioskCard(waiter, /Ready to serve/)).toHaveCount(0, { timeout: 20_000 });
 });
 
 test("Layout: the waiter floor and alert tray fit both iPad sizes and orientations", async () => {

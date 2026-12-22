@@ -3,15 +3,16 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/staff/modal";
+import { Pill, type PillTone } from "@/components/ui/pill";
 import { useRun } from "@/components/staff/use-run";
 import type { StockItem, StockState } from "@/lib/data/staff";
 import { cn } from "@/lib/cn";
 import { addStock, setLowStock } from "../actions";
 
-const STATE: Record<StockState, { label: string; className: string }> = {
-  out: { label: "Sold out", className: "bg-bad/15 text-bad" },
-  low: { label: "Low", className: "bg-warn/15 text-warn" },
-  ok: { label: "In stock", className: "bg-ok/15 text-ok" },
+const STATE: Record<StockState, { label: string; tone: PillTone }> = {
+  out: { label: "Sold out", tone: "bad" },
+  low: { label: "Low", tone: "warn" },
+  ok: { label: "In stock", tone: "ok" },
 };
 const UNIT: Record<StockItem["unit"], string> = { ml: "ml", g: "g", piece: "pcs" };
 const fmt = (n: number) => n.toLocaleString("en-NG", { maximumFractionDigits: 2 });
@@ -22,10 +23,18 @@ type Filter = "all" | "low";
 type Editing = { item: StockItem; kind: "stock" | "level" } | null;
 
 /** W-09 / W-10: every ingredient's count, low and sold out first; add a delivery or a recount, and set the low level. */
-export function StockScreen({ items }: { items: StockItem[] | null }) {
+export function StockScreen({ items, onChanged }: { items: StockItem[] | null | undefined; onChanged: () => void }) {
   const [filter, setFilter] = useState<Filter>("all");
   const [query, setQuery] = useState("");
   const [editing, setEditing] = useState<Editing>(null);
+
+  if (items === undefined) {
+    return (
+      <Section title="Stock">
+        <p className="text-muted">Loading stock…</p>
+      </Section>
+    );
+  }
 
   if (items === null) {
     return (
@@ -54,7 +63,7 @@ export function StockScreen({ items }: { items: StockItem[] | null }) {
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Find an ingredient"
           aria-label="Find an ingredient"
-          className="ml-auto h-11 w-56 rounded-xl border border-transparent bg-raised px-4 text-sm outline-none placeholder:text-subtle focus:border-gold/60"
+          className="ml-auto h-11 w-56 rounded-xl border border-line bg-raised px-3.5 text-[15px] font-medium outline-none placeholder:text-faint focus:border-gold/60"
         />
       </div>
 
@@ -63,16 +72,16 @@ export function StockScreen({ items }: { items: StockItem[] | null }) {
       ) : (
         <ul className="mt-5 grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(17rem,1fr))]">
           {shown.map((i) => (
-            <li key={i.id} className={cn("flex flex-col rounded-xl border bg-surface p-4", i.state === "ok" ? "border-line" : i.state === "low" ? "border-warn/50" : "border-bad/50")}>
+            <li key={i.id} className={cn("flex flex-col rounded-2xl border bg-surface p-4", i.state === "ok" ? "border-line" : "border-[#5c4726]")}>
               <div className="flex items-start gap-3">
                 <h3 className="min-w-0 flex-1 text-lg font-semibold leading-tight">{i.name}</h3>
-                <span className={cn("shrink-0 rounded-md px-2 py-0.5 text-xs font-semibold", STATE[i.state].className)}>{STATE[i.state].label}</span>
+                <Pill tone={STATE[i.state].tone}>{STATE[i.state].label}</Pill>
               </div>
               <p className="tnum mt-2 text-3xl font-semibold tracking-tight">
                 {fmt(i.stock)} <span className="text-base font-medium text-muted">{UNIT[i.unit]}</span>
               </p>
               <p className="tnum mt-1 text-sm text-muted">{i.lowAt === null ? "No low-stock level" : `Low at ${fmt(i.lowAt)} ${UNIT[i.unit]}`}</p>
-              <p className="mt-0.5 min-h-5 text-xs text-subtle">{i.last && `${REASON[i.last.reason] ?? i.last.reason}${i.last.by ? ` by ${i.last.by}` : ""} · ${when.format(new Date(i.last.at))}`}</p>
+              <p className="mt-0.5 min-h-5 text-sm text-faint">{i.last && `${REASON[i.last.reason] ?? i.last.reason}${i.last.by ? ` by ${i.last.by}` : ""} · ${when.format(new Date(i.last.at))}`}</p>
               <div className="mt-3 flex gap-2">
                 <Button size="sm" block onClick={() => setEditing({ item: i, kind: "stock" })}>
                   Add stock
@@ -86,25 +95,27 @@ export function StockScreen({ items }: { items: StockItem[] | null }) {
         </ul>
       )}
 
-      {editing?.kind === "stock" && <AddStockDialog item={editing.item} onClose={() => setEditing(null)} />}
-      {editing?.kind === "level" && <LowLevelDialog item={editing.item} onClose={() => setEditing(null)} />}
+      {editing?.kind === "stock" && <AddStockDialog item={editing.item} onClose={() => setEditing(null)} onSaved={onChanged} />}
+      {editing?.kind === "level" && <LowLevelDialog item={editing.item} onClose={() => setEditing(null)} onSaved={onChanged} />}
     </Section>
   );
 }
 
 /** A page of the waiter tablet: the serif title, then its content. */
-export function Section({ title, children }: { title: string; children: React.ReactNode }) {
+/** A waiter page (v2): serif title, an optional line under it, then the content. */
+export function Section({ title, sub, children }: { title: string; sub?: React.ReactNode; children: React.ReactNode }) {
   return (
-    <section className="p-5 landscape:p-7">
-      <h1 className="font-display text-[2.75rem] leading-none tracking-tight">{title}</h1>
-      <div className="mt-4">{children}</div>
+    <section className="px-6 pb-8 pt-[22px]">
+      <h1 className="font-display text-[32px] leading-[1.05]">{title}</h1>
+      {sub && <div className="mt-1 text-sm text-muted">{sub}</div>}
+      <div className="mt-[18px]">{children}</div>
     </section>
   );
 }
 
 export function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
-    <button type="button" onClick={onClick} aria-pressed={on} className={cn("min-h-11 rounded-xl px-4 text-sm font-medium active:opacity-75", on ? "bg-gold text-black" : "bg-raised text-fg")}>
+    <button type="button" onClick={onClick} aria-pressed={on} className={cn("min-h-11 rounded-xl px-3.5 text-sm active:opacity-75", on ? "bg-gold-soft font-semibold text-gold" : "bg-[#1f1d19] font-medium text-[#e8e4da]")}>
       {children}
     </button>
   );
@@ -128,7 +139,7 @@ function NumberField({ label, value, onChange, unit }: { label: string; value: s
   );
 }
 
-function AddStockDialog({ item, onClose }: { item: StockItem; onClose: () => void }) {
+function AddStockDialog({ item, onClose, onSaved }: { item: StockItem; onClose: () => void; onSaved: () => void }) {
   const { run, pending, error } = useRun();
   const [reason, setReason] = useState<"delivery" | "recount">("delivery");
   const [value, setValue] = useState("");
@@ -163,7 +174,10 @@ function AddStockDialog({ item, onClose }: { item: StockItem; onClose: () => voi
         <Button variant="secondary" size="lg" onClick={onClose}>
           Cancel
         </Button>
-        <Button size="lg" block disabled={!valid || pending} onClick={() => run(() => addStock({ ingredientId: item.id, amount: n, reason }), onClose)}>
+        <Button size="lg" block disabled={!valid || pending} onClick={() => run(() => addStock({ ingredientId: item.id, amount: n, reason }), () => {
+              onSaved();
+              onClose();
+            })}>
           {pending ? "Saving…" : reason === "delivery" ? "Add stock" : "Save count"}
         </Button>
       </div>
@@ -171,7 +185,7 @@ function AddStockDialog({ item, onClose }: { item: StockItem; onClose: () => voi
   );
 }
 
-function LowLevelDialog({ item, onClose }: { item: StockItem; onClose: () => void }) {
+function LowLevelDialog({ item, onClose, onSaved }: { item: StockItem; onClose: () => void; onSaved: () => void }) {
   const { run, pending, error } = useRun();
   const [value, setValue] = useState(item.lowAt === null ? "" : String(item.lowAt));
   const n = Number(value);
@@ -190,11 +204,17 @@ function LowLevelDialog({ item, onClose }: { item: StockItem; onClose: () => voi
           Cancel
         </Button>
         {item.lowAt !== null && (
-          <Button variant="secondary" size="lg" disabled={pending} onClick={() => run(() => setLowStock({ ingredientId: item.id, level: null }), onClose)}>
+          <Button variant="secondary" size="lg" disabled={pending} onClick={() => run(() => setLowStock({ ingredientId: item.id, level: null }), () => {
+              onSaved();
+              onClose();
+            })}>
             No level
           </Button>
         )}
-        <Button size="lg" block disabled={!valid || pending} onClick={() => run(() => setLowStock({ ingredientId: item.id, level: n }), onClose)}>
+        <Button size="lg" block disabled={!valid || pending} onClick={() => run(() => setLowStock({ ingredientId: item.id, level: n }), () => {
+              onSaved();
+              onClose();
+            })}>
           {pending ? "Saving…" : "Save level"}
         </Button>
       </div>

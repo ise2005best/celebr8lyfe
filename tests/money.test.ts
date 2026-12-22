@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatNaira, kioskServiceCharge, paystackFee, percentOf, remainingShares, splitEqually, tableCharges } from "@/lib/money";
+import { describeSplit, formatNaira, kioskServiceCharge, paystackFee, percentOf, remainingShares, splitEqually, tableCharges } from "@/lib/money";
 
 describe("formatNaira", () => {
   it("formats kobo as naira with grouping", () => {
@@ -95,5 +95,19 @@ describe("tableCharges", () => {
   });
   it("uses the rates stored on the tab", () => {
     expect(tableCharges(1_000_000, 0, 500).totalKobo).toBe(1_050_000);
+  });
+});
+
+describe("describeSplit", () => {
+  it("says what to collect from each payer when the shares are equal", () => {
+    expect(describeSplit(splitEqually(3_450_000, 3))).toBe("₦11,500 from each of 3 payers");
+  });
+  it("names Bill 1 apart when it carries the leftover kobo", () => {
+    expect(describeSplit(splitEqually(1_000_000, 3))).toBe("₦3,333.34 from Bill 1, ₦3,333.33 from each of the other 2");
+    expect(describeSplit(splitEqually(1_000_001, 2))).toBe("₦5,000.01 from Bill 1, ₦5,000 from the other");
+  });
+  it("counts from the first unpaid bill once some have paid", () => {
+    expect(describeSplit(remainingShares(2_300_000, 3, 1)!, 2)).toBe("₦11,500 from each of 2 still to pay");
+    expect(describeSplit(remainingShares(1_150_000, 3, 2)!, 3)).toBe("₦11,500 from the last payer");
   });
 });

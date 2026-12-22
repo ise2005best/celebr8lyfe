@@ -32,12 +32,13 @@ export const LINE_LABEL: Record<LineStatus, string> = {
   voided: "Voided",
 };
 
+// v2 pill colours (22 Dec): gold while it's being made, green when ready, warm grey otherwise.
 export const LINE_TONE: Record<LineStatus, string> = {
-  sent: "bg-raised text-muted",
-  preparing: "bg-warn/15 text-warn",
-  ready: "bg-ok/15 text-ok",
-  served: "bg-raised text-subtle",
-  collected: "bg-raised text-subtle",
-  removed: "bg-raised text-subtle line-through",
-  voided: "bg-raised text-subtle line-through",
+  sent: "bg-[#1f1d19] text-[#b4aea2]",
+  preparing: "bg-[#252013] text-gold",
+  ready: "bg-[#12291c] text-[#7fd3a0]",
+  served: "bg-[#1f1d19] text-[#b4aea2]",
+  collected: "bg-[#1f1d19] text-[#b4aea2]",
+  removed: "bg-[#1f1d19] text-subtle line-through",
+  voided: "bg-[#1f1d19] text-subtle line-through",
 };

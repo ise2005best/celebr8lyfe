@@ -52,10 +52,26 @@ export function splitEqually(balanceKobo: number, payers: number): number[] {
 /**
  * A split bill as it stands now: what's left, shared equally among the payers who haven't paid yet. The guest's bill
  * and the waiter tablet both use this, so they always show the same amounts. Null when the bill isn't split.
+ * paidSinceSplit counts only payments made after the split was chosen (tabs.split_payments_before marks where it
+ * started): anything paid earlier is already off the balance, so it mustn't also take away a payer.
  */
-export function remainingShares(balanceKobo: number, splitCount: number | null, paymentsMade: number): number[] | null {
+export function remainingShares(balanceKobo: number, splitCount: number | null, paidSinceSplit: number): number[] | null {
   if (!splitCount || splitCount < 2 || balanceKobo <= 0) return null;
-  return splitEqually(balanceKobo, Math.max(1, splitCount - paymentsMade));
+  return splitEqually(balanceKobo, Math.max(1, splitCount - paidSinceSplit));
+}
+
+/**
+ * How staff read an equal split, instead of a list of amounts: "₦11,500 from each of 3 payers". The first share,
+ * which carries any leftover kobo, is named apart: "₦11,500.02 from Bill 1, ₦11,500 from each of the other 2".
+ * firstBill numbers that share when earlier bills are already paid. The bill-request alert (guest_request_bill,
+ * migration 20261222000200) words it the same way.
+ */
+export function describeSplit(shares: number[], firstBill = 1): string {
+  const [first, ...rest] = shares;
+  if (first === undefined) return "";
+  if (rest.length === 0) return `${formatNaira(first)} from the last payer`;
+  if (rest.every((a) => a === first)) return `${formatNaira(first)} from each of ${shares.length} ${firstBill > 1 ? "still to pay" : "payers"}`;
+  return `${formatNaira(first)} from Bill ${firstBill}, ${formatNaira(rest[0])} from ${rest.length === 1 ? "the other" : `each of the other ${rest.length}`}`;
 }
 
 /** Table bill rates (basis points of the subtotal). Each tab stores its own copy when it opens; these are the defaults. */
