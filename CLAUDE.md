@@ -30,16 +30,34 @@ These were agreed on 8 Dec 2026. Where they differ from `docs/PRD.md` or `docs/A
 
 - Until the waiter confirms a table's first order, nobody at the table can send more orders or pay, whichever tab they are on. Enforced in `place_order` and `guest_request_bill` with the table row locked, not just on screen (migration `20261210000600`).
 - A table bill is paid only once everything on it has been served: the guest's Ready to pay and the waiter's Take payment stay locked until then, and the database refuses a bill request or POS payment while any item is sent, preparing or ready (`items_not_served`).
-- A split bill shows the same shares on the guest's phone and the waiter tablet: what's left, shared among the payers who haven't paid yet (`remainingShares` in `lib/money.ts`).
+- A split bill shows the same shares on the guest's phone and the waiter tablet: what's left, shared among the payers who haven't paid yet (`remainingShares` in `lib/money.ts`). Staff see a split as what to collect, not a list of amounts (user, 22 Dec): "collect ₦11,500 from each of 3 payers", or "₦11,500.02 from Bill 1, ₦11,500 from each of the other 2" when Bill 1 carries the leftover kobo (`describeSplit`; the alert's wording comes from migration `20261222000200`).
+- Each payment on a bill has its own POS slip (user, 22 Dec): a POS reference already used on that bill is refused, ignoring spaces and letter case. Take payment says so and keeps Paid locked, and the database refuses it too (`duplicate_pos_reference`, migration `20261222000300`). Different bills may share a number, since terminals and days repeat them.
 - A shared tab is labelled "Table's bill"; a private tab is "Your bill".
 - "Start my own tab instead" asks for confirmation first: new orders go on the guest's own bill, and what's already ordered stays on the table's tab.
 - A guest can remove their own item only while the table's first order is waiting for the waiter. Once an order has gone to the bar or kitchen, only staff can take an item off (a void). This replaces "until the station marks it preparing" (`guest_remove_line`, migration `20261210000200`). Since 17 Dec (Figma) the guest's Remove stays visible on their own items and, once sent, opens a sheet explaining why it can't be removed, with Call waiter.
 - Staff follow the same line: once an order has gone to the bar or kitchen, taking any item off is a manager-approved void, even if the station hasn't started it. The waiter tablet has no plain Remove (`staff_remove_line`, migration `20261210000300`).
-- Waiter alerts chime when they arrive and again every 30 seconds while any are unhandled.
+- Waiter alerts chime when they arrive and again every 30 seconds while any are unhandled. Each tablet can turn the 30-second reminders off (the tray's Reminders on/off, kept on that tablet); new alerts still chime once (user, 22 Dec).
 - When the bar or kitchen taps Start on a table's ticket, the table's waiter gets a "Being prepared" alert naming what was started. It chimes once, without the 30-second reminder, and clears itself at Ready (or Served), or with Got it. Kiosk orders raise none (migration `20261210000700`).
 - New tickets on the bar and kitchen screens chime (three rising notes) and are marked **New** with a gold outline until someone taps Start or Ready.
 - Browsers block sound until the screen is tapped. Staff screens that open already signed in show a gold "Sound is off" bar until someone taps it.
 - Each staff screen (waiter, bar, kitchen) keeps its own sign-in cookie, so signing in or out on one never affects another in the same browser.
+
+## Busy night (code review, 22 Dec)
+
+Agreed with the user after reviewing M1 for a full night: 15 tables and 50–60 guests. Migration `20261222000400`.
+
+- **Alert order:** the tray lists what needs the waiter by importance, then oldest first: Bill requested, Calling you, Confirm first order, voids to approve, New order, Ready to serve, Pay at the bar, void requests, then Being prepared under Earlier.
+- **Stale alerts are cleared by the database:** an order's New order and Being prepared alerts when it completes or is cancelled, a closed tab's alerts, and every alert on a table once it frees. The tray reads up to 200 open alerts.
+- **Splits count from the split:** `tabs.split_payments_before` records how many payments the bill had when the guests chose to split. Bill N and the shares count only payments since then; the bill page notes what was paid before.
+- **Live updates:**
+  - Screens refetch on a ping. They poll every `pollMs` only while the live connection is down, plus a slow safety poll while it's up (60 s by default; 2 min for stock). The kiosk payment page keeps its 5 s check.
+  - Stock changes ping their own `stock` topic, which only the waiter tablet hears. Before the migration they ping `menu`.
+  - The waiter tablet fetches stock itself (`loadStock`) on open, on a ping and after its own edits, not on every refresh.
+- **Menu cache:** `getMenu` is cached on the server for up to 4 s (`'use cache'`, tag `menu`). A `menu` ping refreshes again 4.5 s later, so menu changes still show within 5 s.
+- **Taps:**
+  - Each bar or kitchen ticket locks on its own while its tap is in flight, or held offline (`useRun().runFor`).
+  - A tap that throws shows "That didn't go through" instead of breaking the screen.
+  - Each screen has an `error.tsx` with Try again.
 
 ## Table QR redesign from the Figma (17 Dec)
 
@@ -72,9 +90,57 @@ These were agreed on 8 Dec 2026. Where they differ from `docs/PRD.md` or `docs/A
   - Tables has My tables / All tables / Open only.
 - Stock (W-09, W-10, I-01, I-03; migration `20261220000200`): `ingredients`, `recipe_lines` and `stock_movements`. Waiters add a delivery (adds to the count) or a recount (replaces it), and set each ingredient's low-stock level. Each change is logged with who made it. Sample ingredients are in `supabase/sample-stock.sql`. **Still to build for M2:** orders taking their recipes off stock (I-02), sold out on the menus (I-04) and the bar and kitchen low-stock alerts (B-05).
 
+## Kiosk and staff screens v2 (22 Dec)
+
+Agreed with the user on 22 Dec from the "Celebr8Lyfe v2" Figma sections (file `96LTxU21fpcHUQ1bzdlF9Z`). Client approval is pending as a change request (PRD Decisions log, 22 Dec). Where this section differs from older text here, in `docs/AGENTS.md` or in the PRD, this section wins.
+
+- **Kiosk flow:** home → menu, a drink page or Create Your Drink → Checkout → Payment → Paid.
+  - Checkout asks for the **name only**: no phone number and no seat. Every kiosk order is collected at the bar (`seat = 'bar'`; the server accepts nothing else). The order is listed above the name, with steppers.
+  - Any waiter can serve a kiosk order (user, 22 Dec). It belongs to no table, so its alerts (Pay at the bar, Ready to serve) go to every waiter and the manager. Whoever takes the payment or taps Served clears it on every waiter tablet, the bar and the kitchen, without a reload.
+  - Payment shows **bank transfer first**: the exact total, then the one-time account and its countdown. "Pay on your phone instead" switches to the QR.
+  - "Pay at the bar" opens a confirm sheet ("Send to the bar"). There is no Pay at the bar on Checkout.
+  - Back on the payment page cancels the order and returns to Checkout with the cart kept.
+  - A transfer of the wrong amount is refused by `confirm_paystack_payment` and logged (`audit_log`, `payment.amount_mismatch`). The kiosk reads that log (`KioskOrderView.mismatch`) and shows "That transfer didn't match", with the account again. The simulator has "Simulate wrong amount" (₦500 short).
+  - Paid shows the order number and "Collect it at the bar". There is **no points panel for now**. "This receipt is on your phone too" shows only after paying from the QR.
+  - The home screen offers Order Now, Create Your Drink, Book an Experience (Coming soon) and VIP Membership (Coming soon), then "Tonight's best sellers" (hidden on the 13" iPad). Store Services is gone. The header is the logo only. The order bar (Start over, Checkout) sits at the bottom of the home and menu pages once something is added.
+  - Guest-facing copy names the ways to pay as "Card or transfer" ("Card or transfer · no cash"), never USSD (user, 22 Dec).
+  - The kiosk has no cart page. Its old cart, Store Services, membership and item-sheet components are removed.
+- **v2 look on the kiosk and staff screens**, scoped by `[data-screen="kiosk"]` and `[data-screen="staff"]` in `globals.css` so the table QR keeps its own tokens:
+  - surfaces #141311 / #1C1A17, lines #2A2722, text #F5F2EA, muted #A39E93 (#B4AEA2 on staff screens), and Plus Jakarta Sans;
+  - `tint` buttons are gold text on #252013, `secondary` buttons are #2A2722 with #E8E4DA text;
+  - status pills (`components/ui/pill.tsx`: ok, gold, neutral, warn, bad) replace the old badges;
+  - kiosk sizes are the design's px ÷ 23.2 in rem (`app/kiosk/_components/chrome.tsx`).
+
+  This replaces "black and white lead" and "no icons" for these screens: the v2 home rows carry a chevron.
+- **Waiter tablet:**
+  - The header reads "Who's serving: {name}". Page tabs are gold-tinted when active.
+  - A slim summary line: tables open, ₦ on the floor, alerts waiting.
+  - Table cards show a serif number, one pill for the most urgent state (Confirm first order, Calling you, Bill requested, Ready to serve, New order, Open, Free), "{Waiter}'s table", and Open table or Review order.
+  - The alert tray has "Needs you" and "Earlier" (Being prepared).
+  - Staff text is at least 14 px.
+- **Bar and kitchen:**
+  - The header has the time, a Live / No connection pill and "{name} · Sign out".
+  - The board has three columns:
+    - **New:** gold outline and a New pill, with Start and Ready.
+    - **Started:** a Preparing pill and a green Ready; the timer chip turns amber at 8 min and red at 15.
+    - **Ready:** kiosk orders waiting to be collected, with Collected.
+- **Table QR:**
+  - An order tapped while the phone is offline is still held and resent once the connection is back (user, 22 Dec). "Your order wasn't sent" (items marked Not sent, Try again, Back to menu, cart kept) shows only if a send fails outright.
+  - The remove-blocked sheet reads "{Item} can't be removed / It's already gone to the bar, so it can't come off the bill from here. If something's wrong, your waiter can help."
+  - Every table QR page follows the v2 frames in the "Celebr8Lyfe v2 · Table QR" section (user, 22 Dec: menu first, then "do the other pages"). The page root sets `data-v2` for the v2 tokens; building blocks are in `app/t/[token]/_components/ui.tsx`. This replaces the 17 Dec Figma's sizes and sheets above; its flows and copy still hold unless listed here.
+    - Header: logo and "Table N", Call waiter as a tint button, a hairline under it (69 px on a phone, 77 on a tablet).
+    - Pages: 16 px sides on a phone; on a tablet a centred 640 px column. A 40 px back square and a serif title (32 px, 40 on a tablet). Cards are #141311 with a #2a2722 edge and 16 px corners; buttons have 12 px corners.
+    - Every step is its own page: drink details, Create Your Drink, Your order, the bill, Summary, waiting, turned down, not sent, the receipt and Coming soon. Back returns to the page the guest came from. Only confirmations (call waiter, remove, start my own bill, join to call the waiter) are bottom sheets.
+    - Menu: Create Your Drink (tint) beside the title, "Drinks are with the bar, food with the kitchen.", 36 px chips, rows with the text left and a 96 px photo (112 on a tablet) with Add or − 1 + under it.
+    - Your order shows the Join Table card in place of Send order until the guest has joined ("Join and send order").
+    - Bill lines carry a status pill (Waiting, Confirmed by waiter, Sent to the bar/kitchen, Being prepared, Ready, Served) and a gold Remove link. "Start my own tab instead" asks "Start your own bill?" (Start my own bill / Cancel). Once the waiter is bringing the POS, the bill lists every Bill N as Paid or Still to pay, with "Change how we pay".
+    - Bottom right: "N items • View order" (dark pill) while browsing, beside "₦X • Bill" (gold pill; "₦X left • Bill" once payment is requested). The bill pill is hidden on the bill page and Summary.
+    - Call waiter works before joining (user, 22 Dec). The call belongs to the table: one waits per table, it names the guest and their tab when they've joined ("Table 5: Ada asked for help"), and otherwise says "a guest". "Waiter is coming" shows to everyone at the table until the waiter answers. Migration `20261222000100` (`guest_call_waiter`). Until it's applied on Supabase, a guest who hasn't joined is asked to join first.
+    - Not built from the v2 frames yet: the sold-out row (waits for I-04), the receipt's points card (waits for membership points) and the Reserved page (waits for reservations, R-05).
+
 ## Guests (17 Dec)
 
-- At the table and (from 19 Dec) the kiosk, the name is required and the **phone number is optional**. A number, when given, is still unique and finds the returning guest; a guest without one is a new guest each time and is kept on their tab by their session cookie. They can't collect rewards without a number. Migration `20261217000100` (makes `guests.phone` nullable; `upsert_guest(null, name)` makes a new guest). Until it's applied on Supabase, a name-only join asks for a number. At the kiosk, the phone step has a Skip button; a half-typed number must be finished or cleared.
+- At the table and (from 19 Dec) the kiosk, the name is required and the **phone number is optional**. A number, when given, is still unique and finds the returning guest; a guest without one is a new guest each time and is kept on their tab by their session cookie. They can't collect rewards without a number. Migration `20261217000100` (makes `guests.phone` nullable; `upsert_guest(null, name)` makes a new guest). Until it's applied on Supabase, a name-only join asks for a number. The kiosk no longer asks for a phone number (22 Dec).
 
 ## PWA (started 13 Dec)
 
@@ -101,7 +167,7 @@ These were agreed on 8 Dec 2026. Where they differ from `docs/PRD.md` or `docs/A
 - The kiosk is a large portrait touchscreen, not the small Android tablet the PRD assumed. Give it its own large-format layout, not a stretched tablet one. Guests stand at arm's length, so keep the main actions in the lower two-thirds of the screen and make tap targets well above 44 px (aim for 72 px or more).
 - The kiosk page also fills a landscape window (laptops, demos): two columns on the home screen, a 3–4 column menu, and centred content elsewhere. The portrait layout is still the main target.
 - The kiosk is being tested on a 13" iPad in portrait (1024 × 1366, from 13 Dec): there it fills the width with ≈19px type, a 3-column menu with Add under each item, and a shorter Cocktail of the Month photo. The `tablet-portrait` variant (portrait, at least 2:3) in `globals.css` drives this; the 9:16 kiosk screens are unchanged.
-- Kiosk checkout (13 Dec) asks one question at a time: phone number on the keypad (optional, with Skip, from 19 Dec), then the name on a large on-screen letter keyboard (`components/ui/letter-keyboard.tsx`, so the iPad's own keyboard never opens), then one tap for the seat. A returning guest's name fills in and that step is skipped. Answered steps shrink to a row with Change. "Pay at the bar" is a `tint` button beside the gold "Continue to payment".
+- Kiosk checkout (v2, 22 Dec) asks for the name only, on a large on-screen letter keyboard (`components/ui/letter-keyboard.tsx`, so the iPad's own keyboard never opens). See "Kiosk and staff screens v2" above. The 13 Dec phone, name and seat steps are gone.
 - Test every screen at its sizes above before calling it done.
 
 ## Design direction
