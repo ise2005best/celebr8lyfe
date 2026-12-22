@@ -1,5 +1,6 @@
 import "server-only";
 import { remainingShares, tableCharges, TABLE_CONSUMPTION_TAX_BPS, TABLE_SERVICE_FEE_BPS } from "@/lib/money";
+import { mayExpire, RESERVED_BEFORE_MS } from "@/lib/data/reservations";
 import { db } from "@/lib/supabase/server";
 import type { LineStatus, OrderStatus, Station, StaffRole, TableStatus } from "@/lib/types";
 
@@ -89,11 +90,16 @@ export type FloorTable = {
   helpPending: boolean;
   newOrder: boolean;
   readyCount: number;
+  /** R-04 / W-11: the booking holding the table now (from 2 hours before its time to 1 hour after), or else the
+   * next one within 12 hours. Null when the reservations migration isn't applied yet. */
+  reservation: FloorReservation | null;
 };
+
+export type FloorReservation = { id: string; guestName: string; partySize: number; startsAt: string; notes: string | null; holding: boolean };
 
 export type StaffAlert = {
   id: string;
-  type: "confirm_order" | "new_order" | "preparing" | "ready" | "help" | "bill_request" | "unpaid_kiosk" | "void_request";
+  type: "confirm_order" | "new_order" | "preparing" | "ready" | "help" | "bill_request" | "unpaid_kiosk" | "void_request" | "reservation";
   message: string;
   createdAt: string;
   tableId: string | null;
@@ -115,7 +121,18 @@ export type PendingVoid = {
   orderNumber: number | null;
 };
 
-export type UnpaidKioskOrder = { orderId: string; number: number; seat: string; guestName: string | null; totalKobo: number; createdAt: string };
+export type UnpaidKioskOrder = {
+  orderId: string;
+  number: number;
+  seat: string;
+  guestName: string | null;
+  totalKobo: number;
+  createdAt: string;
+  /** "Lagos Waters ×2", one per line still on the order. */
+  items: string[];
+  /** Where the bar is with it: every line made, any line started, or not started yet. */
+  state: "made" | "preparing" | "sent";
+};
 
 export type WaiterView = { tables: FloorTable[]; alerts: StaffAlert[]; voids: PendingVoid[]; unpaidKiosk: UnpaidKioskOrder[] };
 
@@ -221,7 +238,8 @@ function buildTab(row: TabRow, billAlertTabs: Set<string>): FloorTab {
 /** Everything the waiter tablet shows: the floor, open tabs with their orders, the alert tray, voids and unpaid kiosk orders. */
 export async function getWaiterView(): Promise<WaiterView> {
   const supabase = db();
-  const [tablesRes, tabsRes, alertsRes, voidsRes, kioskRes] = await Promise.all([
+  const reservationsNow = new Date().toISOString();
+  const [tablesRes, tabsRes, alertsRes, voidsRes, kioskRes, reservationsRes] = await Promise.all([
     supabase.from("tables").select("id, number, section, status, assigned_staff_id, opened_at, staff:assigned_staff_id(name)").order("number"),
     supabase
       .from("tabs")
@@ -243,14 +261,34 @@ export async function getWaiterView(): Promise<WaiterView> {
       .order("requested_at"),
     supabase
       .from("orders")
-      .select("id, order_number, seat, created_at, status, guests(name), order_lines(unit_price_kobo, quantity, status), payments(status)")
+      .select("id, order_number, seat, created_at, status, guests(name), order_lines(item_name, unit_price_kobo, quantity, status, created_at), payments(status)")
       .eq("channel", "kiosk")
       .eq("pay_at_bar", true)
       .in("status", ["sent", "completed"])
       .gte("created_at", since())
       .order("created_at"),
+    // Live bookings up to 12 hours ahead. One past its time stays while its table is occupied (its party is waiting
+    // for the guests before to leave), so look back 12 hours too; the database releases no-shows.
+    supabase
+      .from("reservations")
+      .select("id, table_id, guest_name, party_size, starts_at, notes")
+      .eq("status", "booked")
+      .gte("starts_at", new Date(Date.parse(reservationsNow) - 12 * 60 * 60 * 1000).toISOString())
+      .lte("starts_at", new Date(Date.parse(reservationsNow) + 12 * 60 * 60 * 1000).toISOString())
+      .order("starts_at"),
   ]);
   check([tablesRes, tabsRes, alertsRes, voidsRes, kioskRes], "Floor load failed");
+
+  // Only when a booking is past its hour: marking a no-show pings the floor, which loads again without it.
+  if (!reservationsRes.error && mayExpire(reservationsRes.data ?? [])) await supabase.rpc("expire_reservations");
+
+  const reservationByTable = new Map<string, FloorReservation>();
+  for (const r of reservationsRes.error ? [] : (reservationsRes.data ?? [])) {
+    if (reservationByTable.has(r.table_id)) continue;
+    const at = Date.parse(r.starts_at);
+    const now = Date.parse(reservationsNow);
+    reservationByTable.set(r.table_id, { id: r.id, guestName: r.guest_name, partySize: r.party_size, startsAt: r.starts_at, notes: r.notes, holding: now >= at - RESERVED_BEFORE_MS });
+  }
 
   const alerts: StaffAlert[] = (alertsRes.data ?? []).map((a) => ({
     id: a.id,
@@ -300,6 +338,7 @@ export async function getWaiterView(): Promise<WaiterView> {
       helpPending: tableAlerts.some((a) => a.type === "help"),
       newOrder: tableAlerts.some((a) => a.type === "new_order"),
       readyCount: lines.filter((l) => l.status === "ready").length,
+      reservation: reservationByTable.get(t.id) ?? null,
     };
   });
 
@@ -326,18 +365,25 @@ export async function getWaiterView(): Promise<WaiterView> {
     };
   });
 
+  type KioskLine = { item_name: string; unit_price_kobo: number; quantity: number; status: LineStatus; created_at: string };
   const unpaidKiosk: UnpaidKioskOrder[] = (kioskRes.data ?? [])
     .filter((o) => !(o.payments ?? []).some((p: { status: string }) => p.status === "paid"))
-    .map((o) => ({
-      orderId: o.id,
-      number: o.order_number,
-      seat: o.seat ?? "bar",
-      guestName: one(o.guests as { name: string } | { name: string }[] | null)?.name ?? null,
-      totalKobo: (o.order_lines ?? [])
-        .filter((l: { status: string }) => l.status !== "removed" && l.status !== "voided")
-        .reduce((s: number, l: { unit_price_kobo: number; quantity: number }) => s + l.unit_price_kobo * l.quantity, 0),
-      createdAt: o.created_at,
-    }));
+    .map((o) => {
+      const lines = ((o.order_lines ?? []) as KioskLine[])
+        .filter((l) => l.status !== "removed" && l.status !== "voided")
+        .sort((a, b) => a.created_at.localeCompare(b.created_at));
+      const made = lines.length > 0 && lines.every((l) => l.status === "ready" || l.status === "served" || l.status === "collected");
+      return {
+        orderId: o.id,
+        number: o.order_number,
+        seat: o.seat ?? "bar",
+        guestName: one(o.guests as { name: string } | { name: string }[] | null)?.name ?? null,
+        totalKobo: lines.reduce((s, l) => s + l.unit_price_kobo * l.quantity, 0),
+        createdAt: o.created_at,
+        items: lines.map((l) => `${l.item_name} ×${l.quantity}`),
+        state: made ? "made" : lines.some((l) => l.status !== "sent") ? "preparing" : "sent",
+      };
+    });
 
   return { tables, alerts, voids, unpaidKiosk };
 }

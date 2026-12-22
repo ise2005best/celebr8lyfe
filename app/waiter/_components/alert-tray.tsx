@@ -1,11 +1,11 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { since } from "@/components/staff/format";
+import { hhmm, since } from "@/components/staff/format";
 import { useNow } from "@/components/staff/use-alert-sound";
 import { useRun } from "@/components/staff/use-run";
-import { IconBag, IconBell, IconCard, IconCheck, IconClock, IconLock, IconReceipt, IconX } from "@/components/ui/icons";
-import type { PendingVoid, StaffAlert } from "@/lib/data/staff";
+import { IconBag, IconBell, IconCalendar, IconCard, IconCheck, IconClock, IconLock, IconReceipt, IconX } from "@/components/ui/icons";
+import type { FloorTable, PendingVoid, StaffAlert } from "@/lib/data/staff";
 import { formatNaira } from "@/lib/money";
 import { cn } from "@/lib/cn";
 import { acknowledgeAlert, servedFromAlert } from "../actions";
@@ -22,7 +22,15 @@ const KIND: Record<StaffAlert["type"], { title: string; tone: Tone; icon: ReactN
   ready: { title: "Ready to serve", tone: "ok", icon: <IconCheck /> },
   unpaid_kiosk: { title: "Pay at the bar", tone: "warn", icon: <IconCard /> },
   void_request: { title: "Void declined", tone: "neutral", icon: <IconX /> },
+  reservation: { title: "Booking", tone: "neutral", icon: <IconCalendar /> },
 };
+
+/** Booking alerts start with what happened ("New booking. Table 4 · 22:30 · …"): that's the card's title. */
+const BOOKING = /^(New booking|Booking changed|Booking cancelled)\.\s*/;
+const bookingTitle = (a: StaffAlert) => a.message.match(BOOKING)?.[1] ?? "Booking";
+const bookingText = (a: StaffAlert) => a.message.replace(BOOKING, "");
+/** A held table shows under Due now from 15 minutes before its booking until it's seated or released. */
+const DUE_BEFORE_MS = 15 * 60_000;
 
 const box: Record<Tone, string> = {
   ok: "bg-[#12291c] text-[#7fd3a0]",
@@ -38,6 +46,11 @@ type Props = {
   onOpenTable: (tableId: string, mode?: "pay", tabId?: string) => void;
   onKioskPay: (orderId: string) => void;
   onDecideVoid: (voidId: string, approve: boolean) => void;
+  /** Tables with a booking holding them (W-11): those due within 15 minutes show here, with Seat guests once the table
+   * is free, or a note that the guests before are still there (busy night: the party waits, it isn't a no-show). */
+  reserved: FloorTable[];
+  onSeat: (reservationId: string) => void;
+  seating: (reservationId: string) => boolean;
   /** The 30-second reminder chimes; arrivals always chime. */
   reminders: boolean;
   onToggleReminders: () => void;
@@ -57,24 +70,37 @@ const RANK: Record<StaffAlert["type"], number> = {
   unpaid_kiosk: 6,
   void_request: 7,
   preparing: 8,
+  reservation: 9,
 };
+/** News that needs nothing done now: chimes once. Being prepared is listed under Earlier, bookings under Reservations. */
+export const isEarlier = (a: StaffAlert) => a.type === "preparing" || a.type === "reservation";
 const VOID_TO_APPROVE_RANK = 3;
 const byRank = (a: StaffAlert, b: StaffAlert) => RANK[a.type] - RANK[b.type] || a.createdAt.localeCompare(b.createdAt);
 
 /**
  * W-03, W-04, W-07, W-08 (v2, 22 Dec): alerts stay here until someone handles them. "Needs you" holds everything
- * waiting on the waiter; "Earlier" holds news that clears itself (Being prepared clears at Ready).
+ * waiting on the waiter; "Reservations" (v2 Figma sidebar) holds parties due within 15 minutes, with Seat guests, and
+ * news of bookings for their tables (R-02, R-03; cleared with Seen, or when the party is seated or released); "Earlier"
+ * holds Being prepared (clears at Ready).
  */
-export function AlertTray({ me, alerts, voids, onOpenTable, onKioskPay, onDecideVoid, reminders, onToggleReminders }: Props) {
+export function AlertTray({ me, alerts, voids, onOpenTable, onKioskPay, onDecideVoid, reserved, onSeat, seating, reminders, onToggleReminders }: Props) {
   const now = useNow(15_000);
   const { run, pending, error } = useRun();
-  const needs = alerts.filter((a) => a.type !== "preparing").sort(byRank);
+  const needs = alerts.filter((a) => !isEarlier(a)).sort(byRank);
   const earlier = alerts.filter((a) => a.type === "preparing").sort(byRank);
+  const bookings = alerts.filter((a) => a.type === "reservation").sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const due = now
+    ? reserved
+        .filter((t) => t.reservation && Date.parse(t.reservation.startsAt) - now <= DUE_BEFORE_MS)
+        .sort((a, b) => a.reservation!.startsAt.localeCompare(b.reservation!.startsAt))
+    : [];
   // Voids to approve slot in after first orders to confirm.
   const before = needs.filter((a) => RANK[a.type] < VOID_TO_APPROVE_RANK);
   const after = needs.filter((a) => RANK[a.type] > VOID_TO_APPROVE_RANK);
   const count = needs.length + voids.length;
-  const where = (a: StaffAlert) => (a.tableNumber && a.type !== "unpaid_kiosk" ? `Table ${a.tableNumber} · ${a.message}` : a.message);
+  // Booking alerts, and some others ("Table 12 drinks ready"), already name their table.
+  const where = (a: StaffAlert) =>
+    a.tableNumber && a.type !== "unpaid_kiosk" && a.type !== "reservation" && !new RegExp(`^Table ${a.tableNumber}\\b`).test(a.message) ? `Table ${a.tableNumber} · ${a.message}` : a.message;
 
   const actions = (a: StaffAlert) => (
     <>
@@ -88,6 +114,11 @@ export function AlertTray({ me, alerts, voids, onOpenTable, onKioskPay, onDecide
       {a.type === "ready" && a.orderId && (
         <Action primary disabled={pending} onClick={() => run(() => servedFromAlert({ alertId: a.id, orderId: a.orderId! }))}>
           Served
+        </Action>
+      )}
+      {a.type === "reservation" && (
+        <Action disabled={pending} onClick={() => run(() => acknowledgeAlert({ alertId: a.id }))}>
+          Seen
         </Action>
       )}
       {(a.type === "new_order" || a.type === "preparing") && (
@@ -105,7 +136,7 @@ export function AlertTray({ me, alerts, voids, onOpenTable, onKioskPay, onDecide
           OK
         </Action>
       )}
-      {a.tableId && a.type !== "confirm_order" && a.type !== "bill_request" && (
+      {a.tableId && a.type !== "confirm_order" && a.type !== "bill_request" && a.type !== "reservation" && (
         <Action utility onClick={() => onOpenTable(a.tableId!)}>
           Open table
         </Action>
@@ -165,13 +196,57 @@ export function AlertTray({ me, alerts, voids, onOpenTable, onKioskPay, onDecide
         {after.map(alertCard)}
       </div>
 
+      {(due.length > 0 || bookings.length > 0) && (
+        <>
+          <Group title="Reservations" count={due.length + bookings.length} />
+          <div className="grid gap-2 portrait:grid-cols-2">
+            {due.map((t) => {
+              const r = t.reservation!;
+              return (
+                <Card key={r.id} tone="gold" icon={<IconCalendar />} title="Due now" time={dueIn(r.startsAt, now)}>
+                  <p className="text-sm text-muted">
+                    Table {t.number} · {hhmm(r.startsAt)} · {r.guestName}, party of {r.partySize}
+                    {r.notes ? ` · “${r.notes}”` : ""}
+                  </p>
+                  {t.status === "free" ? (
+                    <div className="mt-2.5 flex flex-wrap gap-2">
+                      <Action primary disabled={seating(r.id)} onClick={() => onSeat(r.id)}>
+                        {seating(r.id) ? "Seating…" : "Seat guests"}
+                      </Action>
+                    </div>
+                  ) : (
+                    <>
+                      <p className="pt-1 text-sm text-gold">The guests before are still at the table. Once they&apos;ve paid and left, seat the party.</p>
+                      <div className="mt-2.5 flex flex-wrap gap-2">
+                        <Action utility onClick={() => onOpenTable(t.id)}>
+                          Open table
+                        </Action>
+                      </div>
+                    </>
+                  )}
+                </Card>
+              );
+            })}
+            {bookings.map((a) => (
+              <Card key={a.id} tone="neutral" icon={<IconCalendar />} title={bookingTitle(a)} time={since(a.createdAt, now)}>
+                <p className="text-sm text-muted">{bookingText(a)}</p>
+                <div className="mt-2.5 flex flex-wrap gap-2">{actions(a)}</div>
+              </Card>
+            ))}
+          </div>
+        </>
+      )}
+
       {earlier.length > 0 && (
         <>
           <Group title="Earlier" count={earlier.length} />
           <div className="grid gap-2 portrait:grid-cols-2">
             {earlier.map((a) => (
               <Card key={a.id} tone="neutral" icon={KIND[a.type].icon} title={KIND[a.type].title} time={since(a.createdAt, now)}>
-                <p className="text-sm text-muted">{where(a)} · clears at Ready</p>
+                <p className="text-sm text-muted">
+                  {where(a)}
+                  {" · clears at Ready"}
+                </p>
                 <div className="mt-2.5 flex flex-wrap gap-2">{actions(a)}</div>
               </Card>
             ))}
@@ -180,6 +255,12 @@ export function AlertTray({ me, alerts, voids, onOpenTable, onKioskPay, onDecide
       )}
     </div>
   );
+}
+
+/** "in 6 min", "Now", "6 min late": how long until a booked party is due. */
+function dueIn(iso: string, now: number) {
+  const min = Math.round((Date.parse(iso) - now) / 60_000);
+  return min > 0 ? `in ${min} min` : min === 0 ? "Now" : `${-min} min late`;
 }
 
 function Group({ title, count, first }: { title: string; count: number; first?: boolean }) {

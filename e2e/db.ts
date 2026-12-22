@@ -14,6 +14,7 @@ export const STAFF = {
   femi: "00000000-0000-4000-a000-000000000003",
   bisi: "00000000-0000-4000-a000-000000000004",
   kemi: "00000000-0000-4000-a000-000000000005",
+  seyi: "00000000-0000-4000-a000-000000000006",
 } as const;
 
 let client: SupabaseClient | null = null;
@@ -39,6 +40,8 @@ export async function tableId(number: number): Promise<string> {
 /** Leaves a table free: rejects waiting orders, pays off every open tab on the POS, then closes it. */
 export async function resetTable(number: number) {
   const id = await tableId(number);
+  // Bookings an earlier run left on the table (their alerts go with them). No table before migration 20261222000700.
+  await db().from("reservations").delete().eq("table_id", id).like("guest_name", "E2E%");
   // A void left pending by an earlier run that stopped part way (even on a closed tab): declined, so its alert goes.
   const pending = must(
     await db().from("voids").select("id, order_lines!inner(orders!inner(tabs!inner(table_id)))").eq("status", "pending").eq("order_lines.orders.tabs.table_id", id),
@@ -184,4 +187,12 @@ export async function openTableAlerts(number: number, type: string) {
 /** Name-only test guests have no phone to find them by: label them sample data by name. */
 export async function markNamedTestGuestsSample(names: string[]) {
   await db().from("guests").update({ is_sample: true }).is("phone", null).in("name", names);
+}
+
+/** Migration 20261222000700 is applied and Seyi, the sample reservation manager, exists. */
+export async function reservationsReady(): Promise<boolean> {
+  const { error } = await db().from("reservations").select("id").limit(1);
+  if (error) return false;
+  const { data } = await db().from("staff").select("id").eq("id", STAFF.seyi).maybeSingle();
+  return Boolean(data);
 }

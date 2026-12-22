@@ -6,6 +6,7 @@ import { Wordmark } from "@/components/ui/wordmark";
 import { PushBanner, stopPushForThisTablet } from "@/components/staff/push-banner";
 import { SoundBanner } from "@/components/staff/sound-banner";
 import { useChimeOnNew, useNow } from "@/components/staff/use-alert-sound";
+import { useRun } from "@/components/staff/use-run";
 import { staffSignOut } from "@/app/staff-actions";
 import type { FloorTable, StockItem, WaiterView } from "@/lib/data/staff";
 import { IconBox, IconCard, IconGrid } from "@/components/ui/icons";
@@ -13,13 +14,13 @@ import { useLive } from "@/lib/realtime/use-live";
 import { cn } from "@/lib/cn";
 import { formatNaira } from "@/lib/money";
 import type { Menu } from "@/lib/types";
-import { AlertTray } from "./alert-tray";
+import { AlertTray, isEarlier } from "./alert-tray";
 import { FloorGrid } from "./floor-grid";
-import { TablePanel } from "./table-panel";
+import { TablePage } from "./table-page";
 import { KioskPayDialog, VoidDecisionDialog } from "./dialogs";
 import { Chip, Section, StockScreen } from "./stock-screen";
 import { UnpaidKiosk } from "./unpaid-kiosk";
-import { loadStock } from "../actions";
+import { loadStock, seatReservation } from "../actions";
 
 /**
  * The Stock page's list and the nav badge's count, fetched by the tablet: on open, when an ingredient changes (the
@@ -67,36 +68,56 @@ type View = "tables" | "stock" | "kiosk";
 /**
  * The waiter tablet, with the Figma's header (who's serving under the logo) and sidebar (20 Dec): Tables, Stock and
  * Unpaid Kiosk. The alert tray stays beside every page (right in landscape, on top in portrait) until each alert is
- * handled; orders are reached from alerts and the table panel, so neither has its own page.
+ * handled; orders are reached from alerts and the table page, so neither has its own page. A table opens as a page in
+ * place of the floor (v2 Figma, 22 Dec), with its own sub-pages: Order for a guest and Take payment.
  */
 export function WaiterApp({ me, view, menu }: { me: Me; view: WaiterView; menu: Menu }) {
   const { online } = useLive(["floor", "menu"], { pollMs: 20_000 });
   const { stock, reloadStock } = useStock();
-  const [page, setPage] = useState<View>("tables");
+  const [page, setPageState] = useState<View>("tables");
   const [mineOnly, setMineOnly] = useState(me.role !== "manager");
   const [openOnly, setOpenOnly] = useState(false);
   const [panel, setPanel] = useState<PanelIntent | null>(null);
   const [kioskPay, setKioskPay] = useState<string | null>(null);
   const [voidDecision, setVoidDecision] = useState<{ id: string; approve: boolean } | null>(null);
+  // Changing page leaves the table that was open.
+  const setPage = (v: View) => {
+    setPageState(v);
+    setPanel(null);
+  };
+  const openTable = (intent: PanelIntent) => {
+    setPageState("tables");
+    setPanel(intent);
+  };
+
+  // W-11: Seat guests on a reserved table's card.
+  const { runFor, isBusy, error: seatError } = useRun();
+  const seat = (reservationId: string) => runFor(reservationId, () => seatReservation({ reservationId }));
+  const seating = (reservationId: string) => isBusy(reservationId);
 
   const mine = (t: FloorTable) => t.assignedStaffId === me.id;
   const hasMine = view.tables.some(mine);
   const showMine = mineOnly && hasMine;
-  const tables = (showMine ? view.tables.filter(mine) : view.tables).filter((t) => !openOnly || t.status !== "free");
+  // My tables also shows tables nobody serves that a booking holds: their party is every waiter's to seat.
+  const shown = (t: FloorTable) => !showMine || mine(t) || (t.assignedStaffId === null && Boolean(t.reservation?.holding));
+  const tables = view.tables.filter(shown).filter((t) => !openOnly || t.status !== "free");
   const stockNeeds = (stock ?? []).filter((i) => i.state !== "ok").length;
   const myTableIds = new Set(view.tables.filter(mine).map((t) => t.id));
 
-  // Alerts for me: targeted at me, or at nobody. Void requests are listed separately for the manager.
+  // Alerts for me: targeted at me, or at nobody. Void requests are listed separately for the manager. A booking alert
+  // targeted at nobody is for a table without a waiter, so every waiter sees it.
   const alerts = view.alerts.filter(
     (a) =>
       !(a.type === "void_request" && a.targetStaffId === null) &&
-      (!showMine || a.targetStaffId === me.id || (a.targetStaffId === null && (!a.tableId || myTableIds.has(a.tableId)))),
+      (!showMine ||
+        a.targetStaffId === me.id ||
+        (a.targetStaffId === null && (a.type === "reservation" || !a.tableId || myTableIds.has(a.tableId)))),
   );
   // Alerts that need the waiter chime again every 30 s until handled, unless this tablet turned reminders off (user,
-  // 22 Dec): new alerts still chime once. "Being prepared" is news only: one chime.
+  // 22 Dec): new alerts still chime once. "Being prepared" and bookings are news only: one chime.
   const reminders = useReminders();
-  useChimeOnNew([...alerts.filter((a) => a.type !== "preparing").map((a) => a.id), ...view.voids.map((v) => v.id)], "alert", reminders ? 30_000 : undefined);
-  useChimeOnNew(alerts.filter((a) => a.type === "preparing").map((a) => a.id), "ticket");
+  useChimeOnNew([...alerts.filter((a) => !isEarlier(a)).map((a) => a.id), ...view.voids.map((v) => v.id)], "alert", reminders ? 30_000 : undefined);
+  useChimeOnNew(alerts.filter(isEarlier).map((a) => a.id), "ticket");
 
   const navItems = [
     { id: "tables", icon: <IconGrid className="size-6" />, label: "Tables", on: page === "tables", onClick: () => setPage("tables") },
@@ -153,23 +174,30 @@ export function WaiterApp({ me, view, menu }: { me: Me; view: WaiterView; menu: 
           ))}
         </nav>
 
-        <div className="flex min-h-0 flex-1 portrait:flex-col">
+        <div className="flex min-h-0 min-w-0 flex-1 portrait:flex-col">
           <aside className="shrink-0 overflow-y-auto border-[#1f1d19] bg-[#0d0d0c] landscape:order-2 landscape:w-[340px] landscape:border-l portrait:max-h-[34dvh] portrait:border-b">
             <AlertTray
               me={me}
               alerts={alerts}
               voids={view.voids}
-              onOpenTable={(tableId, mode, tabId) => setPanel({ tableId, mode, tabId })}
+              onOpenTable={(tableId, mode, tabId) => openTable({ tableId, mode, tabId })}
               onKioskPay={setKioskPay}
               onDecideVoid={(id, approve) => setVoidDecision({ id, approve })}
+              reserved={view.tables.filter((t) => shown(t) && t.reservation?.holding)}
+              onSeat={seat}
+              seating={seating}
               reminders={reminders}
               onToggleReminders={() => setReminders(!reminders)}
             />
           </aside>
-          <main className="min-h-0 flex-1 overflow-y-auto">
-            {page === "tables" && (
+          <main className="min-h-0 min-w-0 flex-1 overflow-y-auto">
+            {page === "tables" && selected && panel && (
+              <TablePage key={`${selected.id}-${panel.mode ?? ""}-${panel.tabId ?? ""}`} me={me} table={selected} intent={panel} menu={menu} onClose={() => setPanel(null)} />
+            )}
+            {page === "tables" && !(selected && panel) && (
               <Section title="Tables" sub={<Today />}>
-                <FloorStats tables={view.tables} needs={alerts.length + view.voids.length} />
+                {seatError && <p className="mb-3 rounded-xl bg-[#331613] px-3 py-2 text-sm text-[#f28b80]">{seatError}</p>}
+                <FloorStats tables={view.tables} needs={alerts.filter((a) => !isEarlier(a)).length + view.voids.length} />
                 <div className="flex flex-wrap gap-2" role="group" aria-label="Which tables">
                   {hasMine && (
                     <Chip on={showMine} onClick={() => setMineOnly(true)}>
@@ -187,18 +215,17 @@ export function WaiterApp({ me, view, menu }: { me: Me; view: WaiterView; menu: 
                   {tables.length === 0 ? (
                     <p className="text-muted">No open tables{showMine ? " of yours" : ""} right now.</p>
                   ) : (
-                    <FloorGrid tables={tables} selectedId={panel?.tableId ?? null} onSelect={(id) => setPanel({ tableId: id })} />
+                    <FloorGrid tables={tables} selectedId={null} onSelect={(id) => openTable({ tableId: id })} onSeat={seat} seating={seating} />
                   )}
                 </div>
               </Section>
             )}
             {page === "stock" && <StockScreen items={stock} me={me} onChanged={reloadStock} />}
-            {page === "kiosk" && <UnpaidKiosk orders={view.unpaidKiosk} onPay={setKioskPay} />}
+            {page === "kiosk" && <UnpaidKiosk orders={view.unpaidKiosk} selectedId={kioskPay ?? undefined} onPay={setKioskPay} />}
           </main>
         </div>
       </div>
 
-      {selected && panel && <TablePanel key={`${selected.id}-${panel.mode ?? ""}-${panel.tabId ?? ""}`} table={selected} intent={panel} menu={menu} onClose={() => setPanel(null)} />}
       {kioskOrder && <KioskPayDialog order={kioskOrder} screen="waiter" onClose={() => setKioskPay(null)} />}
       {voidRow && voidDecision && <VoidDecisionDialog me={me} row={voidRow} approve={voidDecision.approve} onClose={() => setVoidDecision(null)} />}
     </div>
@@ -246,6 +273,7 @@ function Today() {
 function FloorStats({ tables, needs }: { tables: FloorTable[]; needs: number }) {
   const open = tables.filter((t) => t.status !== "free");
   const onFloor = open.reduce((s, t) => s + Math.max(0, t.balanceKobo), 0);
+  const reserved = tables.filter((t) => t.status === "free" && t.reservation?.holding).length;
   const b = "tnum font-bold text-fg";
   return (
     <div className="mb-3.5 flex flex-wrap gap-x-[18px] gap-y-1.5 rounded-2xl border border-line bg-surface px-4 py-2.5 text-sm text-muted" aria-label="Floor summary">
@@ -258,6 +286,11 @@ function FloorStats({ tables, needs }: { tables: FloorTable[]; needs: number }) 
       <span>
         <b className={b}>{formatNaira(onFloor)}</b> on the floor
       </span>
+      {reserved > 0 && (
+        <span>
+          <b className={b}>{reserved}</b> reserved
+        </span>
+      )}
       <span>
         <b className={b}>{needs}</b> need you
       </span>

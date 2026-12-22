@@ -28,7 +28,7 @@ function parse<T>(schema: z.ZodType<T>, input: unknown): T {
 export async function confirmOrder(input: { orderId: string; accept: boolean; reason?: string }) {
   return attempt(async () => {
     const me = await waiter();
-    const p = parse(z.object({ orderId: id, accept: z.boolean(), reason: z.string().trim().max(120).optional() }), input);
+    const p = parse(z.object({ orderId: id, accept: z.boolean(), reason: z.string().trim().max(300).optional() }), input);
     await rpc("confirm_first_order", { p_staff_id: me.staffId, p_order_id: p.orderId, p_accept: p.accept, p_reason: p.reason ?? null });
     return null;
   });
@@ -43,13 +43,13 @@ export async function serveLines(input: { lineIds: string[] }) {
   });
 }
 
-/** W-08: ask for a void; the item stays on the bill until a manager approves. */
+/** W-08: ask for a void; the item stays on the bill until a manager approves. Returns the void, so a manager standing
+ * by can approve it at once with their PIN. */
 export async function requestVoid(input: { lineId: string; reason: string }) {
   return attempt(async () => {
     const me = await waiter();
-    const p = parse(z.object({ lineId: id, reason: z.string().trim().min(2).max(120) }), input);
-    await rpc("request_void", { p_staff_id: me.staffId, p_line_id: p.lineId, p_reason: p.reason });
-    return null;
+    const p = parse(z.object({ lineId: id, reason: z.string().trim().min(2).max(300) }), input);
+    return rpc<string>("request_void", { p_staff_id: me.staffId, p_line_id: p.lineId, p_reason: p.reason });
   });
 }
 
@@ -251,6 +251,17 @@ export async function setLowStock(input: { ingredientId: string; level: number |
     const me = await waiter();
     const p = parse(z.object({ ingredientId: id, level: amount.nullable() }), input);
     await rpc("staff_set_low_stock", { p_staff_id: me.staffId, p_ingredient_id: p.ingredientId, p_level: p.level });
+    return null;
+  });
+}
+
+/** R-04 / W-11: the booked party has arrived. Clears Reserved, opens the table's shared tab and, if the table has no
+ * waiter yet, makes it this waiter's. */
+export async function seatReservation(input: { reservationId: string }) {
+  return attempt(async () => {
+    const me = await waiter();
+    const p = parse(z.object({ reservationId: id }), input);
+    await rpc("seat_reservation", { p_staff_id: me.staffId, p_reservation_id: p.reservationId });
     return null;
   });
 }
