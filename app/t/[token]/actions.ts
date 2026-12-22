@@ -138,11 +138,22 @@ export async function removeMyLine(input: { token: string; lineId: string }) {
   });
 }
 
-/** T-06: Call table waiter alerts the table's waiter. */
+/**
+ * T-06: Call waiter alerts the table's waiter, with or without a tab (22 Dec). The table comes from the QR token; a
+ * guest who has joined is named on the alert. Until migration 20261222000100 is applied, only a guest on a tab can
+ * call (the phone asks the others to join first).
+ */
 export async function askForHelp(rawToken: string) {
   return attempt(async () => {
-    const { guestId, tab } = await myOpenTab(rawToken);
-    await rpc("guest_request_help", { p_guest_id: guestId, p_tab_id: tab.tabId });
+    const table = await tableFor(rawToken);
+    const session = await getGuestSession();
+    try {
+      await rpc("guest_call_waiter", { p_table_id: table.id, p_guest_id: session?.guestId ?? null });
+    } catch (err) {
+      if (!/Could not find the function/i.test((err as Error).message)) throw err;
+      const { guestId, tab } = await myOpenTab(rawToken);
+      await rpc("guest_request_help", { p_guest_id: guestId, p_tab_id: tab.tabId });
+    }
     return null;
   });
 }

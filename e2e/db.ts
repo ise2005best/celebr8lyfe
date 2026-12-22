@@ -47,6 +47,8 @@ export async function resetTable(number: number) {
   for (const v of pending) must(await db().rpc("decide_void", { p_manager_id: STAFF.kemi, p_void_id: v.id, p_approve: false, p_note: "Test reset" }), "decline void");
   // Declining tells the waiter who asked; those notes are test noise.
   must(await db().from("alerts").update({ acknowledged_at: new Date().toISOString() }).is("acknowledged_at", null).like("message", "%Test reset%").select("id"), "clear reset alerts");
+  // A call for the waiter left from an earlier run: one waits per table (22 Dec), so it would swallow the next call.
+  must(await db().from("alerts").update({ acknowledged_at: new Date().toISOString() }).eq("table_id", id).eq("type", "help").is("acknowledged_at", null).select("id"), "clear help alerts");
   const tabs = must(await db().from("tabs").select("id").eq("table_id", id).eq("status", "open"), "tabs");
   for (const tab of tabs) {
     const waiting = must(await db().from("orders").select("id").eq("tab_id", tab.id).eq("status", "awaiting_confirmation"), "orders");
@@ -165,6 +167,18 @@ export async function guestPhoneOptional(): Promise<boolean> {
   if (error) return false;
   await db().from("guests").delete().eq("id", data.id);
   return true;
+}
+
+/** Migration 20261222000100 is applied: a guest can call the waiter from the table without joining a tab. */
+export async function callWaiterAtTable(): Promise<boolean> {
+  const { error } = await db().rpc("guest_call_waiter", { p_table_id: "00000000-0000-0000-0000-000000000000", p_guest_id: null });
+  return !/Could not find the function/i.test(error?.message ?? "");
+}
+
+/** Unanswered alerts of one type at a table, with or without a tab. */
+export async function openTableAlerts(number: number, type: string) {
+  const id = await tableId(number);
+  return must(await db().from("alerts").select("message, tab_id").eq("table_id", id).eq("type", type).is("acknowledged_at", null), "alerts");
 }
 
 /** Name-only test guests have no phone to find them by: label them sample data by name. */

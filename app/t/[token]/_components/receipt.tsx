@@ -1,64 +1,71 @@
 "use client";
 
+import { IconCheck } from "@/components/ui/icons";
+import { Photo } from "@/components/ui/photo";
 import { Wordmark } from "@/components/ui/wordmark";
 import type { TabView } from "@/lib/data/table";
 import { formatNaira } from "@/lib/money";
-import { Row, SummaryLine } from "./pay-summary";
-import { Rule, TButton } from "./ui";
+import { chargeRows, paidLines } from "./pay-summary";
+import { Badge, Breakdown, Btn, Card, Centered } from "./ui";
 
 const WHEN = new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Lagos", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false });
-const METHOD: Record<string, string> = { card: "Card", transfer: "Transfer", ussd: "USSD" };
-const pct = (bps: number) => `${(bps / 100).toLocaleString("en-NG", { maximumFractionDigits: 2 })}%`;
+// How each payment reads on the guest's receipt. The POS reference is for staff only and isn't shown (22 Dec).
+const PAID_BY: Record<string, string> = { card: "Paid by card", transfer: "Paid by transfer", ussd: "Paid by USSD" };
 
-/** T-08, as the Figma's receipt page (20 Dec): thank you, then the receipt card. On screen only; there is no printing. */
+/**
+ * T-08, as the v2 Figma's receipt page (22 Dec): a green tick, "Thank you, {name}", then the receipt card. On screen
+ * only; there is no printing. The Figma's points card waits for membership points.
+ */
 export function Receipt({ tableNumber, tab, onNewOrder, pending }: { tableNumber: number; tab: TabView; onNewOrder: () => void; pending: boolean }) {
   const shared = tab.type === "shared";
-  const lines = tab.orders.flatMap((o) => (o.status === "rejected" || o.status === "cancelled" ? [] : o.lines)).filter((l) => l.status !== "removed" && l.status !== "voided");
+  const lines = paidLines(tab);
   const lastPaid = tab.payments.map((p) => p.paidAt).filter(Boolean).at(-1);
   const when = lastPaid ? WHEN.format(new Date(lastPaid)) : null;
 
   return (
-    <div className="flex flex-col items-center px-[20px] pb-[60px] pt-[129px] text-center tab:px-[40px] tab:pb-[100px] tab:pt-[133px]">
-      <h1 className="trim font-display text-[30px] leading-none text-white tab:text-[60px]">Thank you, {tab.me.name}</h1>
-      <p className="trim mt-[13px] font-jakarta text-[10px] text-white/80 tab:mt-[25px] tab:text-[20px]">Your table is settled. Have a lovely night.</p>
-
-      <section aria-label="Receipt" className="mt-[12px] w-full max-w-[362px] rounded-[10px] border border-gold-line bg-card px-[22px] pb-[18px] pt-[22px] text-left tab:mt-[38px] tab:max-w-[754px] tab:rounded-[20px] tab:px-[40px] tab:pb-[30px] tab:pt-[23px]">
-        <Wordmark className="text-[12px] tab:text-[20px]" />
-        <p className="trim mt-[8px] font-jakarta text-[10px] text-white/80 tab:mt-[10px] tab:text-[20px]">
+    <Centered
+      badge={
+        <Badge tone="ok">
+          <IconCheck className="size-[30px]" />
+        </Badge>
+      }
+      title={`Thank you, ${tab.me.name}`}
+      sub="Your table is settled. Have a lovely night."
+    >
+      <Card aria-label="Receipt" role="region" className="mt-[24px] w-full px-[20px] pb-[18px] pt-[20px] text-left">
+        <Wordmark className="text-[14px]" />
+        <p className="pt-[10px] text-[13px] leading-[18.85px] text-muted">
           Receipt · Table {tableNumber}
           {when && ` · ${when}`}
         </p>
-        <Rule className="mt-[17px] tab:mt-[24px]" />
-        <ul>
+        <ul className="border-b border-[#1f1d19] pt-[6px]">
           {lines.map((line) => (
-            <SummaryLine key={line.id} line={line} shared={shared} />
-          ))}
-        </ul>
-        <div className="flex flex-col gap-[10px] py-[10px] font-jakarta text-[10px] text-white tab:gap-[20px] tab:py-[22px] tab:text-[20px]">
-          <Row label="Subtotal" value={formatNaira(tab.subtotalKobo)} />
-          <Row label={`Service fee (${pct(tab.serviceFeeBps)})`} value={formatNaira(tab.serviceFeeKobo)} />
-          <Row label={`Consumption tax (${pct(tab.consumptionTaxBps)})`} value={formatNaira(tab.consumptionTaxKobo)} />
-        </div>
-        <Rule />
-        <div className="flex items-baseline justify-between pt-[12px] tab:pt-[19px]">
-          <span className="trim font-jakarta text-[20px] font-semibold text-white tab:text-[30px]">Total paid</span>
-          <span className="trim font-jakarta text-[20px] font-medium text-white tab:text-[30px]">{formatNaira(tab.paidKobo)}</span>
-        </div>
-        <ul className="mt-[19px] flex flex-col gap-[8px] font-jakarta text-[10px] text-white/80 tab:mt-[28px] tab:gap-[14px] tab:text-[20px]">
-          {tab.payments.map((p) => (
-            <li key={p.id} className="flex justify-between gap-3">
-              <span className="trim truncate-trim">
-                POS · {METHOD[p.method ?? "card"] ?? "Card"} · Ref {p.reference}
+            <li key={line.id} className="flex items-center gap-[12px] border-b border-[#1f1d19] py-[12px] last:border-b-0">
+              <Photo photo={line.photo} name={line.name} station={line.station} width={120} className="size-[40px] shrink-0 rounded-[10px]" />
+              <span className="min-w-0 flex-1 truncate text-[14px] leading-[20.3px] text-muted">
+                <span className="font-bold text-fg">{line.name}</span> x{line.quantity}
+                {shared && ` · ${line.mine ? "You" : (line.placedBy ?? "Guest")}`}
               </span>
-              {tab.payments.length > 1 && <span className="trim">{formatNaira(p.amountKobo)}</span>}
+              <span className="shrink-0 text-[14px] leading-[20.3px] text-fg">{formatNaira(line.unitPriceKobo * line.quantity)}</span>
             </li>
           ))}
         </ul>
-      </section>
+        <Breakdown rows={chargeRows(tab)} total={formatNaira(tab.paidKobo)} totalLabel="Total paid" />
+        <ul className="flex flex-col gap-[6px] pt-[14px] text-[12px] leading-[17.4px] text-muted">
+          {tab.payments.map((p, i) => (
+            <li key={p.id} className="flex justify-between gap-3">
+              <span className="min-w-0 truncate">
+                {tab.payments.length > 1 && `Bill ${i + 1} · `}{PAID_BY[p.method ?? "card"] ?? "Paid"}
+              </span>
+              {tab.payments.length > 1 && <span className="shrink-0">{formatNaira(p.amountKobo)}</span>}
+            </li>
+          ))}
+        </ul>
+      </Card>
 
-      <TButton className="mt-[20px] h-[35px] w-full max-w-[362px] tab:mt-[30px] tab:h-[50px] tab:max-w-[754px]" onClick={onNewOrder} disabled={pending}>
+      <Btn className="mt-[16px] w-full" onClick={onNewOrder} disabled={pending}>
         Start a new order
-      </TButton>
-    </div>
+      </Btn>
+    </Centered>
   );
 }

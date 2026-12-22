@@ -6,6 +6,13 @@ import type { LineStatus, OrderStatus, Station, TableStatus } from "@/lib/types"
 /** waiterName: the table's own waiter, named on the guest's screens ("Tunde will confirm it"). */
 export type TableInfo = { id: string; number: number; section: string; status: TableStatus; waiterName: string | null };
 
+/** Someone at the table has called the waiter and they haven't answered yet (T-06): the phone shows "Waiter is coming". */
+export async function tableHelpPending(tableId: string): Promise<boolean> {
+  const { count, error } = await db().from("alerts").select("id", { count: "exact", head: true }).eq("table_id", tableId).eq("type", "help").is("acknowledged_at", null);
+  if (error) throw new Error(error.message);
+  return (count ?? 0) > 0;
+}
+
 /** The table behind a QR token. The token is random and never contains the table number. */
 export async function getTableByToken(token: string): Promise<TableInfo | null> {
   if (!/^[A-Za-z0-9_-]{6,64}$/.test(token)) return null;
@@ -37,13 +44,16 @@ export type TabLine = {
 /** confirmed: a waiter confirmed it (the table's first order); later orders go straight to the stations. */
 export type TabOrder = { id: string; number: number; status: OrderStatus; rejectedReason: string | null; createdAt: string; confirmed: boolean; lines: TabLine[] };
 
-export type TabPayment = { id: string; amountKobo: number; method: string | null; reference: string; paidAt: string | null; payer: string | null };
+/** No POS reference: it is for staff only and never sent to the guest's phone (22 Dec). */
+export type TabPayment = { id: string; amountKobo: number; method: string | null; paidAt: string | null; payer: string | null };
 
 export type TabView = {
   tabId: string;
   type: "shared" | "private";
   status: "open" | "closed";
   splitCount: number | null;
+  /** Bills of the split already paid (payments made since the split was chosen). */
+  splitPaidCount: number;
   me: { guestId: string; name: string };
   others: string[];
   orders: TabOrder[];
@@ -61,6 +71,7 @@ export type TabView = {
   /** Set once the guests asked to split equally: what each payer still to pay owes now (same as the waiter sees). */
   splitAmounts: number[] | null;
   billRequested: boolean;
+  /** Someone at the table called the waiter, who hasn't answered yet. */
   helpPending: boolean;
   /** The table's first order is waiting for the waiter (on any tab at the table): no more orders or paying yet. */
   awaitingConfirmation: boolean;
@@ -102,7 +113,7 @@ export async function getGuestTab(table: TableInfo, guestId: string): Promise<Ta
   if (mErr) throw new Error(mErr.message);
 
   // Rates are read with a fallback so the page still works before the charges migration is applied.
-  type Tab = { id: string; type: "shared" | "private"; status: "open" | "closed"; split_count: number | null; service_fee_bps?: number; consumption_tax_bps?: number };
+  type Tab = { id: string; type: "shared" | "private"; status: "open" | "closed"; split_count: number | null; split_payments_before?: number; service_fee_bps?: number; consumption_tax_bps?: number };
   const tabs = (membership ?? []).map((m) => m.tabs as unknown as Tab);
   // Prefer an open tab; fall back to the latest closed one so the guest can see their receipt.
   const tab = tabs.find((t) => t.status === "open") ?? tabs[0];
@@ -117,8 +128,9 @@ export async function getGuestTab(table: TableInfo, guestId: string): Promise<Ta
       )
       .eq("tab_id", tab.id)
       .order("created_at", { ascending: true }),
-    supabase.from("payments").select("id, amount_kobo, method, reference, paid_at, status, guests(name)").eq("tab_id", tab.id).eq("status", "paid").order("paid_at"),
-    supabase.from("alerts").select("type").eq("tab_id", tab.id).is("acknowledged_at", null).in("type", ["help", "bill_request"]),
+    supabase.from("payments").select("id, amount_kobo, method, paid_at, status, guests(name)").eq("tab_id", tab.id).eq("status", "paid").order("paid_at"),
+    // A bill request belongs to this tab; a call for the waiter belongs to the table (anyone at it may have called).
+    supabase.from("alerts").select("type").is("acknowledged_at", null).or(`and(tab_id.eq.${tab.id},type.eq.bill_request),and(table_id.eq.${table.id},type.eq.help)`),
     // The first order may be on another guest's tab at this table: it holds up everyone (agreed 10 Dec).
     supabase
       .from("orders")
@@ -166,7 +178,6 @@ export async function getGuestTab(table: TableInfo, guestId: string): Promise<Ta
     id: p.id,
     amountKobo: p.amount_kobo,
     method: p.method,
-    reference: p.reference,
     paidAt: p.paid_at,
     payer: (p.guests as unknown as { name: string } | null)?.name ?? null,
   }));
@@ -175,6 +186,8 @@ export async function getGuestTab(table: TableInfo, guestId: string): Promise<Ta
   const consumptionTaxBps = tab.consumption_tax_bps ?? TABLE_CONSUMPTION_TAX_BPS;
   const charges = tableCharges(subtotalKobo, serviceFeeBps, consumptionTaxBps);
   const alertTypes = new Set((alertsRes.data ?? []).map((a) => a.type));
+  // Bills of the split already paid: payments since the guests chose to split (migration 20261222000400; 0 before).
+  const splitPaid = Math.max(0, payments.length - (tab.split_payments_before ?? 0));
   const liveLines = orders.flatMap((o) => o.lines).filter((l) => l.status !== "removed" && l.status !== "voided");
 
   return {
@@ -182,6 +195,7 @@ export async function getGuestTab(table: TableInfo, guestId: string): Promise<Ta
     type: tab.type,
     status: tab.status,
     splitCount: tab.split_count,
+    splitPaidCount: splitPaid,
     me: { guestId, name: meName },
     others: [...names.entries()].filter(([id]) => id !== guestId).map(([, n]) => n),
     orders,
@@ -194,7 +208,7 @@ export async function getGuestTab(table: TableInfo, guestId: string): Promise<Ta
     totalKobo: charges.totalKobo,
     paidKobo,
     balanceKobo: charges.totalKobo - paidKobo,
-    splitAmounts: remainingShares(charges.totalKobo - paidKobo, tab.split_count, payments.length),
+    splitAmounts: remainingShares(charges.totalKobo - paidKobo, tab.split_count, splitPaid),
     billRequested: tab.status === "open" && (alertTypes.has("bill_request") || (table.status === "bill_requested" && tab.split_count !== null)),
     helpPending: alertTypes.has("help"),
     awaitingConfirmation: (waitingRes.data ?? []).length > 0,

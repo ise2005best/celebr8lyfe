@@ -5,7 +5,7 @@ import { Photo } from "@/components/ui/photo";
 import { formatNaira } from "@/lib/money";
 import { cn } from "@/lib/cn";
 import type { Menu, MenuItem } from "@/lib/types";
-import { TButton, TitleRow } from "./ui";
+import { IconBack, IconMinus, IconPlus } from "@/components/ui/icons";
 
 type Group = { id: string; chip: string; title: string; items: MenuItem[] };
 
@@ -19,13 +19,17 @@ type Props = {
   onSetQuantity: (item: MenuItem, quantity: number) => void;
 };
 
-// Height of the sticky chip strip (66 px on a phone, 100 on a tablet), read from the page when it's there.
-const stripHeight = () => document.getElementById("menu-chips")?.offsetHeight ?? 66;
+// Height of the sticky chip strip (56 px: 20 above the 36 px chips), read from the page when it's there.
+const stripHeight = () => document.getElementById("menu-chips")?.offsetHeight ?? 56;
 
-/** T-03 menu, as the Figma: back + serif title + Create Your Drink, chips that follow the scroll, rows with a photo. */
+/**
+ * T-03 menu, as the v2 Figma (Menu · Phone 402 / Tablet 834, 22 Dec): back + serif title + Create Your Drink, a line on
+ * where things are made, chips that follow the scroll, then rows with the text left and the photo with Add (or − 1 +)
+ * right. On a tablet the page is a centred 640 px column.
+ */
 export function MenuView({ menu, onBack, onOpen, onBuild, quantityOf, onSetQuantity }: Props) {
   const groups: Group[] = [
-    ...(menu.bestSellers.length ? [{ id: "best", chip: "Best sellers", title: "Best Sellers", items: menu.bestSellers }] : []),
+    ...(menu.bestSellers.length ? [{ id: "best", chip: "Best sellers", title: "Best sellers", items: menu.bestSellers }] : []),
     ...menu.sections.filter((s) => s.items.length).map((s) => ({ id: s.id, chip: s.name, title: s.name, items: s.items })),
   ];
   const [active, setActive] = useState(groups[0]?.id);
@@ -59,21 +63,29 @@ export function MenuView({ menu, onBack, onOpen, onBuild, quantityOf, onSetQuant
   };
 
   return (
-    <div className="pb-[140px] tab:pb-[220px]">
-      <div className="pt-[30px] tab:pt-[55px]">
-        <TitleRow
-          title="Menu"
-          onBack={onBack}
-          action={
-            <TButton onClick={onBuild} className="h-[28px] w-[111px] tab:h-[46px] tab:w-[191px]">
-              Create Your Drink
-            </TButton>
-          }
-        />
+    <div data-v2 className="px-[16px] pb-[110px] pt-[20px] font-jakarta text-fg tab:mx-auto tab:max-w-[640px] tab:px-[28px] tab:pb-[130px] tab:pt-[32px]">
+      <div className="flex items-center gap-[12px]">
+        <button
+          type="button"
+          onClick={onBack}
+          aria-label="Back"
+          className="flex size-[40px] shrink-0 items-center justify-center rounded-[12px] bg-overlay text-[#e8e4da] active:opacity-75"
+        >
+          <IconBack className="size-[20px]" />
+        </button>
+        <h1 className="font-display text-[32px] leading-[1.05] tracking-[-0.01em] tab:text-[40px]">Menu</h1>
+        <button
+          type="button"
+          onClick={onBuild}
+          className="ml-auto flex h-[40px] shrink-0 items-center rounded-[12px] bg-gold-soft px-[18px] text-[14px] font-semibold text-gold active:opacity-75"
+        >
+          Create Your Drink
+        </button>
       </div>
+      <p className="pt-[6px] text-[14px] leading-[20.3px] text-muted">Drinks are with the bar, food with the kitchen.</p>
 
-      <div id="menu-chips" className="sticky top-0 z-30 bg-bg pt-[23px] tab:pt-[36px]">
-        <div ref={tabsRef} className="no-scrollbar flex gap-[8px] overflow-x-auto px-[22px] tab:gap-[28px] tab:px-[54px]">
+      <div id="menu-chips" className="sticky top-0 z-30 -mx-[16px] bg-bg px-[16px] pt-[20px] tab:-mx-[28px] tab:px-[28px]">
+        <div ref={tabsRef} className="no-scrollbar flex gap-[8px] overflow-x-auto">
           {groups.map((g) => (
             <button
               key={g.id}
@@ -82,23 +94,22 @@ export function MenuView({ menu, onBack, onOpen, onBuild, quantityOf, onSetQuant
               aria-pressed={active === g.id}
               onClick={(e) => jump(g.id, e.timeStamp)}
               className={cn(
-                "flex h-[28px] shrink-0 items-center whitespace-nowrap rounded-[5px] px-[11px] font-jakarta text-[10px] font-medium tab:h-[46px] tab:rounded-[10px] tab:px-[14px] tab:text-[20px]",
-                active === g.id ? "bg-gold text-[#0a0a0a]" : "bg-card text-white/80 ring-1 ring-inset ring-gold-line",
+                "flex h-[36px] shrink-0 items-center whitespace-nowrap rounded-[12px] px-[14px] text-[14px] leading-[20.3px]",
+                active === g.id ? "bg-gold-soft font-semibold text-gold" : "bg-[#1f1d19] font-medium text-[#e8e4da]",
               )}
             >
-              <span className="trim">{g.chip}</span>
+              {g.chip}
             </button>
           ))}
         </div>
-        <div className="ml-[22px] mr-[21px] mt-[13.5px] h-px bg-white/20 tab:ml-[54px] tab:mr-[50px] tab:mt-[17px]" />
       </div>
 
       {groups.map((g) => (
-        <section key={g.id} id={`sec-${g.id}`} className="pl-[22px] pr-[21px] pt-[23.5px] tab:pl-[54px] tab:pr-[50px] tab:pt-[61px]">
-          <h2 className="trim font-jakarta text-[20px] font-semibold leading-none text-white tab:text-[30px]">{g.title}</h2>
-          <ul className="mt-[24px] tab:mt-[25px]">
-            {g.items.map((item, i) => (
-              <ItemRow key={`${g.id}-${item.id}`} item={item} first={i === 0} quantity={quantityOf(item)} onOpen={() => onOpen(item)} onSet={(q) => onSetQuantity(item, q)} />
+        <section key={g.id} id={`sec-${g.id}`}>
+          <h2 className="pt-[18px] text-[20px] font-bold leading-[29px]">{g.title}</h2>
+          <ul>
+            {g.items.map((item) => (
+              <ItemRow key={`${g.id}-${item.id}`} item={item} quantity={quantityOf(item)} onOpen={() => onOpen(item)} onSet={(q) => onSetQuantity(item, q)} />
             ))}
           </ul>
         </section>
@@ -107,47 +118,43 @@ export function MenuView({ menu, onBack, onOpen, onBuild, quantityOf, onSetQuant
   );
 }
 
-function ItemRow({ item, first, quantity, onOpen, onSet }: { item: MenuItem; first: boolean; quantity: number; onOpen: () => void; onSet: (q: number) => void }) {
+function ItemRow({ item, quantity, onOpen, onSet }: { item: MenuItem; quantity: number; onOpen: () => void; onSet: (q: number) => void }) {
+  // The Figma's controls are 36–38 px; ::after takes each tap area to at least 40 px.
+  const step = "relative flex size-[36px] items-center justify-center rounded-[12px] bg-overlay text-fg after:absolute after:-inset-[2px] active:opacity-75";
   return (
-    <li className={cn("flex items-start justify-between pb-[25px] tab:pb-[46px]", !first && "border-t border-white/20 pt-[25px] tab:pt-[28px]")}>
-      {/* Both columns are 103 px: the photo plus the Add button that hangs 8 px below it. The text is centred on that. */}
-      <div className="flex h-[103px] w-[245px] min-w-0 items-center tab:h-[206px] tab:w-[500px]">
-        <button type="button" onClick={onOpen} className="flex w-full min-w-0 flex-col items-start text-left">
-          {item.isStaffPick && <span className="trim mb-[15px] font-inter text-[10px] font-medium text-gold tab:mb-[20px] tab:text-[20px]">Staff pick</span>}
-          <h3 className="trim font-jakarta text-[20px] font-semibold leading-[1.2] text-white/80 tab:text-[30px]">{item.name}</h3>
-          {/* At most two lines: clipped (not line-clamp, which would undo the trim), leaving room for descenders. */}
-          <p className="trim mt-[15px] max-h-[21.5px] w-[188px] max-w-full font-jakarta text-[10px] leading-[14px] text-white/80 tab:mt-[20px] tab:max-h-[40px] tab:w-[456px] tab:text-[20px] tab:leading-[25px] [overflow-clip-margin:3px] [overflow:clip]">{item.description}</p>
-          <span className="trim mt-[20px] font-jakarta text-[12px] font-medium text-white tab:mt-[30px] tab:text-[30px]">{formatNaira(item.priceKobo)}</span>
+    <li className="flex items-center gap-[14px] border-b border-line py-[16px]">
+      <button type="button" onClick={onOpen} className="flex min-w-0 flex-1 flex-col items-start text-left">
+        {item.isStaffPick && <span className="text-[12px] font-bold leading-[17.4px] text-gold">Staff pick</span>}
+        <h3 className="text-[18px] font-semibold leading-[26.1px]">{item.name}</h3>
+        {item.description && <p className="line-clamp-2 pt-[4px] text-[14px] leading-[20.3px] text-muted">{item.description}</p>}
+        <span className="pt-[8px] text-[18px] font-semibold leading-[26.1px]">{formatNaira(item.priceKobo)}</span>
+      </button>
+      <div className="flex shrink-0 flex-col items-center gap-[8px]">
+        <button type="button" onClick={onOpen} className="block overflow-hidden rounded-[14px]" aria-label={`About ${item.name}`}>
+          <Photo photo={item.photo} name={item.name} station={item.station} width={240} className="size-[96px] tab:size-[112px]" />
         </button>
-      </div>
-      <div className="relative h-[103px] w-[95px] shrink-0 tab:mr-[17px] tab:h-[206px] tab:w-[190px]">
-        <button type="button" onClick={onOpen} className="block overflow-hidden rounded-[5px] tab:rounded-[10px]" aria-label={`About ${item.name}`}>
-          <Photo photo={item.photo} name={item.name} station={item.station} width={240} className="size-[95px] tab:size-[190px]" />
-        </button>
-        <div className="absolute left-1/2 top-[87px] h-[16px] w-[49.5px] -translate-x-1/2 tab:top-[174px] tab:h-[32px] tab:w-[99px]">
-          {quantity === 0 ? (
-            <button
-              type="button"
-              onClick={() => onSet(1)}
-              aria-label={`Add ${item.name}`}
-              className="relative flex h-full w-full items-center justify-center rounded-[2px] bg-gold font-jakarta text-[10px] font-medium text-[#0a0a0a] after:absolute after:-inset-x-3 after:-inset-y-3.5 active:opacity-80 tab:rounded-[4px] tab:text-[20px] tab:after:-inset-y-1.5"
-            >
-              <span className="trim">Add</span>
+        {quantity === 0 ? (
+          <button
+            type="button"
+            onClick={() => onSet(1)}
+            aria-label={`Add ${item.name}`}
+            className="relative flex h-[38px] items-center justify-center rounded-[12px] bg-gold-soft px-[20px] text-[14px] font-semibold text-gold after:absolute after:-inset-y-[1px] after:inset-x-0 active:opacity-75"
+          >
+            Add
+          </button>
+        ) : (
+          <div className="flex items-center gap-[4px]">
+            <button type="button" onClick={() => onSet(quantity - 1)} aria-label={`One less ${item.name}`} className={step}>
+              <IconMinus className="size-[20px]" />
             </button>
-          ) : (
-            <div className="flex h-full w-full items-center justify-between rounded-[2px] bg-card font-jakarta text-white/80 ring-1 ring-inset ring-gold-line tab:rounded-[4px]">
-              <button type="button" onClick={() => onSet(quantity - 1)} aria-label={`One less ${item.name}`} className="relative h-full w-[16px] text-[10px] after:absolute after:-inset-x-2 after:-inset-y-3.5 tab:w-[32px] tab:text-[20px] tab:after:-inset-y-1.5">
-                <span className="trim">-</span>
-              </button>
-              <span className="trim text-[8px] tab:text-[16px]" aria-label={`${quantity} in your order`}>
-                {quantity}
-              </span>
-              <button type="button" onClick={() => onSet(quantity + 1)} aria-label={`One more ${item.name}`} className="relative h-full w-[16px] text-[10px] after:absolute after:-inset-x-2 after:-inset-y-3.5 tab:w-[32px] tab:text-[20px] tab:after:-inset-y-1.5">
-                <span className="trim">+</span>
-              </button>
-            </div>
-          )}
-        </div>
+            <span className="w-[24px] text-center text-[14px] font-bold leading-[20.3px]" aria-label={`${quantity} in your order`}>
+              {quantity}
+            </span>
+            <button type="button" onClick={() => onSet(quantity + 1)} aria-label={`One more ${item.name}`} className={step}>
+              <IconPlus className="size-[20px]" />
+            </button>
+          </div>
+        )}
       </div>
     </li>
   );
