@@ -1,5 +1,6 @@
 "use client";
 
+import { Pill } from "@/components/ui/pill";
 import type { ReactNode } from "react";
 import { IconChevron, IconPlus } from "@/components/ui/icons";
 import { Photo } from "@/components/ui/photo";
@@ -41,9 +42,15 @@ export function HomeScreen({ featured, bestSellers, onOrder, onBuild, onVip, onE
             <h2 className="my-[0.26rem] text-[2.2rem] font-semibold leading-tight">{featured.item.name}</h2>
             <p className="line-clamp-3 text-[0.95rem] text-[#e8e4da]">{featured.headline}</p>
             <div className="mt-[1.03rem] flex items-center gap-[0.69rem]">
-              <KioskButton aria-label={`Add ${featured.item.name}`} onClick={() => onAdd(featured.item)}>
-                Add
-              </KioskButton>
+              {featured.item.soldOut !== null ? (
+                <Pill tone="bad" className="h-[1.7rem] gap-[0.4rem] px-[0.75rem] text-[0.85rem]">
+                  Sold out
+                </Pill>
+              ) : (
+                <KioskButton aria-label={`Add ${featured.item.name}`} onClick={() => onAdd(featured.item)}>
+                  Add
+                </KioskButton>
+              )}
               <span className="tnum text-[1.42rem] font-bold">{formatNaira(featured.item.priceKobo)}</span>
             </div>
           </div>
@@ -75,14 +82,20 @@ export function HomeScreen({ featured, bestSellers, onOrder, onBuild, onVip, onE
                       <div className="truncate text-[0.95rem] font-semibold">{item.name}</div>
                       <div className="tnum text-[0.9rem] text-muted">{formatNaira(item.priceKobo)}</div>
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => onAdd(item)}
-                      aria-label={`Add ${item.name}`}
-                      className="flex size-[3.1rem] shrink-0 items-center justify-center rounded-[0.52rem] bg-gold text-black active:opacity-75"
-                    >
-                      <IconPlus className="size-[1.2rem]" strokeWidth={2.2} />
-                    </button>
+                    {item.soldOut !== null ? (
+                      <Pill tone="bad" className="h-[1.7rem] gap-[0.4rem] px-[0.75rem] text-[0.85rem]">
+                        Sold out
+                      </Pill>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => onAdd(item)}
+                        aria-label={`Add ${item.name}`}
+                        className="flex size-[3.1rem] shrink-0 items-center justify-center rounded-[0.52rem] bg-gold text-black active:opacity-75"
+                      >
+                        <IconPlus className="size-[1.2rem]" strokeWidth={2.2} />
+                      </button>
+                    )}
                   </div>
                 </div>
               ))}

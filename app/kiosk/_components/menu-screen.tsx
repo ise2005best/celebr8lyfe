@@ -1,5 +1,6 @@
 "use client";
 
+import { Pill } from "@/components/ui/pill";
 import { useState, type ReactNode } from "react";
 import { Photo } from "@/components/ui/photo";
 import type { Cart } from "@/components/ordering/use-cart";
@@ -81,7 +82,11 @@ export function MenuScreen({
                   {/* A compact stepper beside the price; in a card too narrow for both it wraps under the price, never out of the card. */}
                   <div className="mt-auto flex flex-wrap items-center justify-between gap-[0.43rem]">
                     <span className="tnum text-[1.2rem] font-bold">{formatNaira(item.priceKobo)}</span>
-                    {line ? (
+                    {item.soldOut !== null ? (
+                      <Pill tone="bad" className="h-[1.7rem] gap-[0.4rem] px-[0.75rem] text-[0.85rem]">
+                        Sold out
+                      </Pill>
+                    ) : line ? (
                       <KioskStepper compact value={line.quantity} onChange={(q) => cart.setQuantity(line.key, q)} label={`${item.name} quantity`} />
                     ) : (
                       <KioskButton variant="tint" aria-label={`Add ${item.name}`} onClick={() => onAdd(item)}>

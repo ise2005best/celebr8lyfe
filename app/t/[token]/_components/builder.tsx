@@ -88,7 +88,9 @@ export function TableBuilder({ options, rules, onBack, onAdd }: Props) {
         {stepOptions.map((option) => {
           const on = selected.includes(option.id);
           const blockedBy = on ? [] : blockers(option.id, selected, rules);
-          const blocked = blockedBy.length > 0;
+          // I-04: a choice stock can't cover is greyed out like a blocked pair, and says so.
+          const soldOut = !on && option.soldOut !== null;
+          const blocked = blockedBy.length > 0 || soldOut;
           return (
             <button
               key={option.id}
@@ -100,7 +102,7 @@ export function TableBuilder({ options, rules, onBack, onAdd }: Props) {
             >
               <span className={cn("block truncate pr-[22px] text-[15px] font-semibold leading-[21.75px]", blocked ? "text-subtle" : "text-fg")}>{option.name}</span>
               <span className={cn("block truncate text-[13px] leading-[18.85px]", blocked ? "text-subtle" : "text-muted")}>
-                {blocked ? `Doesn’t go with ${blockedBy.map(nameOf).join(", ")}` : option.priceKobo ? `+ ${formatNaira(option.priceKobo)}` : "Included"}
+                {soldOut ? "Sold out" : blocked ? `Doesn’t go with ${blockedBy.map(nameOf).join(", ")}` : option.priceKobo ? `+ ${formatNaira(option.priceKobo)}` : "Included"}
               </span>
               {on && <IconCheck className="absolute right-[14px] top-[14px] size-[16px] text-gold" />}
             </button>

@@ -192,7 +192,7 @@ export function WaiterApp({ me, view, menu }: { me: Me; view: WaiterView; menu: 
                 </div>
               </Section>
             )}
-            {page === "stock" && <StockScreen items={stock} onChanged={reloadStock} />}
+            {page === "stock" && <StockScreen items={stock} me={me} onChanged={reloadStock} />}
             {page === "kiosk" && <UnpaidKiosk orders={view.unpaidKiosk} onPay={setKioskPay} />}
           </main>
         </div>

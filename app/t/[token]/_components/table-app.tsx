@@ -1,5 +1,6 @@
 "use client";
 
+import { soldOutIn } from "@/lib/drinks";
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { ConnectionBanner } from "@/components/ui/connection-banner";
@@ -280,6 +281,7 @@ export function TableApp({ token, table, menu, tab, helpPending: tableHelp }: Pr
       {screen === "order" && (
         <OrderPage
           cart={cart}
+          soldOut={(line) => soldOutIn(menu, line)}
           join={
             !tab || mustJoin ? (
               <JoinForm

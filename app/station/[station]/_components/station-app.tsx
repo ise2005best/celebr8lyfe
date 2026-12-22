@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ConnectionBanner } from "@/components/ui/connection-banner";
 import { Wordmark } from "@/components/ui/wordmark";
-import { IconCheck, IconClock } from "@/components/ui/icons";
+import { IconCheck, IconClock, IconWarning } from "@/components/ui/icons";
 import { Pill } from "@/components/ui/pill";
 import { timer } from "@/components/staff/format";
 import { SoundBanner } from "@/components/staff/sound-banner";
@@ -12,7 +12,7 @@ import { useChimeOnNew, useNow } from "@/components/staff/use-alert-sound";
 import { useRun } from "@/components/staff/use-run";
 import { staffSignOut } from "@/app/staff-actions";
 import { KioskPayDialog } from "@/app/waiter/_components/dialogs";
-import type { StationView, Ticket } from "@/lib/data/staff";
+import type { LowStock, StationView, Ticket } from "@/lib/data/staff";
 import { formatNaira } from "@/lib/money";
 import { useLive } from "@/lib/realtime/use-live";
 import { cn } from "@/lib/cn";
@@ -26,12 +26,15 @@ const LATE_MIN = 15;
 /** B-01…B-03: tickets in order of arrival, a timer that turns amber then red, one tap to mark Ready. */
 export function StationApp({ station, name, staffName, view }: { station: Station; name: string; staffName: string; view: StationView }) {
   // The bar also listens to the floor, so a pay-at-the-bar order shows as paid as soon as a waiter takes payment.
-  const { online } = useLive(station === "bar" ? [`station:${station}`, "floor"] : [`station:${station}`], { pollMs: 20_000 });
+  // "stock" brings low-stock alerts (B-05) as soon as an order or a waiter's count changes an ingredient.
+  const { online } = useLive(station === "bar" ? [`station:${station}`, "floor", "stock"] : [`station:${station}`, "stock"], { pollMs: 20_000 });
   const now = useNow(1000);
   // Each ticket locks on its own while its tap is in flight (or held offline), so the rest of the board stays usable.
   const { runFor, isBusy, error } = useRun();
   const [paying, setPaying] = useState<Ticket | null>(null);
   useChimeOnNew(view.tickets.map((t) => t.orderId), "ticket");
+  // B-05: chimes when an ingredient turns low, and again when it runs out.
+  useChimeOnNew(view.lowStock.map((i) => `${i.id}:${i.state}`), "alert");
 
   const fresh = view.tickets.filter((t) => t.lines.every((l) => l.status === "sent")).length;
   const late = now ? view.tickets.filter((t) => now - new Date(t.sentAt).getTime() >= LATE_MIN * 60_000).length : 0;
@@ -82,6 +85,13 @@ export function StationApp({ station, name, staffName, view }: { station: Statio
       {error && <p className="mx-6 mt-4 rounded-xl bg-[#331613] px-3 py-2 text-sm text-[#f28b80]">{error}</p>}
 
       <main className="flex-1 px-[22px] pb-7 pt-[18px]">
+        {view.lowStock.length > 0 && (
+          <ul aria-label="Low stock" className="mb-3.5 flex flex-col gap-2">
+            {view.lowStock.map((i) => (
+              <LowStockAlert key={i.id} item={i} />
+            ))}
+          </ul>
+        )}
         <div className="grid items-start gap-3.5 landscape:grid-cols-[1.1fr_1.1fr_0.9fr] portrait:grid-cols-2">
           <Column title="New" count={newTickets.length} hint="Oldest first · chimes on arrival">
             {newTickets.length === 0 ? <Empty>New orders appear here in the order they arrive.</Empty> : newTickets.map(ticketCard)}
@@ -237,5 +247,36 @@ function TicketCard({ ticket, now, busy, onStart, onReady, onPaid }: { ticket: T
         </button>
       )}
     </article>
+  );
+}
+
+const amount = (n: number, unit: LowStock["unit"]) => `${new Intl.NumberFormat("en-NG", { maximumFractionDigits: 1 }).format(n)}${unit === "piece" ? "" : ` ${unit}`}`;
+
+function listNames(names: string[]) {
+  const shown = names.length > 4 ? [...names.slice(0, 3), `${names.length - 3} more`] : names;
+  return shown.length === 1 ? shown[0] : `${shown.slice(0, -1).join(", ")} and ${shown[shown.length - 1]}`;
+}
+
+/**
+ * B-05, v2 Figma ("Bar tickets + low stock"): amber while low, red once out; stays until stock is added. No recipes.
+ * Red too when some is left but not enough for one more of an item (I-04): that item is sold out on the menus.
+ */
+function LowStockAlert({ item }: { item: LowStock }) {
+  const out = item.state === "out";
+  const empty = item.stock <= 0;
+  const soldOut = item.soldOut.length > 0 ? `${listNames(item.soldOut)} ${item.soldOut.length === 1 ? "is" : "are"} now sold out on the kiosk and tables` : null;
+  const detail = out
+    ? empty
+      ? (soldOut ?? "Stays here until stock is added")
+      : [`Only ${amount(item.stock, item.unit)} left`, soldOut, "stays here until stock is added"].filter(Boolean).join(" · ")
+    : [`${amount(item.stock, item.unit)} left`, item.lowAt !== null && `low-stock level ${amount(item.lowAt, item.unit)}`, "stays here until stock is added"].filter(Boolean).join(" · ");
+  return (
+    <li role="alert" className={cn("flex items-center gap-3 rounded-[14px] border px-4 py-3", out ? "border-[#f28b8033] bg-[#331613]" : "border-[#f2b65a33] bg-[#2e2210]")}>
+      <IconWarning className={cn("size-[22px] shrink-0", out ? "text-[#f28b80]" : "text-[#f2b65a]")} />
+      <div className="min-w-0 flex-1 text-sm leading-[20.3px]">
+        <p className={cn("font-bold", out ? "text-[#f28b80]" : "text-[#f2b65a]")}>{out ? (empty ? `${item.name} has run out` : `${item.name} is too low to serve`) : `${item.name} is running low`}</p>
+        <p className="text-[#e8e4da]">{detail}</p>
+      </div>
+    </li>
   );
 }

@@ -108,7 +108,9 @@ export function BuilderScreen({
           {stepOptions.map((option) => {
             const isOn = selected.includes(option.id);
             const blockedBy = isOn ? [] : blockers(option.id, selected, rules);
-            const blocked = blockedBy.length > 0;
+            // I-04: a choice stock can't cover is greyed out like a blocked pair, and says so.
+          const soldOut = !isOn && option.soldOut !== null;
+          const blocked = blockedBy.length > 0 || soldOut;
             return (
               <button
                 key={option.id}
@@ -126,7 +128,7 @@ export function BuilderScreen({
                   {isOn && <IconCheck className="ml-auto size-[1.1rem] shrink-0 text-gold" strokeWidth={2.4} />}
                 </span>
                 <span className="tnum text-[0.82rem] text-muted">
-                  {blocked ? `Doesn't go with ${blockedBy.map(nameOf).join(", ")}` : option.priceKobo ? `+ ${formatNaira(option.priceKobo)}` : "Included"}
+                  {soldOut ? "Sold out" : blocked ? `Doesn't go with ${blockedBy.map(nameOf).join(", ")}` : option.priceKobo ? `+ ${formatNaira(option.priceKobo)}` : "Included"}
                 </span>
               </button>
             );

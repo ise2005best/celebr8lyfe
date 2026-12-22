@@ -20,11 +20,14 @@ export type MenuItem = {
   station: Station;
   isStaffPick: boolean;
   bestSellerRank: number | null;
+  /** I-04: the ingredient that can't cover one more ("Out of lime tonight"), or null. Sold out: can't be added. */
+  soldOut: string | null;
 };
 
 export type MenuSection = { id: string; name: string; station: Station; items: MenuItem[] };
 
-export type DrinkOption = { id: string; type: DrinkOptionType; name: string; priceKobo: number; color: string };
+/** `soldOut`: the ingredient that can't cover one more (I-04), or null; the choice is greyed out. */
+export type DrinkOption = { id: string; type: DrinkOptionType; name: string; priceKobo: number; color: string; soldOut: string | null };
 
 export type Featured = { item: MenuItem; headline: string };
 

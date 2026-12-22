@@ -93,7 +93,9 @@ export function DrinkBuilder({ options, rules, onAdd, layout = "phone" }: Props)
           {stepOptions.map((option) => {
             const isOn = selected.includes(option.id);
             const blockedBy = isOn ? [] : blockers(option.id, selected, rules);
-            const blocked = blockedBy.length > 0;
+            // I-04: a choice stock can't cover is greyed out like a blocked pair, and says so.
+          const soldOut = !isOn && option.soldOut !== null;
+          const blocked = blockedBy.length > 0 || soldOut;
             return (
               <button
                 key={option.id}
@@ -113,7 +115,7 @@ export function DrinkBuilder({ options, rules, onAdd, layout = "phone" }: Props)
                   {isOn && <IconCheck className="h-5 w-5 shrink-0 text-gold" />}
                 </span>
                 <span className="mt-1 pl-6 text-sm text-muted tnum">
-                  {blocked ? `Doesn't go with ${blockedBy.map(nameOf).join(", ")}` : option.priceKobo ? `+ ${formatNaira(option.priceKobo)}` : "Included"}
+                  {soldOut ? "Sold out" : blocked ? `Doesn't go with ${blockedBy.map(nameOf).join(", ")}` : option.priceKobo ? `+ ${formatNaira(option.priceKobo)}` : "Included"}
                 </span>
               </button>
             );

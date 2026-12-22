@@ -133,7 +133,7 @@ export function KioskApp({ menu, simulator }: Props) {
             />
           )}
           {screen.name === "checkout" && (
-            <CheckoutScreen cart={cart} onBack={() => go(screen.back)} onPlaced={(order, guestName) => go({ name: "payment", order, guestName })} />
+            <CheckoutScreen cart={cart} menu={menu} onBack={() => go(screen.back)} onPlaced={(order, guestName) => go({ name: "payment", order, guestName })} />
           )}
           {screen.name === "payment" && (
             <PaymentScreen

@@ -1,5 +1,5 @@
 // Create Your Drink rules, shared by the kiosk and table builders. The server checks them again on send.
-import type { DrinkOption } from "@/lib/types";
+import type { CartLine, DrinkOption, Menu } from "@/lib/types";
 
 export type RulePair = [string, string];
 
@@ -43,4 +43,23 @@ export function toggleOption(selected: string[], option: DrinkOption, options: D
     return [...selected.filter((id) => !baseIds.has(id)), option.id];
   }
   return [...selected, option.id];
+}
+
+/**
+ * I-04: what ran out for a cart line, or null: its menu item's missing ingredient, or the first of its Create Your
+ * Drink choices that stock can't cover. A line the menu no longer lists isn't flagged here; the server refuses it.
+ */
+export function soldOutIn(menu: Menu, line: Pick<CartLine, "menuItemId" | "optionIds">): string | null {
+  if (line.menuItemId) {
+    for (const section of menu.sections) {
+      const item = section.items.find((i) => i.id === line.menuItemId);
+      if (item) return item.soldOut;
+    }
+    return null;
+  }
+  for (const id of line.optionIds ?? []) {
+    const option = menu.drinkOptions.find((o) => o.id === id);
+    if (option?.soldOut) return option.soldOut;
+  }
+  return null;
 }

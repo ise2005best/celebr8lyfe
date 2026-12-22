@@ -2,6 +2,7 @@
 
 const MESSAGES: Record<string, string> = {
   empty_order: "Your order is empty.",
+  sold_out: "Sorry, something in your order just sold out. It's marked on the menu now: please change your order.",
   item_unavailable: "Sorry, one of those items just sold out. Please check your order.",
   option_unavailable: "One of your drink choices just ran out. Please pick another.",
   blocked_combination: "Those two don't mix. Please change your drink.",

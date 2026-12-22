@@ -361,7 +361,19 @@ export type Ticket = {
 
 export type Pickup = { orderId: string; number: number; guestName: string | null; readyAt: string; lines: TicketLine[] };
 
-export type StationView = { tickets: Ticket[]; pickups: Pickup[] };
+/** B-05: an ingredient this station uses that has reached its low-stock level, or run out. */
+export type LowStock = {
+  id: string;
+  name: string;
+  unit: "ml" | "g" | "piece";
+  stock: number;
+  lowAt: number | null;
+  /** "out": at zero, or too little left to make one more of an item this station makes (it's sold out on the menus). */
+  state: "low" | "out";
+  /** This station's items the shortage has made sold out on the menus (I-04), for "… are now sold out on the kiosk and tables". */
+  soldOut: string[];
+};
+export type StationView = { tickets: Ticket[]; pickups: Pickup[]; lowStock: LowStock[] };
 
 type StationLineRow = {
   id: string;
@@ -390,7 +402,7 @@ type StationLineRow = {
 /** A station's open tickets (oldest first) and, at the bar, kiosk orders waiting to be collected. No recipes. */
 export async function getStationView(station: Station): Promise<StationView> {
   const supabase = db();
-  const [linesRes, unpaidRes] = await Promise.all([
+  const [linesRes, unpaidRes, lowStock] = await Promise.all([
     supabase
       .from("order_lines")
       .select(
@@ -409,6 +421,7 @@ export async function getStationView(station: Station): Promise<StationView> {
           .eq("pay_at_bar", true)
           .eq("status", "sent")
       : Promise.resolve({ data: [], error: null }),
+    getLowStock(station),
   ]);
   check([linesRes, unpaidRes], "Station load failed");
 
@@ -449,7 +462,53 @@ export async function getStationView(station: Station): Promise<StationView> {
   return {
     tickets: open.sort((a, b) => a.sentAt.localeCompare(b.sentAt)),
     pickups: [...pickups.values()].sort((a, b) => a.readyAt.localeCompare(b.readyAt)),
+    lowStock,
   };
+}
+
+/**
+ * B-05 / I-03 / I-04: ingredients at or below their low-stock level, or out, that this station uses: the bar sees what
+ * its drinks and Create Your Drink choices use, the kitchen what its dishes use. An ingredient in no recipe shows at
+ * both. An ingredient counts as out as soon as it can't cover one more of an item this station makes, even with some
+ * left (30 ml of gin when a Negroni takes 50): that item is sold out on the menus, and the station is told. Out first.
+ * Empty on a database without the inventory tables yet.
+ */
+async function getLowStock(station: Station): Promise<LowStock[]> {
+  const supabase = db();
+  const [ingRes, recipeRes] = await Promise.all([
+    supabase.from("ingredients").select("id, name, unit, stock, low_stock_at"),
+    supabase.from("recipe_lines").select("ingredient_id, drink_option_id, quantity, menu_items(name, available, station, menu_sections(default_station)), drink_options(name, available)"),
+  ]);
+  if (ingRes.error || recipeRes.error) return [];
+  type ItemRow = { name: string; available: boolean; station: Station | null; menu_sections: { default_station: Station } | { default_station: Station }[] | null };
+  type OptionRow = { name: string; available: boolean };
+  const stockOf = new Map((ingRes.data ?? []).map((i) => [i.id as string, Number(i.stock)]));
+  const used = new Map<string, Set<Station>>();
+  const soldOut = new Map<string, string[]>();
+  for (const r of recipeRes.data ?? []) {
+    const item = one(r.menu_items as ItemRow | ItemRow[] | null);
+    const option = one(r.drink_options as OptionRow | OptionRow[] | null);
+    const shown = item?.available ? item.name : option?.available ? `Create Your Drink: ${option.name}` : null;
+    const where: Station = r.drink_option_id ? "bar" : (item?.station ?? one(item?.menu_sections ?? null)?.default_station ?? "bar");
+    if (shown && where === station && (stockOf.get(r.ingredient_id as string) ?? 0) < Number(r.quantity)) {
+      const names = soldOut.get(r.ingredient_id as string) ?? [];
+      if (!names.includes(shown)) soldOut.set(r.ingredient_id as string, [...names, shown]);
+    }
+    const set = used.get(r.ingredient_id as string) ?? new Set<Station>();
+    set.add(where);
+    used.set(r.ingredient_id as string, set);
+  }
+  return (ingRes.data ?? [])
+    .flatMap((i): LowStock[] => {
+      const stock = Number(i.stock);
+      const lowAt = i.low_stock_at === null ? null : Number(i.low_stock_at);
+      const short = soldOut.get(i.id as string) ?? [];
+      const state = stock <= 0 || short.length > 0 ? "out" : lowAt !== null && stock <= lowAt ? "low" : null;
+      const stations = used.get(i.id as string);
+      if (!state || (stations && !stations.has(station))) return [];
+      return [{ id: i.id as string, name: i.name as string, unit: i.unit as LowStock["unit"], stock, lowAt, state, soldOut: short }];
+    })
+    .sort((a, b) => (a.state === b.state ? a.name.localeCompare(b.name) : a.state === "out" ? -1 : 1));
 }
 
 // ── Stock (M2: W-09, W-10) ───────────────────────────────────────────────────
@@ -462,6 +521,8 @@ export type StockItem = {
   stock: number;
   lowAt: number | null;
   state: StockState;
+  /** The screens whose items use it (Create Your Drink choices count as bar). Empty when no recipe uses it. */
+  stations: Station[];
   /** The latest change: who made it (a waiter, or an order), and when. */
   last: { reason: string; by: string | null; at: string } | null;
 };
@@ -469,13 +530,22 @@ export type StockItem = {
 /** Ingredients with their counts, low and sold out first. Null until the 20 Dec inventory migration is applied. */
 export async function getStock(): Promise<StockItem[] | null> {
   const supabase = db();
-  const [ingRes, movRes] = await Promise.all([
+  const [ingRes, movRes, recipeRes] = await Promise.all([
     supabase.from("ingredients").select("id, name, unit, stock, low_stock_at").order("name"),
     supabase.from("stock_movements").select("ingredient_id, reason, created_at, staff(name)").order("created_at", { ascending: false }).limit(500),
+    supabase.from("recipe_lines").select("ingredient_id, drink_option_id, menu_items(station, menu_sections(default_station))"),
   ]);
   // The tables aren't there yet on a database without the migration: the screen says so instead of failing.
   if (ingRes.error && /ingredients|42P01|PGRST205/.test(`${ingRes.error.message} ${(ingRes.error as { code?: string }).code ?? ""}`)) return null;
-  check([ingRes, movRes], "stock");
+  check([ingRes, movRes, recipeRes], "stock");
+
+  type ItemRow = { station: Station | null; menu_sections: { default_station: Station } | { default_station: Station }[] | null };
+  const used = new Map<string, Set<Station>>();
+  for (const r of recipeRes.data ?? []) {
+    const item = one(r.menu_items as ItemRow | ItemRow[] | null);
+    const where: Station = r.drink_option_id ? "bar" : (item?.station ?? one(item?.menu_sections ?? null)?.default_station ?? "bar");
+    used.set(r.ingredient_id, (used.get(r.ingredient_id) ?? new Set<Station>()).add(where));
+  }
 
   const last = new Map<string, StockItem["last"]>();
   for (const m of movRes.data ?? []) {
@@ -487,7 +557,7 @@ export async function getStock(): Promise<StockItem[] | null> {
       const stock = Number(i.stock);
       const lowAt = i.low_stock_at === null ? null : Number(i.low_stock_at);
       const state: StockState = stock <= 0 ? "out" : lowAt !== null && stock <= lowAt ? "low" : "ok";
-      return { id: i.id, name: i.name, unit: i.unit as StockItem["unit"], stock, lowAt, state, last: last.get(i.id) ?? null };
+      return { id: i.id, name: i.name, unit: i.unit as StockItem["unit"], stock, lowAt, state, stations: (["bar", "kitchen"] as const).filter((st) => used.get(i.id)?.has(st)), last: last.get(i.id) ?? null };
     })
     .sort((a, b) => rank[a.state] - rank[b.state] || a.name.localeCompare(b.name));
 }

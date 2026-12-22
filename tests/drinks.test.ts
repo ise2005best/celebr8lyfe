@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { blockers, checkDrink, drinkPrice, toggleOption, type RulePair } from "@/lib/drinks";
 import type { DrinkOption } from "@/lib/types";
 
-const o = (id: string, type: DrinkOption["type"], priceKobo: number): DrinkOption => ({ id, type, name: id, priceKobo, color: "#fff" });
+const o = (id: string, type: DrinkOption["type"], priceKobo: number): DrinkOption => ({ id, type, name: id, priceKobo, color: "#fff", soldOut: null });
 const options = [o("vodka", "base", 300000), o("gin", "base", 300000), o("lime", "flavour", 50000), o("cream", "flavour", 80000), o("shot", "add_on", 150000)];
 const rules: RulePair[] = [["lime", "cream"]];
 
