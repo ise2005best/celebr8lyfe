@@ -31,6 +31,7 @@
   --color-ok: #3fcf8e;
   --color-warn: #f5a524;
   --color-bad: #f15b5b;
+  --color-faint: #8c8679;
 
   --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
@@ -88,12 +89,36 @@ body {
   touch-action: manipulation;
 }
 
-/* Kiosk and staff screens are touch-only: no text selection, no callouts. */
+/* The v2 design (Celebr8Lyfe v2 in the Figma, 22 Dec): warm near-blacks and gold-tinted secondary buttons with gold
+   text. The kiosk and staff screens use it throughout; on the table QR, parts already redrawn in v2 (the header, the
+   menu, the order and bill pills) opt in with data-v2, so its other pages keep their 17 Dec tokens. */
+[data-screen="kiosk"],
+[data-screen="staff"],
+[data-v2] {
+  --color-surface: #141311;
+  --color-raised: #1c1a17;
+  --color-overlay: #2a2722;
+  --color-line: #2a2722;
+  --color-line-strong: #3a362f;
+  --color-fg: #f5f2ea;
+  --color-muted: #a39e93;
+  --color-subtle: #6e695f;
+  --color-gold-soft: #252013;
+  --color-ok: #7fd3a0;
+  --color-warn: #f2b65a;
+  --color-bad: #f28b80;
+}
+/* Kiosk and staff screens are touch-only: Plus Jakarta Sans, no text selection, no callouts. */
 [data-screen="kiosk"],
 [data-screen="staff"] {
+  font-family: var(--font-jakarta);
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
+}
+/* Staff screens are read at a glance in low light: the muted grey is a step lighter. */
+[data-screen="staff"] {
+  --color-muted: #b4aea2;
 }
 
 /* Figma measures text from the top of the capitals to the baseline. Trimming the line box the same way lets the

@@ -1,17 +1,17 @@
-import type { ButtonHTMLAttributes, ReactNode } from "react";
+import type { ButtonHTMLAttributes } from "react";
 import { cn } from "@/lib/cn";
 
 // Button system: solid blocks, no outlines, no icons.
 // primary  gold fill, black text: the one main action on a screen.
-// tint     soft gold tint: other choices that lead somewhere.
-// secondary neutral grey block: utility actions (add more, clear, pay at the bar).
+// tint     soft gold tint with gold text: other choices that lead somewhere.
+// secondary warm grey block: utility actions (back, start over, pay at the bar, steppers).
 type Variant = "primary" | "tint" | "secondary" | "ghost" | "danger" | "ok";
 type Size = "sm" | "md" | "lg" | "xl";
 
 const variants: Record<Variant, string> = {
   primary: "bg-gold text-black hover:brightness-110 disabled:bg-raised disabled:text-subtle disabled:hover:brightness-100",
-  tint: "bg-gold-soft text-fg hover:bg-gold/20 disabled:bg-raised disabled:text-subtle",
-  secondary: "bg-raised text-fg hover:bg-overlay disabled:text-subtle",
+  tint: "bg-gold-soft text-gold hover:brightness-125 disabled:bg-raised disabled:text-subtle disabled:hover:brightness-100",
+  secondary: "bg-overlay text-[#e8e4da] hover:brightness-125 disabled:bg-raised disabled:text-subtle disabled:hover:brightness-100",
   ghost: "text-muted hover:text-fg disabled:text-subtle",
   danger: "bg-bad/15 text-bad hover:bg-bad/25 disabled:opacity-50",
   ok: "bg-ok text-black hover:brightness-110 disabled:bg-raised disabled:text-subtle",
@@ -40,37 +40,5 @@ export function Button({ variant = "primary", size = "md", block, className, typ
       )}
       {...props}
     />
-  );
-}
-
-type RowProps = ButtonHTMLAttributes<HTMLButtonElement> & {
-  label: ReactNode;
-  sub?: ReactNode;
-  /** Shown on the right, e.g. "Soon". */
-  trailing?: ReactNode;
-  /** The main action: gold fill. Otherwise a soft gold tint. */
-  filled?: boolean;
-  /** Not available yet: neutral grey, dimmed text. */
-  muted?: boolean;
-};
-
-/** Full-width solid block: large label with a short hint below, left-aligned. */
-export function RowButton({ label, sub, trailing, filled, muted, className, type = "button", ...props }: RowProps) {
-  return (
-    <button
-      type={type}
-      className={cn(
-        "flex w-full select-none items-center gap-4 rounded-xl px-7 text-left transition-[background-color,filter,opacity] duration-150 active:opacity-75",
-        filled ? "bg-gold text-black hover:brightness-110" : muted ? "bg-surface text-fg" : "bg-gold-soft text-fg hover:bg-gold/20",
-        className,
-      )}
-      {...props}
-    >
-      <span className="min-w-0 flex-1">
-        <span className={cn("block font-semibold leading-tight tracking-tight", muted && "text-muted")}>{label}</span>
-        {sub && <span className={cn("mt-1.5 block text-[0.72em] font-normal leading-snug", filled ? "text-black/65" : "text-muted")}>{sub}</span>}
-      </span>
-      {trailing}
-    </button>
   );
 }

@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { getTableNumbers } from "@/lib/data/kiosk";
 import { getMenu } from "@/lib/data/menu";
 import { env } from "@/lib/env";
 import { KioskApp } from "./_components/kiosk-app";
@@ -20,8 +19,8 @@ export default function KioskPage() {
 
 async function KioskLoader() {
   await connection();
-  const [menu, tables] = await Promise.all([getMenu(), getTableNumbers()]);
-  return <KioskApp menu={menu} tables={tables} simulator={env.paymentSimulatorEnabled && !env.paystackSecretKey} />;
+  const menu = await getMenu();
+  return <KioskApp menu={menu} simulator={env.paymentSimulatorEnabled && !env.paystackSecretKey} />;
 }
 
 function KioskSplash() {

@@ -6,7 +6,7 @@ import { attempt } from "@/lib/errors";
 import { getKioskOrder } from "@/lib/data/kiosk";
 import { recoverByReference, simulatePaid, startKioskPayment, type KioskPayment } from "@/lib/payments";
 import { toE164 } from "@/lib/phone";
-import { db, rpc } from "@/lib/supabase/server";
+import { rpc } from "@/lib/supabase/server";
 
 const lineSchema = z
   .object({
@@ -19,9 +19,10 @@ const lineSchema = z
 
 const orderSchema = z.object({
   name: z.string().trim().min(1).max(40),
-  /** Optional (agreed 19 Dec), as at the table: a guest may order with a name only. */
+  /** The kiosk asks for the name only since 22 Dec; kept optional for the table-style payload. */
   phone: z.string().max(16).optional(),
-  seat: z.union([z.literal("bar"), z.string().regex(/^\d{1,3}$/)]),
+  /** Every kiosk order is collected at the bar (22 Dec), and any waiter can serve it: nothing else is accepted. */
+  seat: z.literal("bar"),
   payAtBar: z.boolean(),
   lines: z.array(lineSchema).min(1).max(40),
 });
@@ -34,17 +35,6 @@ function invalid(): never {
   fail("invalid_input");
 }
 
-/** K-04: a returning guest is recognised by phone and their name is filled in. */
-export async function lookupGuestName(phone: string) {
-  return attempt(async () => {
-    await requireLoungeDevice(); // kiosk actions run only on the lounge's kiosk
-    const e164 = toE164(phone);
-    if (!e164) return null;
-    const { data } = await db().from("guests").select("name").eq("phone", e164).maybeSingle();
-    return (data?.name as string | undefined) ?? null;
-  });
-}
-
 export type PlacedKioskOrder = {
   orderId: string;
   orderNumber: number;
@@ -53,7 +43,7 @@ export type PlacedKioskOrder = {
   paymentUnavailable: boolean;
 };
 
-/** Places a kiosk order (K-04: the phone number is optional). Paid first, then made: it reaches the stations only once paid (or pay at the bar). */
+/** Places a kiosk order (K-04: the name only since 22 Dec). Paid first, then made: it reaches the stations only once paid (or pay at the bar). */
 export async function placeKioskOrder(input: z.input<typeof orderSchema>) {
   return attempt<PlacedKioskOrder>(async () => {
     await requireLoungeDevice(); // kiosk actions run only on the lounge's kiosk
@@ -125,10 +115,10 @@ export async function cancelKioskOrder(orderId: string) {
 }
 
 /** Demo only: pretend Paystack confirmed the payment. Disabled once real Paystack keys are set. */
-export async function simulateKioskPayment(reference: string, method: "card" | "transfer" | "ussd") {
+export async function simulateKioskPayment(reference: string, method: "card" | "transfer" | "ussd", opts: { short?: boolean } = {}) {
   return attempt(async () => {
     await requireLoungeDevice(); // kiosk actions run only on the lounge's kiosk
     if (!/^C8-\d+-[A-F0-9]{8}$/.test(reference)) invalid();
-    return simulatePaid(reference, method);
+    return simulatePaid(reference, method, { short: opts.short === true });
   });
 }

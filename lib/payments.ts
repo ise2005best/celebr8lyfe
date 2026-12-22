@@ -105,15 +105,16 @@ export async function recoverByReference(reference: string): Promise<string | nu
 }
 
 /** The simulator's "payment received" (M1 demo only). */
-export async function simulatePaid(reference: string, method: "card" | "transfer" | "ussd") {
+/** Demo only. `short`: a transfer ₦500 short of the total, which isn't applied (the kiosk's wrong-amount screen). */
+export async function simulatePaid(reference: string, method: "card" | "transfer" | "ussd", opts: { short?: boolean } = {}) {
   if (!env.paymentSimulatorEnabled) throw Object.assign(new Error("Simulator off"), { code: "staff_not_allowed" });
   const { data } = await db().from("payments").select("amount_kobo, service_charge_kobo").eq("reference", reference).eq("channel", "paystack").maybeSingle();
   if (!data) throw Object.assign(new Error("Unknown reference"), { code: "order_not_awaiting_payment" });
   return applyPaystackConfirmation({
     reference,
-    eventKey: `simulated:${reference}`,
+    eventKey: opts.short ? `simulated-short:${reference}:${Date.now()}` : `simulated:${reference}`,
     eventType: "simulated",
-    amountKobo: data.amount_kobo + data.service_charge_kobo,
+    amountKobo: data.amount_kobo + data.service_charge_kobo - (opts.short ? 50_000 : 0),
     channel: method === "transfer" ? "bank_transfer" : method,
   });
 }

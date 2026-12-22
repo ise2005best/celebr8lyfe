@@ -7,6 +7,9 @@ export const IconBack = (p: P) => (<svg {...base} {...p}><path d="M15 5l-7 7 7 7
 export const IconArrowLeft = (p: P) => (<svg {...base} {...p}><path d="M19 12H5M11 6l-6 6 6 6" /></svg>);
 export const IconArrow = (p: P) => (<svg {...base} {...p}><path d="M5 12h14M13 6l6 6-6 6" /></svg>);
 export const IconPlus = (p: P) => (<svg {...base} {...p}><path d="M12 5v14M5 12h14" /></svg>);
+export const IconMinus = (p: P) => (<svg {...base} {...p}><path d="M5 12h14" /></svg>);
+export const IconChevron = (p: P) => (<svg {...base} {...p}><path d="M9 5l7 7-7 7" /></svg>);
+export const IconDelete = (p: P) => (<svg {...base} {...p}><path d="M9 5h11v14H9l-6-7 6-7Z" /><path d="M12.5 9.5l5 5M17.5 9.5l-5 5" /></svg>);
 export const IconCheck = (p: P) => (<svg {...base} {...p}><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>);
 export const IconX = (p: P) => (<svg {...base} {...p}><path d="M6 6l12 12M18 6L6 18" /></svg>);
 export const IconBag = (p: P) => (<svg {...base} {...p}><path d="M6 8h12l-1 12H7L6 8Z" /><path d="M9 8V6a3 3 0 0 1 6 0v2" /></svg>);
@@ -28,3 +31,5 @@ export const IconLogout = (p: P) => (<svg {...base} {...p}><path d="M14 4h5v16h-
 export const IconCard = (p: P) => (<svg {...base} {...p}><rect x="3" y="5.5" width="18" height="13" rx="2" /><path d="M3 10h18M7 15h3" /></svg>);
 export const IconGrid = (p: P) => (<svg {...base} {...p}><rect x="4" y="4" width="6.5" height="6.5" rx="1" /><rect x="13.5" y="4" width="6.5" height="6.5" rx="1" /><rect x="4" y="13.5" width="6.5" height="6.5" rx="1" /><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1" /></svg>);
 export const IconBox = (p: P) => (<svg {...base} {...p}><path d="M12 3 20 7.5v9L12 21l-8-4.5v-9L12 3Z" /><path d="M4 7.5 12 12l8-4.5M12 12v9" /></svg>);
+export const IconQr = (p: P) => (<svg {...base} {...p}><rect x="4" y="4" width="6" height="6" rx="1" /><rect x="14" y="4" width="6" height="6" rx="1" /><rect x="4" y="14" width="6" height="6" rx="1" /><path d="M14 14h2.5v2.5M20 14v.01M14 20h.01M17 20h3v-3" /></svg>);
+export const IconWifiOff = (p: P) => (<svg {...base} {...p}><path d="M3 3l18 18M8.5 16.5a5 5 0 0 1 7 0M5 12.9a10 10 0 0 1 5.2-2.7M19 12.9a10 10 0 0 0-2.3-1.6M2 9.3a15 15 0 0 1 4.1-2.6M22 9.3A15 15 0 0 0 11 5.1M12 20h.01" /></svg>);

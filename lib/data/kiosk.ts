@@ -15,6 +15,8 @@ export type KioskOrderView = {
   reference: string | null;
   paidAt: string | null;
   createdAt: string;
+  /** The last transfer of the wrong amount, which wasn't applied (the kiosk shows "That transfer didn't match"). */
+  mismatch: { paidKobo: number; expectedKobo: number } | null;
 };
 
 /** The kiosk's view of one of its orders: enough to drive the payment screen and show the receipt. */
@@ -22,7 +24,7 @@ export async function getKioskOrder(orderId: string): Promise<KioskOrderView | n
   const { data: order, error } = await db()
     .from("orders")
     .select(
-      "id, order_number, seat, status, pay_at_bar, created_at, order_lines(item_name, quantity, unit_price_kobo, status, order_line_options(option_name)), payments(status, channel, method, reference, amount_kobo, service_charge_kobo, paid_at)",
+      "id, order_number, seat, status, pay_at_bar, created_at, order_lines(item_name, quantity, unit_price_kobo, status, order_line_options(option_name)), payments(id, status, channel, method, reference, amount_kobo, service_charge_kobo, paid_at)",
     )
     .eq("id", orderId)
     .eq("channel", "kiosk")
@@ -30,7 +32,7 @@ export async function getKioskOrder(orderId: string): Promise<KioskOrderView | n
   if (error) throw new Error(error.message);
   if (!order) return null;
 
-  type Pay = { status: string; channel: string; method: string | null; reference: string; amount_kobo: number; service_charge_kobo: number; paid_at: string | null };
+  type Pay = { id: string; status: string; channel: string; method: string | null; reference: string; amount_kobo: number; service_charge_kobo: number; paid_at: string | null };
   const payments = (order.payments ?? []) as Pay[];
   const paid = payments.find((p) => p.status === "paid");
   const paystack = payments.find((p) => p.channel === "paystack");
@@ -50,6 +52,22 @@ export async function getKioskOrder(orderId: string): Promise<KioskOrderView | n
   else if (order.status === "cancelled") state = "cancelled";
   else state = "awaiting_payment";
 
+  // A wrong-amount transfer is logged (payment.amount_mismatch) and refused by apply_paystack_payment; read the last one.
+  let mismatch: KioskOrderView["mismatch"] = null;
+  if (state === "awaiting_payment" && paystack) {
+    const { data: log } = await db()
+      .from("audit_log")
+      .select("data")
+      .eq("action", "payment.amount_mismatch")
+      .eq("entity", "payments")
+      .eq("entity_id", paystack.id)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    const d = log?.data as { expected?: number; paid?: number } | undefined;
+    if (d && typeof d.expected === "number" && typeof d.paid === "number") mismatch = { paidKobo: d.paid, expectedKobo: d.expected };
+  }
+
   const shown = paid ?? paystack;
   return {
     orderId: order.id,
@@ -63,12 +81,6 @@ export async function getKioskOrder(orderId: string): Promise<KioskOrderView | n
     reference: shown?.reference ?? null,
     paidAt: paid?.paid_at ?? null,
     createdAt: order.created_at,
+    mismatch,
   };
-}
-
-/** Table numbers for the seat picker. */
-export async function getTableNumbers(): Promise<number[]> {
-  const { data, error } = await db().from("tables").select("number").order("number");
-  if (error) throw new Error(error.message);
-  return (data ?? []).map((t) => t.number as number);
 }

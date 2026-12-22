@@ -1,12 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
-import { Button } from "@/components/ui/button";
+import { IconClock } from "@/components/ui/icons";
 import { QR } from "@/components/ui/qr";
 import type { KioskOrderView } from "@/lib/data/kiosk";
 import { useLive } from "@/lib/realtime/use-live";
 import { formatNaira } from "@/lib/money";
+import type { KioskPayment } from "@/lib/payments";
 import { cancelKioskOrder, getKioskOrderStatus, payAtBarInstead, simulateKioskPayment, type PlacedKioskOrder } from "../actions";
+import { DialogTitle, KioskButton, KioskDialog, KioskPage } from "./chrome";
 
 const HOLD_MS = 5 * 60 * 1000;
 const STILL_PAYING_GRACE_S = 60;
@@ -14,27 +16,39 @@ const STILL_PAYING_GRACE_S = 60;
 type Props = {
   order: PlacedKioskOrder;
   simulator: boolean;
-  onDone: (view: KioskOrderView) => void;
+  /** viaPhone: the guest paid from the QR, so Paystack's receipt is on their phone too. */
+  onDone: (view: KioskOrderView, viaPhone: boolean) => void;
+  /** Back: the order is cancelled and the guest returns to checkout with the cart kept. */
+  onBack: () => void;
   onCancelled: () => void;
 };
 
 /**
- * K-05 / K-07 / K-08: two ways to pay side by side, the service charge shown before payment, and pay at the bar always
- * available. The screen switches by itself within 2 s of Paystack's confirmation (Realtime ping, plus a fallback check).
+ * K-05 / K-07 / K-08 (v2, agreed 22 Dec): bank transfer is the main way to pay, with the exact amount and a one-time
+ * account; paying on the phone (QR) is the alternative, and Pay at the bar asks first. A transfer of the wrong amount
+ * isn't applied: the screen says so and shows the account again. The screen moves on by itself within 2 s of
+ * Paystack's confirmation (Realtime ping, plus a fallback check).
  */
-export function PaymentScreen({ order, simulator, onDone, onCancelled }: Props) {
+export function PaymentScreen({ order, simulator, onDone, onBack, onCancelled }: Props) {
   const payment = order.payment;
+  const [mode, setMode] = useState<"transfer" | "phone">(payment?.transfer ? "transfer" : "phone");
+  const [confirmBar, setConfirmBar] = useState(false);
   const [stillPaying, setStillPaying] = useState<number | null>(null);
+  const [mismatch, setMismatch] = useState<KioskOrderView["mismatch"]>(null);
   const [busy, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const finished = useRef(false);
   const checks = useRef(0);
+  const modeRef = useRef(mode);
+  useEffect(() => {
+    modeRef.current = mode;
+  }, [mode]);
 
   const finish = useCallback(
     (view: KioskOrderView) => {
       if (finished.current) return;
       finished.current = true;
-      onDone(view);
+      onDone(view, modeRef.current === "phone" && view.state === "paid");
     },
     [onDone],
   );
@@ -43,10 +57,12 @@ export function PaymentScreen({ order, simulator, onDone, onCancelled }: Props) 
     checks.current += 1;
     // Every few checks, also ask Paystack directly in case a webhook was missed.
     const res = await getKioskOrderStatus(order.orderId, { verify: checks.current % 4 === 0 });
-    if (res.ok && res.data && (res.data.state === "paid" || res.data.state === "pay_at_bar")) finish(res.data);
+    if (!res.ok || !res.data) return;
+    if (res.data.state === "paid" || res.data.state === "pay_at_bar") finish(res.data);
+    else if (res.data.mismatch) setMismatch(res.data.mismatch);
   }, [order.orderId, finish]);
 
-  const { online } = useLive([`order:${order.orderId}`], { onChange: refresh, pollMs: 5_000, enabled: Boolean(payment) });
+  const { online } = useLive([`order:${order.orderId}`], { onChange: refresh, pollMs: 5_000, livePollMs: 5_000, enabled: Boolean(payment) });
 
   // Hold for 5 minutes, then ask "Still paying?" before cancelling. A guest mid-transfer is never sent home silently.
   useEffect(() => {
@@ -70,7 +86,10 @@ export function PaymentScreen({ order, simulator, onDone, onCancelled }: Props) 
       setError(null);
       const res = await payAtBarInstead(order.orderId);
       if (res.ok && res.data) finish(res.data);
-      else if (!res.ok) setError(res.message);
+      else if (!res.ok) {
+        setConfirmBar(false);
+        setError(res.message);
+      }
     });
 
   const cancel = () =>
@@ -79,131 +98,170 @@ export function PaymentScreen({ order, simulator, onDone, onCancelled }: Props) 
       onCancelled();
     });
 
+  const back = () =>
+    start(async () => {
+      await cancelKioskOrder(order.orderId);
+      onBack();
+    });
+
+  const barDialog = confirmBar && (
+    <KioskDialog label="Pay at the bar?">
+      <DialogTitle>Pay at the bar?</DialogTitle>
+      <p className="text-[1.08rem] text-muted">Your order goes to the bar unpaid. Pay on the card machine when you collect. No service charge.</p>
+      <div className="mt-[1.3rem] flex items-baseline justify-between gap-4">
+        <span className="text-[1.08rem] text-muted">To pay at the bar</span>
+        <span className="tnum text-[1.94rem] font-bold">{formatNaira(payment?.subtotalKobo ?? 0)}</span>
+      </div>
+      <div className="mt-[1.55rem] flex flex-col gap-[0.52rem]">
+        <KioskButton block disabled={busy} onClick={payAtBar}>
+          Send to the bar
+        </KioskButton>
+        <KioskButton block variant="utility" disabled={busy} onClick={() => setConfirmBar(false)}>
+          Cancel
+        </KioskButton>
+      </div>
+    </KioskDialog>
+  );
+
   // Paystack (or the internet) is unavailable: offer pay at the bar straight away.
   if (!payment) {
     return (
-      <div className="flex min-h-full flex-col justify-center gap-8 p-12">
-        <h1 className="text-[2.75rem] font-semibold leading-tight tracking-tight">Card and transfer payments aren&apos;t available right now</h1>
-        <p className="text-xl text-muted">Your order #{order.orderNumber} is ready to go. Send it to the bar and pay there when you collect. No service charge.</p>
-        {error && <p className="text-lg text-bad">{error}</p>}
-        <Button size="xl" block onClick={payAtBar} disabled={busy}>
-          Send to the bar, pay there
-        </Button>
-        <Button variant="ghost" size="lg" onClick={cancel} disabled={busy}>
-          Cancel order
-        </Button>
-      </div>
+      <KioskPage title="Pay at the bar">
+        <div className="rounded-[1.03rem] border border-line bg-surface p-[1.8rem]">
+          <h2 className="font-display text-[2.6rem] leading-[1.1]">Card and transfer payments aren&apos;t available right now</h2>
+          <p className="mt-[0.69rem] text-[1.08rem] text-muted">Your order #{order.orderNumber} is ready to go. Send it to the bar and pay there when you collect. No service charge.</p>
+        </div>
+        {error && <p className="mt-[0.69rem] text-[1.03rem] text-bad">{error}</p>}
+        <div className="mt-auto flex flex-col gap-[0.78rem] pt-[1.3rem]">
+          <KioskButton block disabled={busy} onClick={payAtBar}>
+            Send to the bar, pay there
+          </KioskButton>
+          <KioskButton block variant="utility" disabled={busy} onClick={cancel}>
+            Cancel order
+          </KioskButton>
+        </div>
+      </KioskPage>
     );
   }
 
+  const transfer = payment.transfer;
+  const shownMode = transfer ? mode : "phone";
+
   return (
-    <div className="flex min-h-full flex-col gap-7 px-10 py-9">
-      <div className="flex items-start justify-between gap-6">
-        <div>
-          <div className="text-lg text-muted">Order #{order.orderNumber}</div>
-          <h1 className="text-[2.75rem] font-semibold leading-tight tracking-tight">Pay to send your order</h1>
-        </div>
-        <div className="text-right">
-          <div className="text-lg text-muted">Total</div>
-          <div className="tnum text-[2.75rem] font-semibold leading-tight tracking-tight">{formatNaira(payment.totalKobo)}</div>
-        </div>
-      </div>
-
-      <div className="flex flex-col gap-2 rounded-md border border-line bg-surface px-6 py-4 text-lg">
-        <Row label="Order" value={formatNaira(payment.subtotalKobo)} />
-        <Row label="Service charge (covers the card and transfer fee)" value={formatNaira(payment.serviceChargeKobo)} muted />
-      </div>
-
-      <div className="grid grid-cols-[1.15fr_1fr] gap-5">
-        <section className="flex flex-col items-center gap-5 rounded-xl bg-fg p-7 text-bg">
-          <div className="self-start">
-            <h2 className="text-2xl font-semibold tracking-tight">Pay on your phone</h2>
-          </div>
-          <QR value={payment.checkoutUrl} className="aspect-square w-full max-w-[15rem] [&>svg]:h-full [&>svg]:w-full" label="Scan to pay" />
-          <ol className="w-full space-y-1.5 text-lg">
-            <li><span className="font-semibold">1.</span> Open your phone camera</li>
-            <li><span className="font-semibold">2.</span> Scan the code</li>
-            <li><span className="font-semibold">3.</span> Pay by card, transfer or USSD</li>
-          </ol>
-        </section>
-
-        <section className="flex flex-col gap-4 rounded-xl bg-surface p-7">
-          <div>
-            <h2 className="text-2xl font-semibold tracking-tight">Or transfer</h2>
-          </div>
-          {payment.transfer ? (
-            <>
-              <Field label="Bank" value={payment.transfer.bank} />
-              <Field label="Account number" value={payment.transfer.account} big />
-              <Field label="Account name" value={payment.transfer.accountName} />
-              <Field label="Exact amount" value={formatNaira(payment.totalKobo)} />
-              <Countdown until={payment.transfer.expiresAt} />
-              <p className="text-sm text-subtle">For this order only. Send the exact amount: a different amount won&apos;t go through.</p>
-            </>
-          ) : (
-            <p className="text-lg text-muted">Bank transfer isn&apos;t available right now. Scan the code to pay by transfer on your phone instead.</p>
-          )}
-        </section>
-      </div>
-
-      <div className="flex items-center justify-center gap-3 py-2 text-xl text-muted" role="status">
-        <span className="relative flex h-3 w-3">
-          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-ok opacity-60" />
-          <span className="relative inline-flex h-3 w-3 rounded-full bg-ok" />
-        </span>
-        {online ? "Waiting for your payment. This screen updates by itself." : "Reconnecting… your payment will still go through."}
-      </div>
-
-      {error && <p className="text-center text-lg text-bad">{error}</p>}
-
-      {simulator && <Simulator reference={payment.reference} onPaid={refresh} />}
-
-      <div className="mt-auto grid grid-cols-2 gap-4">
-        <Button variant="tint" size="xl" onClick={payAtBar} disabled={busy}>
-          Pay at the bar instead
-        </Button>
-        <Button variant="ghost" size="xl" onClick={cancel} disabled={busy}>
-          Cancel order
-        </Button>
-      </div>
-
-      {stillPaying !== null && (
-        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/80 p-10">
-          <div className="w-full max-w-[32rem] animate-rise rounded-lg border border-line bg-surface p-10 text-center">
-            <div className="text-3xl font-semibold tracking-tight">Still paying?</div>
-            <p className="mt-3 text-lg text-muted">
-              We&apos;ll cancel this order in <span className="tnum font-semibold text-fg">{stillPaying}s</span>. If you&apos;ve already paid, it will
-              still reach the bar.
+    <KioskPage title={mismatch ? "That transfer didn't match" : "Pay for your order"} onBack={busy ? undefined : back}>
+      {mismatch ? (
+        <>
+          <div className="mb-[1.42rem] rounded-[1.03rem] border border-line bg-surface p-[1.8rem]">
+            <div className="tnum text-[1.42rem] font-bold text-warn">We received {formatNaira(mismatch.paidKobo)}</div>
+            <div className="tnum mt-[0.26rem] text-[1.16rem]">You needed to send exactly {formatNaira(mismatch.expectedKobo)}</div>
+            <p className="mt-[0.69rem] text-[1.03rem] text-muted">
+              The transfer wasn&apos;t applied to your order, and nothing has gone to the bar. If money left your account, show this screen to our team at the bar.
             </p>
-            <div className="mt-8 flex flex-col gap-3">
-              <Button size="xl" block onClick={() => setStillPaying(null)}>
-                Yes, I&apos;m still paying
-              </Button>
-              <Button variant="ghost" size="lg" block onClick={cancel}>
-                No, cancel my order
-              </Button>
-            </div>
           </div>
+          <h2 className="mb-[0.78rem] font-display text-[2.6rem] leading-[1.1]">Try again</h2>
+        </>
+      ) : (
+        <div className="mb-[1.42rem] text-center">
+          <div className="text-[1.08rem] text-muted">Total to pay</div>
+          <div className="tnum my-[0.17rem] text-[4.65rem] font-bold leading-[1.05]">{formatNaira(payment.totalKobo)}</div>
+          <div className="text-[1.03rem] text-muted">Includes {formatNaira(payment.serviceChargeKobo)} service charge (covers Paystack&apos;s fee)</div>
         </div>
       )}
-    </div>
+
+      {shownMode === "transfer" && transfer ? (
+        <TransferCard payment={payment} transfer={transfer} online={online} />
+      ) : (
+        <section className="flex flex-col items-center gap-[1.03rem] rounded-[1.03rem] border border-line bg-surface p-[1.8rem] text-center">
+          <h2 className="text-[1.55rem] font-bold">Scan with your phone camera</h2>
+          <p className="text-[1.08rem] text-muted">Card or transfer. The amount is filled in for you.</p>
+          <div className="rounded-[0.86rem] bg-white p-[0.9rem]">
+            <QR value={payment.checkoutUrl} className="aspect-square w-[13rem] text-black [&>svg]:h-full [&>svg]:w-full" label="Scan to pay" />
+          </div>
+          <Waiting online={online}>Waiting for your payment…</Waiting>
+        </section>
+      )}
+
+      {error && <p className="mt-[0.69rem] text-center text-[1.03rem] text-bad">{error}</p>}
+      {simulator && <Simulator reference={payment.reference} onPaid={refresh} />}
+
+      <div className="mt-auto flex flex-col gap-[0.78rem] pt-[1.3rem]">
+        {transfer && (
+          <KioskButton block variant="tint" onClick={() => setMode(shownMode === "transfer" ? "phone" : "transfer")}>
+            {shownMode === "transfer" ? "Pay on your phone instead" : "Back to bank transfer"}
+          </KioskButton>
+        )}
+        <KioskButton block variant="utility" disabled={busy} onClick={() => setConfirmBar(true)}>
+          Pay at the bar
+        </KioskButton>
+        {mismatch && (
+          <KioskButton block variant="utility" disabled={busy} onClick={cancel}>
+            Cancel order
+          </KioskButton>
+        )}
+      </div>
+
+      {barDialog}
+
+      {stillPaying !== null && (
+        <KioskDialog label="Still paying?">
+          <DialogTitle>Still paying?</DialogTitle>
+          <p className="text-[1.08rem] text-muted">
+            It&apos;s been 5 minutes. Tap below to keep this order open, or it will be cancelled in{" "}
+            <b className="tnum text-fg">
+              {Math.floor(stillPaying / 60)}:{String(stillPaying % 60).padStart(2, "0")}
+            </b>
+            .
+          </p>
+          <div className="mt-[1.55rem] flex flex-col gap-[0.52rem]">
+            <KioskButton block onClick={() => setStillPaying(null)}>
+              I&apos;m still paying
+            </KioskButton>
+            <KioskButton block variant="utility" disabled={busy} onClick={cancel}>
+              Cancel order
+            </KioskButton>
+          </div>
+        </KioskDialog>
+      )}
+    </KioskPage>
   );
 }
 
-function Row({ label, value, muted }: { label: string; value: string; muted?: boolean }) {
+function TransferCard({ payment, transfer, online }: { payment: KioskPayment; transfer: NonNullable<KioskPayment["transfer"]>; online: boolean }) {
   return (
-    <div className={`flex items-center justify-between gap-6 ${muted ? "text-muted" : ""}`}>
-      <span>{label}</span>
-      <span className="tnum font-semibold">{value}</span>
-    </div>
+    <section className="flex flex-col gap-[1.16rem] rounded-[1.03rem] border border-line bg-surface p-[1.8rem]">
+      <div className="text-[1.42rem] font-bold">
+        Transfer exactly <span className="tnum text-gold">{formatNaira(payment.totalKobo)}</span> to:
+      </div>
+      <Field label="Bank" value={transfer.bank} className="text-[1.55rem]" />
+      <Field label="Account number" value={groupAccount(transfer.account)} className="text-[3.75rem] leading-[1.1] tracking-[0.14em]" />
+      <Field label="Account name" value={transfer.accountName} className="text-[1.42rem]" />
+      <div className="border-t border-line" />
+      <Countdown until={transfer.expiresAt} />
+      <Waiting online={online}>Waiting for your transfer…</Waiting>
+    </section>
   );
 }
 
-function Field({ label, value, big }: { label: string; value: string; big?: boolean }) {
+/** 7821004592 → 7821 004 592, easier to read across a room. */
+function groupAccount(account: string) {
+  const d = account.replace(/\s/g, "");
+  return d.length === 10 ? `${d.slice(0, 4)}  ${d.slice(4, 7)}  ${d.slice(7)}` : account;
+}
+
+function Field({ label, value, className }: { label: string; value: string; className: string }) {
   return (
     <div>
-      <div className="text-sm text-muted">{label}</div>
-      <div className={big ? "tnum font-mono text-[2rem] font-semibold tracking-wider" : "text-lg font-semibold"}>{value}</div>
+      <div className="mb-[0.26rem] text-[0.82rem] font-semibold text-muted">{label}</div>
+      <div className={`tnum font-bold ${className}`}>{value}</div>
+    </div>
+  );
+}
+
+function Waiting({ online, children }: { online: boolean; children: React.ReactNode }) {
+  return (
+    <div className="flex items-center gap-[0.52rem] text-[1.08rem] text-[#e8e4da]" role="status">
+      <span className="size-[0.78rem] shrink-0 animate-pulse rounded-full bg-gold shadow-[0_0_0_0.26rem_#252013]" />
+      {online ? children : "Reconnecting… your payment will still go through."}
     </div>
   );
 }
@@ -218,36 +276,41 @@ function Countdown({ until }: { until: string }) {
   const mm = Math.floor(left / 60000);
   const ss = Math.floor((left % 60000) / 1000);
   return (
-    <div className="text-base text-muted">
+    <div className="flex items-center gap-[0.43rem] text-[1.08rem] font-semibold text-gold">
+      <IconClock className="size-[1.2rem]" />
       {left > 0 ? (
-        <>
-          Account expires in <span className="tnum font-semibold text-fg">{mm}:{String(ss).padStart(2, "0")}</span>
-        </>
+        <span className="tnum">
+          This account closes in {mm}:{String(ss).padStart(2, "0")}
+        </span>
       ) : (
-        <span className="text-warn">This account has expired. Scan the code or pay at the bar.</span>
+        <span className="text-warn">This account has closed. Pay on your phone instead, or at the bar.</span>
       )}
     </div>
   );
 }
 
-/** Demo only (no Paystack keys yet): stands in for Paystack's confirmation. */
+/** Demo only (no Paystack keys yet): stands in for Paystack's confirmation, including a transfer of the wrong amount. */
 function Simulator({ reference, onPaid }: { reference: string; onPaid: () => void }) {
   const [busy, start] = useTransition();
-  const pay = (method: "card" | "transfer") =>
+  const pay = (method: "card" | "transfer" | "short") =>
     start(async () => {
-      await simulateKioskPayment(reference, method);
+      await simulateKioskPayment(reference, method === "short" ? "transfer" : method, { short: method === "short" });
       onPaid();
     });
+  const btn = "rounded-[0.43rem] bg-overlay px-3 py-2 text-[0.7rem] font-medium text-[#e8e4da] active:opacity-75 disabled:opacity-50";
   return (
-    <div className="flex items-center justify-between gap-4 rounded-xl border border-dashed border-line-strong px-5 py-3">
-      <span className="text-sm text-subtle">Demo mode · no real payment</span>
+    <div className="mt-[0.69rem] flex items-center justify-between gap-3 rounded-[0.6rem] border border-dashed border-line-strong px-4 py-2">
+      <span className="text-[0.7rem] text-subtle">Demo mode · no real payment</span>
       <div className="flex gap-2">
-        <Button variant="secondary" size="sm" disabled={busy} onClick={() => pay("card")}>
+        <button type="button" className={btn} disabled={busy} onClick={() => pay("card")}>
           Simulate card payment
-        </Button>
-        <Button variant="secondary" size="sm" disabled={busy} onClick={() => pay("transfer")}>
+        </button>
+        <button type="button" className={btn} disabled={busy} onClick={() => pay("transfer")}>
           Simulate transfer
-        </Button>
+        </button>
+        <button type="button" className={btn} disabled={busy} onClick={() => pay("short")}>
+          Simulate wrong amount
+        </button>
       </div>
     </div>
   );
