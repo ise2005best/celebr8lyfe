@@ -1,26 +1,149 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/*
+  The Experience Hub design tokens.
+  Black and white lead; gold is an accent for highlights and selected states only.
+  Status colours mean state, never decoration.
+*/
+/* Portrait screens about 3:4 (iPads), as opposed to the tall 9:16 kiosk screens. */
+@custom-variant tablet-portrait (@media (orientation: portrait) and (min-aspect-ratio: 2/3));
+/* Table QR on a tablet: the Figma's 834 px frames (17 Dec). Phones stay on the 402 px design below this width. */
+@custom-variant tab (@media (min-width: 768px));
+
+@theme {
+  --color-bg: #0a0a0a;
+  --color-surface: #131313;
+  --color-raised: #1b1b1b;
+  --color-overlay: #232323;
+  --color-line: #262626;
+  --color-line-strong: #383838;
+  --color-fg: #f7f6f3;
+  --color-muted: #a3a3a3;
+  --color-subtle: #6e6e6e;
+  --color-gold: #c8a94d;
+  --color-gold-soft: rgb(200 169 77 / 0.14);
+  /* Figma (17 Dec): card fill, field fill, the thin gold edge on cards and chips, and two status colours. */
+  --color-card: #141311;
+  --color-field: #1e1e1e;
+  --color-gold-line: rgb(200 169 77 / 0.28);
+  --color-confirm: #86d3a0;
+  --color-remove: #ff9283;
+  --color-ok: #3fcf8e;
+  --color-warn: #f5a524;
+  --color-bad: #f15b5b;
+  --color-faint: #8c8679;
+
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  /* The Figma's serif is "Editor's Note" (a paid font). Instrument Serif stands in until its files are added. */
+  --font-display: "Editor's Note", var(--font-instrument-serif), ui-serif, Georgia, serif;
+  --font-jakarta: var(--nf-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --font-inter: var(--nf-inter), ui-sans-serif, system-ui, sans-serif;
+
+  --ease-snap: cubic-bezier(0.2, 0.9, 0.3, 1);
+  --animate-rise: rise 220ms var(--ease-snap);
+  --animate-fade: fade 180ms ease-out;
+  --animate-pulse-ring: pulse-ring 1.6s ease-out infinite;
+
+  @keyframes rise {
+    from { transform: translateY(16px); opacity: 0; }
+    to { transform: translateY(0); opacity: 1; }
+  }
+  @keyframes fade {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  @keyframes pulse-ring {
+    0% { box-shadow: 0 0 0 0 rgb(245 165 36 / 0.55); }
+    100% { box-shadow: 0 0 0 14px rgb(245 165 36 / 0); }
+  }
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+/* Type scale follows the device: phones 16px, tablets 17px, the portrait kiosk scales with its screen
+   (≈23px at 1080×1920, ≈31px at 1440×2560). Everything is sized in rem, so components scale with it. */
+html {
+  font-size: 16px;
+  background: var(--color-bg);
+  color-scheme: dark;
 }
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@media (min-width: 768px) {
+  html { font-size: 17px; }
+}
+html:has([data-screen="kiosk"]) {
+  font-size: clamp(16px, min(2.15vw, 1.21vh), 34px);
+}
+/* A portrait iPad running the kiosk (about 3:4, e.g. 13" at 1024 × 1366): the kiosk fills the width, and the
+   type is a little larger than the tall 9:16 kiosk's height rule would give (≈19px instead of ≈16.5px). */
+@media (orientation: portrait) and (min-aspect-ratio: 2/3) {
+  html:has([data-screen="kiosk"]) {
+    font-size: clamp(16px, min(1.85vw, 1.4vh), 34px);
   }
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--color-bg);
+  color: var(--color-fg);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+/* The v2 design (Celebr8Lyfe v2 in the Figma, 22 Dec): warm near-blacks and gold-tinted secondary buttons with gold
+   text. The kiosk and staff screens use it throughout; on the table QR, parts already redrawn in v2 (the header, the
+   menu, the order and bill pills) opt in with data-v2, so its other pages keep their 17 Dec tokens. */
+[data-screen="kiosk"],
+[data-screen="staff"],
+[data-v2] {
+  --color-surface: #141311;
+  --color-raised: #1c1a17;
+  --color-overlay: #2a2722;
+  --color-line: #2a2722;
+  --color-line-strong: #3a362f;
+  --color-fg: #f5f2ea;
+  --color-muted: #a39e93;
+  --color-subtle: #6e695f;
+  --color-gold-soft: #252013;
+  --color-ok: #7fd3a0;
+  --color-warn: #f2b65a;
+  --color-bad: #f28b80;
+}
+/* Kiosk and staff screens are touch-only: Plus Jakarta Sans, no text selection, no callouts. */
+[data-screen="kiosk"],
+[data-screen="staff"] {
+  font-family: var(--font-jakarta);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+/* Staff screens are read at a glance in low light: the muted grey is a step lighter. */
+[data-screen="staff"] {
+  --color-muted: #b4aea2;
+}
+
+/* Figma measures text from the top of the capitals to the baseline. Trimming the line box the same way lets the
+   spacing below match the Figma's numbers exactly. */
+@utility trim {
+  text-box: trim-both cap alphabetic;
+}
+
+/* One line with "…", for trimmed text: clips a little past the box so descenders (g, y) still show. */
+@utility truncate-trim {
+  overflow: clip;
+  overflow-clip-margin: 4px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@utility tnum {
+  font-variant-numeric: tabular-nums;
+}
+
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar { display: none; }
+}
+
+@utility safe-bottom {
+  padding-bottom: max(1rem, env(safe-area-inset-bottom));
 }
