@@ -1,10 +1,13 @@
 import "server-only";
 import { remainingShares, tableCharges, TABLE_CONSUMPTION_TAX_BPS, TABLE_SERVICE_FEE_BPS } from "@/lib/money";
+import { RELEASE_AFTER_MS, RESERVED_BEFORE_MS } from "@/lib/data/reservations";
 import { db } from "@/lib/supabase/server";
 import type { LineStatus, OrderStatus, Station, TableStatus } from "@/lib/types";
 
-/** waiterName: the table's own waiter, named on the guest's screens ("Tunde will confirm it"). */
-export type TableInfo = { id: string; number: number; section: string; status: TableStatus; waiterName: string | null };
+/** waiterName: the table's own waiter, named on the guest's screens ("Tunde will confirm it"). reservedAt: the
+ * booked time while a booking holds the free table (R-06), from 2 hours before it until the party is seated, the
+ * booking is cancelled, or 1 hour after it. */
+export type TableInfo = { id: string; number: number; section: string; status: TableStatus; waiterName: string | null; reservedAt: string | null };
 
 /** Someone at the table has called the waiter and they haven't answered yet (T-06): the phone shows "Waiter is coming". */
 export async function tableHelpPending(tableId: string): Promise<boolean> {
@@ -20,7 +23,23 @@ export async function getTableByToken(token: string): Promise<TableInfo | null> 
   if (error) throw new Error(error.message);
   if (!data) return null;
   const waiter = data.staff as unknown as { name: string } | null;
-  return { id: data.id, number: data.number, section: data.section, status: data.status, waiterName: waiter?.name ?? null };
+  return { id: data.id, number: data.number, section: data.section, status: data.status, waiterName: waiter?.name ?? null, reservedAt: data.status === "free" ? await reservedAt(data.id) : null };
+}
+
+/** The booking holding the table now, if any. Until migration 20261222000700 is applied there are no bookings. */
+async function reservedAt(tableId: string): Promise<string | null> {
+  const now = Date.now();
+  const { data, error } = await db()
+    .from("reservations")
+    .select("starts_at")
+    .eq("table_id", tableId)
+    .eq("status", "booked")
+    .gte("starts_at", new Date(now - RELEASE_AFTER_MS).toISOString())
+    .lte("starts_at", new Date(now + RESERVED_BEFORE_MS).toISOString())
+    .order("starts_at")
+    .limit(1)
+    .maybeSingle();
+  return error || !data ? null : (data.starts_at as string);
 }
 
 export type TabLine = {

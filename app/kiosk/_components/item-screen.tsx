@@ -16,11 +16,20 @@ export function ItemScreen({ item, featuredHeadline, onBack, onAdd }: { item: Me
       title={item.name}
       onBack={onBack}
       footer={
-        <BottomBar lead={<KioskStepper value={qty} onChange={setQty} min={1} big label={`${item.name} quantity`} />}>
-          <KioskButton wide onClick={() => onAdd(qty)}>
-            Add to order · <span className="tnum">{formatNaira(item.priceKobo * qty)}</span>
-          </KioskButton>
-        </BottomBar>
+        item.soldOut !== null ? (
+          // I-04: sold out until stock is added.
+          <BottomBar lead={<span className="text-[0.95rem] text-[#f28b80]">{item.soldOut} is out tonight</span>}>
+            <KioskButton wide disabled>
+              Sold out
+            </KioskButton>
+          </BottomBar>
+        ) : (
+          <BottomBar lead={<KioskStepper value={qty} onChange={setQty} min={1} big label={`${item.name} quantity`} />}>
+            <KioskButton wide onClick={() => onAdd(qty)}>
+              Add to order · <span className="tnum">{formatNaira(item.priceKobo * qty)}</span>
+            </KioskButton>
+          </BottomBar>
+        )
       }
     >
       <Photo photo={item.photo} name={item.name} station={item.station} width={1440} priority className="h-[27.2rem] w-full shrink-0 rounded-[1.03rem] tablet-portrait:h-[20.8rem]" />

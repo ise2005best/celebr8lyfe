@@ -1,5 +1,6 @@
 "use client";
 
+import { Pill } from "@/components/ui/pill";
 import { Photo } from "@/components/ui/photo";
 import { cn } from "@/lib/cn";
 import { formatNaira } from "@/lib/money";
@@ -39,9 +40,13 @@ export function Home({ tableNumber, guestName, featured, onMenu, onBuild, onBook
             <h2 className="pt-[4px] text-[26px] font-semibold leading-[1.45]">{featured.item.name}</h2>
             <p className="line-clamp-2 pt-[4px] text-[14px] leading-[20.3px] text-[#e8e4da]">{featured.headline}</p>
             <div className="flex items-center gap-[14px] pt-[14px]">
-              <Btn aria-label={`Add ${featured.item.name}`} onClick={onAddFeatured} className="pointer-events-auto min-h-[44px] px-[26px]">
-                Add
-              </Btn>
+              {featured.item.soldOut !== null ? (
+                <Pill tone="bad">Sold out</Pill>
+              ) : (
+                <Btn aria-label={`Add ${featured.item.name}`} onClick={onAddFeatured} className="pointer-events-auto min-h-[44px] px-[26px]">
+                  Add
+                </Btn>
+              )}
               <span className="text-[18px] font-bold leading-[26.1px]">{formatNaira(featured.item.priceKobo)}</span>
             </div>
           </div>

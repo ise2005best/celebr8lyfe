@@ -10,14 +10,14 @@ import { Wordmark } from "@/components/ui/wordmark";
 
 type Member = { id: string; name: string; role: string };
 
-const SCREEN_LABEL = { waiter: "Waiter", bar: "Bar", kitchen: "Kitchen" } as const;
+const SCREEN_LABEL = { waiter: "Waiter", bar: "Bar", kitchen: "Kitchen", reservations: "Reservations" } as const;
 const PIN_LENGTH = 4;
 
 /**
  * "Who's serving?", as the Figma (20 Dec): tap your name, then your 4-digit PIN on the keypad. It signs in by itself at
  * the fourth digit (Sign in does the same). Used on the waiter tablet and the bar and kitchen screens.
  */
-export function StaffSignIn({ screen, staff }: { screen: "waiter" | "bar" | "kitchen"; staff: Member[] }) {
+export function StaffSignIn({ screen, staff }: { screen: keyof typeof SCREEN_LABEL; staff: Member[] }) {
   const router = useRouter();
   const [who, setWho] = useState<Member | null>(staff.length === 1 ? staff[0] : null);
   const [pin, setPin] = useState("");

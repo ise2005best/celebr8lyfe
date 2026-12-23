@@ -64,12 +64,22 @@ export function DrinkPage({ item, featuredHeadline, onBack, onAdd }: Props) {
         <Field className="mt-[6px]" value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={120} placeholder="e.g. no ice, extra spicy" />
       </label>
 
-      <div className="flex items-center gap-[10px] pt-[16px]">
-        <Stepper size={48} value={qty} onChange={setQty} min={1} lessLabel="One less" moreLabel="One more" valueLabel={`Quantity ${qty}`} />
-        <Btn className="flex-1" onClick={() => onAdd(qty, notes.trim() || undefined)}>
-          Add · {formatNaira(item.priceKobo * qty)}
-        </Btn>
-      </div>
+      {item.soldOut !== null ? (
+        // I-04: sold out until stock is added.
+        <div className="pt-[16px]">
+          <p className="pb-[8px] text-[12px] leading-[17.4px] text-[#f28b80]">{item.soldOut} is out tonight</p>
+          <Btn className="w-full" disabled>
+            Sold out
+          </Btn>
+        </div>
+      ) : (
+        <div className="flex items-center gap-[10px] pt-[16px]">
+          <Stepper size={48} value={qty} onChange={setQty} min={1} lessLabel="One less" moreLabel="One more" valueLabel={`Quantity ${qty}`} />
+          <Btn className="flex-1" onClick={() => onAdd(qty, notes.trim() || undefined)}>
+            Add · {formatNaira(item.priceKobo * qty)}
+          </Btn>
+        </div>
+      )}
     </Page>
   );
 }

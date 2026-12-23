@@ -1,13 +1,15 @@
 "use client";
 
+import { soldOutIn } from "@/lib/drinks";
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { ConnectionBanner } from "@/components/ui/connection-banner";
-import { IconCheck, IconClock, IconX } from "@/components/ui/icons";
+import { IconCalendar, IconCheck, IconClock, IconX } from "@/components/ui/icons";
 import { Photo } from "@/components/ui/photo";
 import { Pill } from "@/components/ui/pill";
 import { cartToOrderLines, useCart } from "@/components/ordering/use-cart";
 import type { TableInfo, TabView } from "@/lib/data/table";
+import { hhmm } from "@/components/staff/format";
 import { formatNaira } from "@/lib/money";
 import { useLive } from "@/lib/realtime/use-live";
 import type { CartLine, Menu, MenuItem } from "@/lib/types";
@@ -23,7 +25,7 @@ import { PaySummary } from "./pay-summary";
 import { Receipt } from "./receipt";
 import { Badge, Btn, Card, Centered, ConfirmSheet, Page, Sheet, TableHeader, TitleRow } from "./ui";
 
-type Screen = "home" | "menu" | "builder" | "item" | "order" | "bill" | "pay" | "vip" | "book" | "waiting" | "rejected" | "not-sent" | "receipt";
+type Screen = "home" | "menu" | "builder" | "item" | "order" | "bill" | "pay" | "vip" | "book" | "waiting" | "rejected" | "not-sent" | "receipt" | "reserved";
 type Notice = (({ kind: "confirmed"; title: string } | { kind: "called"; title: string; sub: string } | { kind: "text"; message: string }) & { ms?: number }) | null;
 
 /** Everything on the tab is paid: the receipt page takes over from the bill. */
@@ -47,7 +49,10 @@ export function TableApp({ token, table, menu, tab, helpPending: tableHelp }: Pr
   const router = useRouter();
   // The pages visited, so Back returns to the page the guest came from.
   const [stack, setStack] = useState<Screen[]>(["home"]);
-  const screen = stack[stack.length - 1];
+  // R-06: a booking holds this free table and the guest has no open tab here: nothing can be ordered until the
+  // waiter seats the party. Seating pings table:<id>, so the page opens up by itself.
+  const reserved = Boolean(table.reservedAt) && !(tab && tab.status === "open");
+  const screen: Screen = reserved ? "reserved" : stack[stack.length - 1];
   const [item, setItem] = useState<{ item: MenuItem; featured?: string } | null>(null);
   const [calling, setCalling] = useState(false);
   const [joinToCall, setJoinToCall] = useState(false);
@@ -280,6 +285,7 @@ export function TableApp({ token, table, menu, tab, helpPending: tableHelp }: Pr
       {screen === "order" && (
         <OrderPage
           cart={cart}
+          soldOut={(line) => soldOutIn(menu, line)}
           join={
             !tab || mustJoin ? (
               <JoinForm
@@ -384,6 +390,23 @@ export function TableApp({ token, table, menu, tab, helpPending: tableHelp }: Pr
           </Card>
           <Btn variant="tint" className="mt-[16px] w-full" onClick={() => replace("menu")}>
             Back to menu
+          </Btn>
+        </Centered>
+      )}
+
+      {screen === "reserved" && table.reservedAt && (
+        <Centered
+          middle
+          badge={
+            <Badge tone="gold">
+              <IconCalendar className="size-[30px]" />
+            </Badge>
+          }
+          title="This table is reserved"
+          sub={`It’s booked for ${hhmm(table.reservedAt)}. Nobody can order or open a tab here until your waiter seats your party.`}
+        >
+          <Btn variant="tint" className="mt-[24px] w-full" disabled={helpPending} onClick={() => setCalling(true)}>
+            {helpPending ? "Waiter is coming" : "Call waiter"}
           </Btn>
         </Centered>
       )}

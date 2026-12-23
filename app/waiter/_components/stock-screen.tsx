@@ -2,10 +2,14 @@
 
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { IconSearch } from "@/components/ui/icons";
 import { Modal } from "@/components/staff/modal";
 import { Pill, type PillTone } from "@/components/ui/pill";
+import { useNow } from "@/components/staff/use-alert-sound";
 import { useRun } from "@/components/staff/use-run";
+import { hhmm } from "@/components/staff/format";
 import type { StockItem, StockState } from "@/lib/data/staff";
+import type { ActionResult } from "@/lib/errors";
 import { cn } from "@/lib/cn";
 import { addStock, setLowStock } from "../actions";
 
@@ -14,100 +18,172 @@ const STATE: Record<StockState, { label: string; tone: PillTone }> = {
   low: { label: "Low", tone: "warn" },
   ok: { label: "In stock", tone: "ok" },
 };
-const UNIT: Record<StockItem["unit"], string> = { ml: "ml", g: "g", piece: "pcs" };
 const fmt = (n: number) => n.toLocaleString("en-NG", { maximumFractionDigits: 2 });
-const when = new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Lagos", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false });
-const REASON: Record<string, string> = { delivery: "Delivery", recount: "Recount", order: "Order", void: "Void" };
+const unitOf = (u: StockItem["unit"], n?: number) => (u === "piece" ? (n === 1 ? "piece" : "pieces") : u);
+const amountOf = (n: number, u: StockItem["unit"]) => `${fmt(n)} ${unitOf(u, n)}`;
+const firstName = (name: string) => name.split(" ")[0];
 
-type Filter = "all" | "low";
-type Editing = { item: StockItem; kind: "stock" | "level" } | null;
+/** Under the ingredient's name: its latest change, as the Figma writes it ("Tunde · 21:50 · recount"). */
+function lastChange(i: StockItem): string {
+  if (!i.last) return "No changes yet";
+  const at = hhmm(i.last.at);
+  if (i.last.reason === "order") return i.stock <= 0 ? `Order took the last · ${at}` : `Order · ${at}`;
+  if (i.last.reason === "void") return `Void put back · ${at}`;
+  return [i.last.by && firstName(i.last.by), at, i.last.reason].filter(Boolean).join(" · ");
+}
 
-/** W-09 / W-10: every ingredient's count, low and sold out first; add a delivery or a recount, and set the low level. */
-export function StockScreen({ items, onChanged }: { items: StockItem[] | null | undefined; onChanged: () => void }) {
+type Filter = "all" | "low" | "out";
+
+/**
+ * W-09 / W-10 (v2 Figma "Stock"): every ingredient in one table, sold out and low first, with the screen that uses
+ * it. Add opens the Add stock dialog (the Figma's panel, as a modal: user, 22 Dec): a delivery adds to the count, a
+ * recount replaces it, and the ingredient's low-stock level is set in the same place.
+ */
+export function StockScreen({ items, me, onChanged }: { items: StockItem[] | null | undefined; me: { name: string }; onChanged: () => void }) {
   const [filter, setFilter] = useState<Filter>("all");
   const [query, setQuery] = useState("");
-  const [editing, setEditing] = useState<Editing>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
+
+  const editing = items?.find((i) => i.id === editingId) ?? null;
+
+  const intro = "Counted by ingredient. Orders take stock off; deliveries add, recounts replace.";
 
   if (items === undefined) {
     return (
-      <Section title="Stock">
+      <Section title="Stock" sub={intro}>
         <p className="text-muted">Loading stock…</p>
       </Section>
     );
   }
-
   if (items === null) {
     return (
-      <Section title="Stock">
+      <Section title="Stock" sub={intro}>
         <p className="max-w-xl text-muted">Stock isn&apos;t set up on this database yet. Apply the 20 Dec inventory migration, then load the sample stock.</p>
       </Section>
     );
   }
 
-  const needs = items.filter((i) => i.state !== "ok").length;
+  const low = items.filter((i) => i.state === "low").length;
+  const out = items.filter((i) => i.state === "out").length;
   const q = query.trim().toLowerCase();
-  const shown = items.filter((i) => (filter === "all" || i.state !== "ok") && (!q || i.name.toLowerCase().includes(q)));
+  const shown = items.filter((i) => (filter === "all" || i.state === filter) && (!q || i.name.toLowerCase().includes(q)));
 
   return (
-    <Section title="Stock">
-      <div className="flex flex-wrap items-center gap-2.5">
-        <Chip on={filter === "all"} onClick={() => setFilter("all")}>
-          All ({items.length})
-        </Chip>
-        <Chip on={filter === "low"} onClick={() => setFilter("low")}>
-          Low or sold out ({needs})
-        </Chip>
-        <input
-          type="search"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Find an ingredient"
-          aria-label="Find an ingredient"
-          className="ml-auto h-11 w-56 rounded-xl border border-line bg-raised px-3.5 text-[15px] font-medium outline-none placeholder:text-faint focus:border-gold/60"
-        />
+    <Section
+      title="Stock"
+      sub={intro}
+      action={
+        items.length > 0 && (
+          // The most urgent ingredient (the list is sold out first, then low); Add on a row picks another.
+          <Button size="sm" className="min-h-11 rounded-xl px-[18px] font-semibold" onClick={() => setEditingId(items[0].id)}>
+            Add stock
+          </Button>
+        )
+      }
+    >
+      <div className="flex gap-2.5">
+        <label className="flex h-12 min-w-0 flex-1 items-center gap-2.5 rounded-2xl border border-line bg-surface px-3.5 focus-within:border-gold/60">
+          <IconSearch className="size-[18px] shrink-0 text-fg" />
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search ingredients"
+            aria-label="Search ingredients"
+            className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-[#a39e93]"
+          />
+        </label>
+        <div className="flex gap-2" role="group" aria-label="Which ingredients">
+          <Chip on={filter === "all"} onClick={() => setFilter("all")}>
+            All
+          </Chip>
+          <Chip on={filter === "low"} onClick={() => setFilter(filter === "low" ? "all" : "low")}>
+            Low · {low}
+          </Chip>
+          <Chip on={filter === "out"} onClick={() => setFilter(filter === "out" ? "all" : "out")}>
+            Sold out · {out}
+          </Chip>
+        </div>
       </div>
 
-      {shown.length === 0 ? (
-        <p className="mt-8 text-muted">{items.length === 0 ? "No ingredients yet. Our team adds them with the recipes." : "Nothing matches."}</p>
-      ) : (
-        <ul className="mt-5 grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(17rem,1fr))]">
-          {shown.map((i) => (
-            <li key={i.id} className={cn("flex flex-col rounded-2xl border bg-surface p-4", i.state === "ok" ? "border-line" : "border-[#5c4726]")}>
-              <div className="flex items-start gap-3">
-                <h3 className="min-w-0 flex-1 text-lg font-semibold leading-tight">{i.name}</h3>
-                <Pill tone={STATE[i.state].tone}>{STATE[i.state].label}</Pill>
-              </div>
-              <p className="tnum mt-2 text-3xl font-semibold tracking-tight">
-                {fmt(i.stock)} <span className="text-base font-medium text-muted">{UNIT[i.unit]}</span>
-              </p>
-              <p className="tnum mt-1 text-sm text-muted">{i.lowAt === null ? "No low-stock level" : `Low at ${fmt(i.lowAt)} ${UNIT[i.unit]}`}</p>
-              <p className="mt-0.5 min-h-5 text-sm text-faint">{i.last && `${REASON[i.last.reason] ?? i.last.reason}${i.last.by ? ` by ${i.last.by}` : ""} · ${when.format(new Date(i.last.at))}`}</p>
-              <div className="mt-3 flex gap-2">
-                <Button size="sm" block onClick={() => setEditing({ item: i, kind: "stock" })}>
-                  Add stock
-                </Button>
-                <Button size="sm" variant="secondary" onClick={() => setEditing({ item: i, kind: "level" })}>
-                  Low level
-                </Button>
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
+      <div className="mt-3 overflow-hidden rounded-2xl border border-line bg-surface px-2 py-1.5">
+        {shown.length === 0 ? (
+          <p className="px-3 py-6 text-sm text-muted">{items.length === 0 ? "No ingredients yet. Our team adds them with the recipes." : "Nothing matches."}</p>
+        ) : (
+          <table className="w-full border-collapse text-left text-sm">
+            <thead>
+              <tr className="border-b border-line text-xs font-semibold text-faint">
+                <th className="px-3 py-2.5 font-semibold">Ingredient</th>
+                <th className="px-3 py-2.5 font-semibold">Screen</th>
+                <th className="px-3 py-2.5 font-semibold">In stock</th>
+                <th className="px-3 py-2.5 font-semibold">Low at</th>
+                <th className="px-3 py-2.5 font-semibold">Status</th>
+                <th className="px-3 py-2.5">
+                  <span className="sr-only">Add stock</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {shown.map((i) => (
+                <tr key={i.id} className={cn("border-b border-[#1f1d19] last:border-b-0", i.id === editingId && "bg-[#1c1a17]")}>
+                  <td className="w-full p-3">
+                    <p className="font-bold text-fg">{i.name}</p>
+                    <p className="text-[#a39e93]">{lastChange(i)}</p>
+                  </td>
+                  <td className="whitespace-nowrap p-3">
+                    <span className="flex gap-1">
+                      {i.stations.length === 0 ? (
+                        <span className="text-faint">—</span>
+                      ) : (
+                        i.stations.map((st) => (
+                          <Pill key={st} tone="neutral" dot={false} className="h-[26px] text-[13px]">
+                            {st === "bar" ? "Bar" : "Kitchen"}
+                          </Pill>
+                        ))
+                      )}
+                    </span>
+                  </td>
+                  <td className="tnum whitespace-nowrap p-3 font-semibold text-fg">{amountOf(i.stock, i.unit)}</td>
+                  <td className="tnum whitespace-nowrap p-3 text-muted">{i.lowAt === null ? "—" : amountOf(i.lowAt, i.unit)}</td>
+                  <td className="whitespace-nowrap p-3">
+                    <Pill tone={STATE[i.state].tone} className="h-[26px] text-[13px]">
+                      {STATE[i.state].label}
+                    </Pill>
+                  </td>
+                  <td className="p-3 text-right">
+                    <button
+                      type="button"
+                      aria-label={`Add stock: ${i.name}`}
+                      aria-pressed={i.id === editingId}
+                      onClick={() => setEditingId(i.id)}
+                      className="min-h-10 rounded-xl bg-gold-soft px-3.5 text-sm font-semibold text-gold active:opacity-75"
+                    >
+                      Add
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
 
-      {editing?.kind === "stock" && <AddStockDialog item={editing.item} onClose={() => setEditing(null)} onSaved={onChanged} />}
-      {editing?.kind === "level" && <LowLevelDialog item={editing.item} onClose={() => setEditing(null)} onSaved={onChanged} />}
+      {editing && <AddStockDialog key={editing.id} item={editing} me={me} onClose={() => setEditingId(null)} onSaved={onChanged} />}
     </Section>
   );
 }
 
-/** A page of the waiter tablet: the serif title, then its content. */
-/** A waiter page (v2): serif title, an optional line under it, then the content. */
-export function Section({ title, sub, children }: { title: string; sub?: React.ReactNode; children: React.ReactNode }) {
+/** A waiter page (v2): serif title, an optional line under it and an action on the right, then the content. */
+export function Section({ title, sub, action, children }: { title: string; sub?: React.ReactNode; action?: React.ReactNode; children: React.ReactNode }) {
   return (
     <section className="px-6 pb-8 pt-[22px]">
-      <h1 className="font-display text-[32px] leading-[1.05]">{title}</h1>
-      {sub && <div className="mt-1 text-sm text-muted">{sub}</div>}
+      <div className="flex items-center gap-3.5">
+        <div className="min-w-0 flex-1">
+          <h1 className="font-display text-[32px] leading-[1.05] tracking-[-0.01em]">{title}</h1>
+          {sub && <div className="mt-1 text-sm text-muted">{sub}</div>}
+        </div>
+        {action}
+      </div>
       <div className="mt-[18px]">{children}</div>
     </section>
   );
@@ -115,107 +191,115 @@ export function Section({ title, sub, children }: { title: string; sub?: React.R
 
 export function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
-    <button type="button" onClick={onClick} aria-pressed={on} className={cn("min-h-11 rounded-xl px-3.5 text-sm active:opacity-75", on ? "bg-gold-soft font-semibold text-gold" : "bg-[#1f1d19] font-medium text-[#e8e4da]")}>
+    <button type="button" onClick={onClick} aria-pressed={on} className={cn("min-h-12 whitespace-nowrap rounded-xl px-3.5 text-sm active:opacity-75", on ? "bg-gold-soft font-semibold text-gold" : "bg-[#1f1d19] font-medium text-[#e8e4da]")}>
       {children}
     </button>
   );
 }
 
-function NumberField({ label, value, onChange, unit }: { label: string; value: string; onChange: (v: string) => void; unit: string }) {
+/** A number box from the Figma: the value left, the unit right. Read-only boxes show a worked-out figure. */
+function Field({ label, value, onChange, unit, placeholder, autoFocus }: { label: string; value: string; onChange?: (v: string) => void; unit: string; placeholder?: string; autoFocus?: boolean }) {
   return (
-    <label className="block">
-      <span className="text-sm font-medium text-muted">{label}</span>
-      <span className="mt-1.5 flex h-14 items-center rounded-xl border border-transparent bg-raised px-4 focus-within:border-gold/60">
-        <input
-          autoFocus
-          inputMode="decimal"
-          value={value}
-          onChange={(e) => onChange(e.target.value.replace(/[^0-9.]/g, "").slice(0, 10))}
-          className="tnum min-w-0 flex-1 bg-transparent text-2xl font-semibold outline-none"
-        />
-        <span className="text-muted">{unit}</span>
+    <label className="block min-w-0">
+      <span className="text-[13px] font-semibold text-[#a39e93]">{label}</span>
+      <span className="mt-1.5 flex h-12 items-center rounded-xl border border-line bg-raised px-3.5 focus-within:border-gold/60">
+        {onChange ? (
+          <input
+            autoFocus={autoFocus}
+            inputMode="decimal"
+            value={value}
+            placeholder={placeholder}
+            onChange={(e) => onChange(e.target.value.replace(/[^0-9.]/g, "").slice(0, 10))}
+            className="tnum min-w-0 flex-1 bg-transparent text-[15px] font-medium text-fg outline-none placeholder:text-faint"
+          />
+        ) : (
+          <output className="tnum min-w-0 flex-1 truncate text-[15px] font-medium text-fg">{value}</output>
+        )}
+        <span className="pl-2 text-[15px] font-medium text-muted">{unit}</span>
       </span>
     </label>
   );
 }
 
-function AddStockDialog({ item, onClose, onSaved }: { item: StockItem; onClose: () => void; onSaved: () => void }) {
+const parse = (v: string) => (v === "" ? null : Number(v));
+
+function AddStockDialog({ item, me, onClose, onSaved }: { item: StockItem; me: { name: string }; onClose: () => void; onSaved: () => void }) {
   const { run, pending, error } = useRun();
+  const now = useNow(30_000);
   const [reason, setReason] = useState<"delivery" | "recount">("delivery");
-  const [value, setValue] = useState("");
-  const n = Number(value);
-  const valid = value !== "" && Number.isFinite(n) && (reason === "recount" ? n >= 0 : n > 0);
-  const after = reason === "delivery" ? item.stock + (valid ? n : 0) : valid ? n : item.stock;
-  const unit = UNIT[item.unit];
+  const [amount, setAmount] = useState("");
+  const [level, setLevel] = useState(item.lowAt === null ? "" : String(item.lowAt));
+  const unit = unitOf(item.unit);
+
+  const n = parse(amount);
+  const amountOk = n === null || (Number.isFinite(n) && (reason === "recount" ? n >= 0 : n > 0));
+  const after = n === null || !amountOk ? null : reason === "delivery" ? item.stock + n : n;
+  const lv = parse(level);
+  const levelOk = lv === null || (Number.isFinite(lv) && lv >= 0);
+  const levelChanged = lv !== item.lowAt;
+  const canSave = amountOk && levelOk && (n !== null || levelChanged) && !pending;
+
+  const screens = item.stations.length === 1 ? `The ${item.stations[0]} screen chimes` : "The bar and kitchen screens chime";
+
+  const save = () =>
+    run(async (): Promise<ActionResult<null>> => {
+      if (n !== null) {
+        const res = await addStock({ ingredientId: item.id, amount: n, reason });
+        if (!res.ok) return res;
+      }
+      if (levelChanged) return setLowStock({ ingredientId: item.id, level: lv });
+      return { ok: true, data: null };
+    }, () => {
+      onSaved();
+      onClose();
+    });
 
   return (
-    <Modal title={`Add stock · ${item.name}`} onClose={onClose}>
-      <div className="grid grid-cols-2 gap-2">
+    <Modal
+      title={item.name}
+      eyebrow="— Add stock"
+      sub={<span className="tnum">{amountOf(item.stock, item.unit)} in stock · {item.lowAt === null ? "no low-stock level" : `low at ${amountOf(item.lowAt, item.unit)}`}</span>}
+      onClose={onClose}
+      className="max-w-[640px]"
+    >
+      <p className="text-[13px] font-semibold text-[#a39e93]">This is a</p>
+      <div className="mt-1.5 grid grid-cols-2 gap-2" role="group" aria-label="This is a">
         {(
           [
-            ["delivery", "Delivery", "Add to the count"],
-            ["recount", "Recount", "Replace the count"],
+            ["delivery", "Delivery (adds)"],
+            ["recount", "Recount (replaces)"],
           ] as const
-        ).map(([id, label, hint]) => (
-          <button key={id} type="button" aria-pressed={reason === id} onClick={() => setReason(id)} className={cn("rounded-xl px-4 py-3 text-left", reason === id ? "bg-gold text-black" : "bg-raised")}>
-            <span className="block font-semibold">{label}</span>
-            <span className={cn("text-sm", reason === id ? "text-black/65" : "text-muted")}>{hint}</span>
+        ).map(([id, label]) => (
+          <button key={id} type="button" aria-pressed={reason === id} onClick={() => setReason(id)} className={cn("h-12 rounded-xl px-3.5 text-sm active:opacity-75", reason === id ? "bg-gold-soft font-semibold text-gold" : "bg-[#1f1d19] font-medium text-[#e8e4da]")}>
+            {label}
           </button>
         ))}
       </div>
-      <div className="mt-4">
-        <NumberField label={reason === "delivery" ? "How much arrived" : "How much is there now"} value={value} onChange={setValue} unit={unit} />
-      </div>
-      <p className="tnum mt-3 text-sm text-muted">
-        Now {fmt(item.stock)} {unit} → after {fmt(after)} {unit}
-      </p>
-      {error && <p className="mt-3 rounded-lg bg-bad/15 px-3 py-2 text-sm text-bad">{error}</p>}
-      <div className="mt-5 flex gap-2.5">
-        <Button variant="secondary" size="lg" onClick={onClose}>
-          Cancel
-        </Button>
-        <Button size="lg" block disabled={!valid || pending} onClick={() => run(() => addStock({ ingredientId: item.id, amount: n, reason }), () => {
-              onSaved();
-              onClose();
-            })}>
-          {pending ? "Saving…" : reason === "delivery" ? "Add stock" : "Save count"}
-        </Button>
-      </div>
-    </Modal>
-  );
-}
 
-function LowLevelDialog({ item, onClose, onSaved }: { item: StockItem; onClose: () => void; onSaved: () => void }) {
-  const { run, pending, error } = useRun();
-  const [value, setValue] = useState(item.lowAt === null ? "" : String(item.lowAt));
-  const n = Number(value);
-  const valid = value !== "" && Number.isFinite(n) && n >= 0;
-  const unit = UNIT[item.unit];
-
-  return (
-    <Modal title={`Low-stock level · ${item.name}`} onClose={onClose}>
-      <p className="text-sm text-muted">When the count reaches this level, {item.name} shows as low.</p>
-      <div className="mt-4">
-        <NumberField label="Low at" value={value} onChange={setValue} unit={unit} />
-      </div>
-      {error && <p className="mt-3 rounded-lg bg-bad/15 px-3 py-2 text-sm text-bad">{error}</p>}
-      <div className="mt-5 flex gap-2.5">
-        <Button variant="secondary" size="lg" onClick={onClose}>
-          Cancel
-        </Button>
-        {item.lowAt !== null && (
-          <Button variant="secondary" size="lg" disabled={pending} onClick={() => run(() => setLowStock({ ingredientId: item.id, level: null }), () => {
-              onSaved();
-              onClose();
-            })}>
-            No level
-          </Button>
+      <div className="mt-3 grid grid-cols-2 gap-3">
+        <Field autoFocus label={reason === "delivery" ? "Adding" : "Counted now"} value={amount} onChange={setAmount} unit={unit} placeholder="0" />
+        {reason === "delivery" ? (
+          <Field label="New total" value={fmt(after ?? item.stock)} unit={unit} />
+        ) : (
+          <Field label="Change" value={after === null ? "—" : `${after - item.stock > 0 ? "+" : after - item.stock < 0 ? "−" : ""}${fmt(Math.abs(after - item.stock))}`} unit={unit} />
         )}
-        <Button size="lg" block disabled={!valid || pending} onClick={() => run(() => setLowStock({ ingredientId: item.id, level: n }), () => {
-              onSaved();
-              onClose();
-            })}>
-          {pending ? "Saving…" : "Save level"}
+      </div>
+
+      <div className="mt-3">
+        <Field label="Low-stock level" value={level} onChange={setLevel} unit={unit} placeholder="None" />
+      </div>
+      <p className="mt-2 text-sm text-[#a39e93]">
+        Units are ml, g or pieces. {screens} when {item.name} drops to this level. Saved as {me.name}
+        {now ? `, ${hhmm(new Date(now).toISOString())}` : ""}.
+      </p>
+
+      {error && <p className="mt-3 rounded-lg bg-[#331613] px-3 py-2 text-sm text-[#f28b80]">{error}</p>}
+      <div className="mt-4 grid grid-cols-[2fr_3fr] gap-2.5">
+        <Button variant="secondary" className="min-h-[52px] text-sm font-semibold" onClick={onClose}>
+          Cancel
+        </Button>
+        <Button className="min-h-[52px] text-sm font-semibold" disabled={!canSave} onClick={save}>
+          {pending ? "Saving…" : "Save"}
         </Button>
       </div>
     </Modal>

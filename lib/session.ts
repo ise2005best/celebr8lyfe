@@ -38,12 +38,12 @@ const cookieBase = { httpOnly: true, sameSite: "lax" as const, secure: process.e
 export type StaffSession = { staffId: string; name: string; role: StaffRole; exp: number };
 
 /** Each staff screen keeps its own sign-in, so a waiter signing in on one browser never signs out the bar screen. */
-export type StaffScreen = "waiter" | "bar" | "kitchen";
+export type StaffScreen = "waiter" | "bar" | "kitchen" | "reservations";
 const staffCookie = (screen: StaffScreen) => `c8_staff_${screen}`;
 
 const HOURS = 60 * 60 * 1000;
 /** Waiter tablets are shared, so their sessions are a shift long. Station screens stay signed in. */
-const STAFF_TTL: Record<StaffRole, number> = { waiter: 12 * HOURS, manager: 12 * HOURS, bar: 30 * 24 * HOURS, kitchen: 30 * 24 * HOURS };
+const STAFF_TTL: Record<StaffRole, number> = { waiter: 12 * HOURS, manager: 12 * HOURS, reservation_manager: 12 * HOURS, bar: 30 * 24 * HOURS, kitchen: 30 * 24 * HOURS };
 
 export async function setStaffSession(staff: { id: string; name: string; role: StaffRole }, screen: StaffScreen) {
   const ttl = STAFF_TTL[staff.role];

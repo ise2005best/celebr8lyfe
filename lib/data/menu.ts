@@ -35,7 +35,7 @@ export async function getMenu(): Promise<Menu> {
   const supabase = db();
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Lagos" }).format(new Date());
 
-  const [sectionsRes, itemsRes, optionsRes, rulesRes, featuredRes] = await Promise.all([
+  const [sectionsRes, itemsRes, optionsRes, rulesRes, featuredRes, recipeRes] = await Promise.all([
     supabase.from("menu_sections").select("id, name, default_station, sort_order").order("sort_order"),
     supabase
       .from("menu_items")
@@ -45,9 +45,23 @@ export async function getMenu(): Promise<Menu> {
     supabase.from("drink_options").select("id, type, name, price_kobo, color, sort_order").eq("available", true).order("sort_order"),
     supabase.from("drink_option_rules").select("option_id, disallowed_option_id"),
     supabase.from("featured_drinks").select("menu_item_id, headline").lte("start_date", today).gte("end_date", today).limit(1),
+    supabase.from("recipe_lines").select("menu_item_id, drink_option_id, quantity, ingredients(name, stock)"),
   ]);
   for (const res of [sectionsRes, itemsRes, optionsRes, rulesRes, featuredRes]) {
     if (res.error) throw new Error(`Menu load failed: ${res.error.message}`);
+  }
+
+  // I-04: sold out when an ingredient can't cover one more. Items without a recipe are never limited. A database
+  // without the inventory tables yet has nothing sold out.
+  const soldOutItems = new Map<string, string>();
+  const soldOutOptions = new Map<string, string>();
+  for (const r of recipeRes.error ? [] : (recipeRes.data ?? [])) {
+    type Ing = { name: string; stock: number | string };
+    const raw = r.ingredients as Ing | Ing[] | null;
+    const ing = Array.isArray(raw) ? raw[0] : raw;
+    if (!ing || Number(ing.stock) >= Number(r.quantity)) continue;
+    if (r.menu_item_id && !soldOutItems.has(r.menu_item_id)) soldOutItems.set(r.menu_item_id as string, ing.name);
+    if (r.drink_option_id && !soldOutOptions.has(r.drink_option_id)) soldOutOptions.set(r.drink_option_id as string, ing.name);
   }
 
   const sectionRows = sectionsRes.data ?? [];
@@ -69,6 +83,7 @@ export async function getMenu(): Promise<Menu> {
         station: row.station ?? (section.default_station as Station),
         isStaffPick: row.is_staff_pick,
         bestSellerRank: row.best_seller_rank,
+        soldOut: soldOutItems.get(row.id) ?? null,
       },
     ];
   });
@@ -92,6 +107,7 @@ export async function getMenu(): Promise<Menu> {
     name: o.name as string,
     priceKobo: o.price_kobo as number,
     color: o.color as string,
+    soldOut: soldOutOptions.get(o.id as string) ?? null,
   }));
 
   const featuredRow = featuredRes.data?.[0];

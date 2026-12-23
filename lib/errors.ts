@@ -2,6 +2,14 @@
 
 const MESSAGES: Record<string, string> = {
   empty_order: "Your order is empty.",
+  sold_out: "Sorry, something in your order just sold out. It's marked on the menu now: please change your order.",
+  table_reserved: "This table is reserved. Your waiter will seat the party when they arrive.",
+  reservation_clash: "That table is already booked within 2 hours of that time. Pick another table or time.",
+  reservation_in_past: "That time has already passed. Pick a later time.",
+  reservation_too_early: "Too early to seat this booking: it can be seated from 2 hours before its time.",
+  reservation_not_booked: "This booking was already seated, cancelled or released.",
+  reservation_not_found: "That booking is no longer there. Refresh and try again.",
+  table_not_free: "The table still has the guests before. Close it when they've left, then seat the party.",
   item_unavailable: "Sorry, one of those items just sold out. Please check your order.",
   option_unavailable: "One of your drink choices just ran out. Please pick another.",
   blocked_combination: "Those two don't mix. Please change your drink.",

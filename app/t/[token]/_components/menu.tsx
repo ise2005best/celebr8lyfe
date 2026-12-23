@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Photo } from "@/components/ui/photo";
 import { formatNaira } from "@/lib/money";
 import { cn } from "@/lib/cn";
+import { Pill } from "@/components/ui/pill";
 import type { Menu, MenuItem } from "@/lib/types";
 import { IconBack, IconMinus, IconPlus } from "@/components/ui/icons";
 
@@ -121,19 +122,28 @@ export function MenuView({ menu, onBack, onOpen, onBuild, quantityOf, onSetQuant
 function ItemRow({ item, quantity, onOpen, onSet }: { item: MenuItem; quantity: number; onOpen: () => void; onSet: (q: number) => void }) {
   // The Figma's controls are 36–38 px; ::after takes each tap area to at least 40 px.
   const step = "relative flex size-[36px] items-center justify-center rounded-[12px] bg-overlay text-fg after:absolute after:-inset-[2px] active:opacity-75";
+  // I-04, v2 Figma: a sold-out row fades its text and photo, says what ran out, and shows Sold out in place of Add.
+  const out = item.soldOut !== null;
   return (
     <li className="flex items-center gap-[14px] border-b border-line py-[16px]">
-      <button type="button" onClick={onOpen} className="flex min-w-0 flex-1 flex-col items-start text-left">
+      <button type="button" onClick={onOpen} className={cn("flex min-w-0 flex-1 flex-col items-start text-left", out && "[&>:not([data-out])]:opacity-50")}>
         {item.isStaffPick && <span className="text-[12px] font-bold leading-[17.4px] text-gold">Staff pick</span>}
         <h3 className="text-[18px] font-semibold leading-[26.1px]">{item.name}</h3>
         {item.description && <p className="line-clamp-2 pt-[4px] text-[14px] leading-[20.3px] text-muted">{item.description}</p>}
         <span className="pt-[8px] text-[18px] font-semibold leading-[26.1px]">{formatNaira(item.priceKobo)}</span>
+        {out && (
+          <span data-out className="pt-[4px] text-[12px] leading-[17.4px] text-[#f28b80]">
+            {item.soldOut} is out tonight
+          </span>
+        )}
       </button>
       <div className="flex shrink-0 flex-col items-center gap-[8px]">
-        <button type="button" onClick={onOpen} className="block overflow-hidden rounded-[14px]" aria-label={`About ${item.name}`}>
+        <button type="button" onClick={onOpen} className={cn("block overflow-hidden rounded-[14px]", out && "opacity-50")} aria-label={`About ${item.name}`}>
           <Photo photo={item.photo} name={item.name} station={item.station} width={240} className="size-[96px] tab:size-[112px]" />
         </button>
-        {quantity === 0 ? (
+        {out ? (
+          <Pill tone="bad">Sold out</Pill>
+        ) : quantity === 0 ? (
           <button
             type="button"
             onClick={() => onSet(1)}

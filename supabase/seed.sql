@@ -5,6 +5,7 @@
 -- demo activity.
 --
 -- Staff PINs (sample only):  Tobi 1111 · Chioma 2222 (waiters) · Femi 3333 (bar) · Bisi 4444 (kitchen) · Kemi 9999 (manager)
+--                            Seyi 5555 (reservation manager, M2)
 
 begin;
 
@@ -14,7 +15,8 @@ insert into public.staff (id, name, role, pin_hash, is_sample) values
   ('00000000-0000-4000-a000-000000000002', 'Chioma', 'waiter',  extensions.crypt('2222', extensions.gen_salt('bf')), true),
   ('00000000-0000-4000-a000-000000000003', 'Femi',   'bar',     extensions.crypt('3333', extensions.gen_salt('bf')), true),
   ('00000000-0000-4000-a000-000000000004', 'Bisi',   'kitchen', extensions.crypt('4444', extensions.gen_salt('bf')), true),
-  ('00000000-0000-4000-a000-000000000005', 'Kemi',   'manager', extensions.crypt('9999', extensions.gen_salt('bf')), true);
+  ('00000000-0000-4000-a000-000000000005', 'Kemi',   'manager', extensions.crypt('9999', extensions.gen_salt('bf')), true),
+  ('00000000-0000-4000-a000-000000000006', 'Seyi',   'reservation_manager', extensions.crypt('5555', extensions.gen_salt('bf')), true);
 
 -- ── Tables (fixed sample QR tokens so demo links stay stable) ──────────────
 insert into public.tables (number, section, qr_token, assigned_staff_id, is_sample)

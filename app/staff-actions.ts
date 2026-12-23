@@ -3,7 +3,7 @@
 import { z } from "zod";
 import { requireLoungeDevice } from "@/lib/device";
 import { attempt } from "@/lib/errors";
-import { clearStaffSession, setStaffSession } from "@/lib/session";
+import { clearStaffSession, setStaffSession, type StaffScreen } from "@/lib/session";
 import { db, rpc } from "@/lib/supabase/server";
 import type { StaffRole } from "@/lib/types";
 
@@ -12,13 +12,14 @@ function fail(code: string): never {
 }
 
 /** Which roles may sign in on each staff screen. The manager can use any of them. */
-const SCREEN_ROLES: Record<"waiter" | "bar" | "kitchen", StaffRole[]> = {
+const SCREEN_ROLES: Record<StaffScreen, StaffRole[]> = {
   waiter: ["waiter", "manager"],
+  reservations: ["reservation_manager", "manager"],
   bar: ["bar", "manager"],
   kitchen: ["kitchen", "manager"],
 };
 
-const signInSchema = z.object({ staffId: z.uuid(), pin: z.string().regex(/^\d{4,8}$/), screen: z.enum(["waiter", "bar", "kitchen"]) });
+const signInSchema = z.object({ staffId: z.uuid(), pin: z.string().regex(/^\d{4,8}$/), screen: z.enum(["waiter", "bar", "kitchen", "reservations"]) });
 
 /** Staff PIN sign-in on a shared tablet or station screen. The PIN is checked by the database (bcrypt). */
 export async function staffSignIn(input: z.input<typeof signInSchema>) {
@@ -37,6 +38,6 @@ export async function staffSignIn(input: z.input<typeof signInSchema>) {
   });
 }
 
-export async function staffSignOut(screen: "waiter" | "bar" | "kitchen") {
-  await clearStaffSession(z.enum(["waiter", "bar", "kitchen"]).parse(screen));
+export async function staffSignOut(screen: StaffScreen) {
+  await clearStaffSession(z.enum(["waiter", "bar", "kitchen", "reservations"]).parse(screen));
 }

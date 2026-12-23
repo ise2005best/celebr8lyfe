@@ -15,6 +15,8 @@ type Props = {
   /** The Join Table card, when this guest hasn't joined yet (it sends the order once joined). */
   join: ReactNode;
   firstOrder: boolean;
+  /** I-04: what ran out for a line, or null. A sold-out line holds back Send until it's taken off. */
+  soldOut: (line: Cart["lines"][number]) => string | null;
   /** The table's first order is still waiting for the waiter: more orders can be sent once it's confirmed. */
   waiting: boolean;
   sending: boolean;
@@ -27,12 +29,13 @@ type Props = {
  * T-03 Your order, as the v2 Figma ("First order: join" · Phone 402 / Tablet 834): the items with − and +, the
  * subtotal and the fees note, then either the Join Table card (first time) or Send order.
  */
-export function OrderPage({ cart, join, firstOrder, waiting, sending, error, onBack, onSend }: Props) {
+export function OrderPage({ cart, join, firstOrder, soldOut, waiting, sending, error, onBack, onSend }: Props) {
+  const anySoldOut = cart.lines.some((l) => soldOut(l) !== null);
   return (
     <Page>
       <TitleRow title="Your order" onBack={onBack} />
       <div className="pt-[20px]">
-        <OrderCard cart={cart} />
+        <OrderCard cart={cart} soldOut={soldOut} />
       </div>
 
       {cart.count > 0 &&
@@ -47,8 +50,9 @@ export function OrderPage({ cart, join, firstOrder, waiting, sending, error, onB
                   ? "Your waiter will confirm the table’s first order, then it goes to the bar and kitchen."
                   : "It goes straight to the bar and kitchen. You pay at the end, from your live bill."}
             </p>
-            {error && <p className="text-[13px] leading-[18.85px] text-bad">{error}</p>}
-            <Btn className="w-full" disabled={sending || waiting} onClick={onSend}>
+            {anySoldOut && <p className="text-[13px] leading-[18.85px] text-bad">Something in your order just sold out. Take it off to send the rest.</p>}
+            {error && !anySoldOut && <p className="text-[13px] leading-[18.85px] text-bad">{error}</p>}
+            <Btn className="w-full" disabled={sending || waiting || anySoldOut} onClick={onSend}>
               {sending ? "Sending…" : "Send order"}
             </Btn>
           </div>
@@ -58,7 +62,7 @@ export function OrderPage({ cart, join, firstOrder, waiting, sending, error, onB
 }
 
 /** The items card: photo, name and price, − n +; then the subtotal and the note about fees. */
-function OrderCard({ cart }: { cart: Cart }) {
+function OrderCard({ cart, soldOut }: { cart: Cart; soldOut: Props["soldOut"] }) {
   if (cart.lines.length === 0) {
     return (
       <Card className="px-[16px] py-[20px]">
@@ -69,17 +73,31 @@ function OrderCard({ cart }: { cart: Cart }) {
   return (
     <Card className="px-[16px] pb-[14px] pt-[6px]">
       <ul>
-        {cart.lines.map((line) => (
+        {cart.lines.map((line) => {
+          const out = soldOut(line);
+          return (
           <li key={line.key} className="flex items-center gap-[12px] border-b border-[#1f1d19] py-[12px]">
             <Photo photo={line.photo ?? null} name={line.name} width={160} className="size-[48px] shrink-0 rounded-[12px]" />
             <div className="min-w-0 flex-1">
               <p className="truncate text-[14px] font-semibold leading-[20.3px]">{line.name}</p>
               <p className="text-[13px] leading-[18.85px] text-muted">{formatNaira(line.unitPriceKobo * line.quantity)}</p>
               {(line.detail || line.notes) && <p className="truncate text-[12px] leading-[17.4px] text-faint">{[line.detail, line.notes && `Note: ${line.notes}`].filter(Boolean).join(" · ")}</p>}
+              {out !== null && (
+                <Pill tone="bad" className="mt-[6px]">
+                  Sold out · {out} is out
+                </Pill>
+              )}
             </div>
-            <Stepper size={34} value={line.quantity} onChange={(q) => cart.setQuantity(line.key, q)} lessLabel={`One less ${line.name}`} moreLabel={`One more ${line.name}`} />
+            {out !== null ? (
+              <Btn variant="secondary" size="sm" onClick={() => cart.setQuantity(line.key, 0)} aria-label={`Take off ${line.name}`}>
+                Take off
+              </Btn>
+            ) : (
+              <Stepper size={34} value={line.quantity} onChange={(q) => cart.setQuantity(line.key, q)} lessLabel={`One less ${line.name}`} moreLabel={`One more ${line.name}`} />
+            )}
           </li>
-        ))}
+          );
+        })}
       </ul>
       <div className="flex justify-between pt-[12px] text-[14px] font-bold leading-[20.3px]">
         <span>Subtotal</span>

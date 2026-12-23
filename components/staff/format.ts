@@ -5,6 +5,10 @@ const clock = new Intl.DateTimeFormat("en-NG", { hour: "numeric", minute: "2-dig
 /** "9:41 pm", in Lagos time. */
 export const timeOf = (iso: string) => clock.format(new Date(iso));
 
+const clock24 = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Africa/Lagos" });
+/** "22:30", in Lagos time: booked times, as the v2 Figma writes them. */
+export const hhmm = (iso: string) => clock24.format(new Date(iso));
+
 /** "Just now", "4 min", "1 h 05 min". Empty until the clock has ticked on the device (now = 0). */
 export function since(iso: string, now: number): string {
   if (!now) return "";
